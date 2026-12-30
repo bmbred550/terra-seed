@@ -96,3 +96,7 @@ Before a slice, write its exact data ownership, units, state invariants, validat
 The earlier baseline and proposed schedule describe the wider future model. The actual Phase A schedule retains ecology then survival; no biology, disease, reproduction, agricultural or belief state was introduced.
 
 Phase B is implemented; see [PHASE_B_BIOLOGY.md](PHASE_B_BIOLOGY.md) for actual schedule, state, deterministic damage and migration. Future H (psychology/relationships) and I (leadership/institutions) are documented in [PSYCHOLOGY_RELATIONSHIPS.md](PSYCHOLOGY_RELATIONSHIPS.md).
+
+## Population dynamics refinement
+
+[POPULATION_DYNAMICS.md](POPULATION_DYNAMICS.md) supersedes any assumption of permanently retained complete ancestry. Future population accounting must reconcile births/deaths/arrivals/departures; archive only required references and relevant history, with exact aggregate rollups. Model resource and voluntary demographic feedback before scaling reproduction. No runtime changes.

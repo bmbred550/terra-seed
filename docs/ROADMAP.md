@@ -25,3 +25,7 @@ Phase B is implemented before broad spatial ecology as a small fixture; continue
 ## v0.3.3 — river and life event precursor
 
 Basic river access and preliminary disease/ageing/accident events implemented independently of full Phase C/D; geographical adaptation, exposure, proper life tables and hydrology remain open. Next narrow sustainable food-production slice and population performance gates per [POPULATION_SCALE.md](POPULATION_SCALE.md).
+
+## Population retention and feedback (design only)
+
+Before Phase F and large population turnover, define resource pressure, exact demographic flows, active reference retention and deterministic archival compaction. Future voluntary fertility and migration respond to contextual conditions, not fixed ages of civilization. See [POPULATION_DYNAMICS.md](POPULATION_DYNAMICS.md). No population ceiling, automated conflict mechanic, or interstellar gameplay is introduced.

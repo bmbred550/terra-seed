@@ -101,3 +101,7 @@ See [SIMULATION_MODULES.md](SIMULATION_MODULES.md) for proposed integration cont
 ## Subsequent owner-approved refinements
 
 Phase B is implemented in [PHASE_B_BIOLOGY.md](PHASE_B_BIOLOGY.md); older descriptions of no mortality are historical. The owner also agreed the separate psychological, satisfaction and directional relationship design, including possible consensual encounters between strangers. See [PSYCHOLOGY_RELATIONSHIPS.md](PSYCHOLOGY_RELATIONSHIPS.md) for the distinction between intimacy, consent, biological fertility and abstract non-interactive harm consequences. No reproduction or psychological code is introduced.
+
+## Population feedback and retention refinement
+
+The owner clarified that complete permanent genealogies are not required. Keep active kinship and meaningful historical information, and allow future deterministic pruning of obsolete unreferenced records; no ID reuse and no runtime/schema change until separately scoped. [POPULATION_DYNAMICS.md](POPULATION_DYNAMICS.md) specifies proposed causal population pressures, voluntary reproductive choices, regional migration and far-future off-world migration.

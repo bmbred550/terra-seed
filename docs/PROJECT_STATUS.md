@@ -21,3 +21,7 @@ Health, critical deprivation counters, recovery, graded movement ability, termin
 ## v0.3.3 — Riverbank and life events
 
 New browser worlds start with one grass and one riverbank hex; bounded fresh-water recharge, bank access and source ledger; seeded daily generic illness, ageing mortality and accident hazard. Schema v5 preserves legacy saves (old scenarios remain unchanged). 60 tests pass; actual browser unavailable. See [RIVER_LIFE_EVENTS.md](RIVER_LIFE_EVENTS.md) and [POPULATION_SCALE.md](POPULATION_SCALE.md).
+
+## Population architecture design refinement
+
+[POPULATION_DYNAMICS.md](POPULATION_DYNAMICS.md) records the owner's selective genealogy retention direction and proposed population feedback, voluntary fertility, migration and archival rules. This is documentation only; v0.3.3 runtime, v5 schema and existing saves are unchanged. Existing 60-test result is historical and not rerun for this design-only commit.
