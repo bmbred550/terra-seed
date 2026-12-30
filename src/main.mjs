@@ -1,20 +1,21 @@
 import {ageYears} from './core/life-events.mjs';
 import {isAlive,BIOLOGY_RULES,movementCapacity} from './core/biology.mjs';
-import {coordinate,neighbors,tileAtPoint} from './core/grid.mjs';
-import {createWorld,dispatch,step,TICK_SECONDS,validateMove} from './core/world.mjs';
+import {coordinate,neighbors,tileAtPoint,tileCenter} from './core/grid.mjs';
+import {createEcologyTestWorld,dispatch,step,TICK_SECONDS,validateMove} from './core/world.mjs';
 import {observeHuman,inspectDecision,SURVIVAL_INTERVAL,INTENTS} from './core/survival.mjs';
+import {MAX_VIEW_CELLS} from './core/territory.mjs';
 import {Clock} from './core/clock.mjs';
 import {saveWorld,loadWorld} from './core/storage.mjs';
 import {Renderer,HUMAN_COLORS} from './view/renderer.mjs';
 const $=id=>document.getElementById(id);
-let state=createWorld({river:true,lifeEvents:true}),selected={kind:'land',id:state.cells[0].id},clock=new Clock(),renderer=null,drag=null,mode='select';
+let state=createEcologyTestWorld(),selected={kind:'land',id:state.cells[0].id},clock=new Clock(),renderer=null,drag=null,mode='select';
 const button=(id,fn)=>$(id).addEventListener('click',fn);
 const status=message=>{$('status').textContent=message;};
 const el=(tag,cls,content)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(content!==undefined)a.textContent=content;return a;};
 const activities={'observe':'Observing','eat':'Eating','drink':'Drinking','rest':'Resting','moving':'Moving','seek-food':'Seeking food','seek-water':'Seeking water','waiting-food':'Need food','waiting-water':'Need water','dead':'Deceased'};
 const activity=h=>!isAlive(h)?'Deceased':h.target?'Moving':activities[h.needs.lastDecision];
 const fmtTime=ticks=>{const sec=Math.floor(ticks*TICK_SECONDS);return [Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(n=>String(n).padStart(2,'0')).join(':');};
-try{renderer=new Renderer($('scene'));renderer.home(state);}catch(e){$('webgl-error').hidden=false;$('webgl-error').textContent=e.message;}
+try{renderer=new Renderer($('scene'));renderer.home(state);renderer.focus(tileCenter(state.grid,state.cells[0]));}catch(e){$('webgl-error').hidden=false;$('webgl-error').textContent=e.message;}
 let humanKey='',inspectorKey='',eventKey='';
 function select(s){selected=s;mode='select';inspectorKey='';updateUI();status(s.kind==='human'?'Set a survival intent or choose a movement target.':'Inspect this tile’s geography and resources.');}
 function act(action,message){const result=dispatch(state,action);if(!result.ok){status(result.reason);return result;}status(message);updateUI();return result;}
@@ -50,6 +51,7 @@ function showDecision(panel,trace){
 }
 function updateUI(){
   const seconds=fmtTime(state.tick),d=state.dimensions;$('clock').textContent=seconds;$('ticks').textContent=`Tick ${state.tick} · ${clock.paused?'Paused':'Running'}`;$('play').textContent=clock.paused?'▶ Run':'Ⅱ Pause';$('dimensions').textContent=`${state.cells.length} ${state.grid.kind==='hex'?'hex':'square'} tile${state.cells.length===1?'':'s'}`;document.querySelector('.view-label small').textContent=`${d.soilDepthM} m soil + ${d.skyHeightM} m sky · ${state.cells.length*state.grid.tileAreaM2} m² surface`;
+  $('territory').textContent=state.territory?`${(state.territory.columns*state.territory.rows/1000000).toFixed(2)} km² test region · ${(state.territory.columns*state.territory.rows-state.cells.length).toLocaleString('en-US')} m² reserved, not yet simulated`:'Local fixture · no reserved region';
   document.querySelector('.count').textContent=`${state.humans.filter(isAlive).length} alive · ${state.humans.filter(h=>!isAlive(h)).length} deceased`;
   const hk=JSON.stringify([selected,state.humans.map(h=>[h.id,h.name,activity(h)])]);
   if(hk!==humanKey){humanKey=hk;const list=$('human-list');list.replaceChildren();for(const [i,h] of state.humans.entries()){const b=el('button','human');b.setAttribute('aria-pressed',String(selected.id===h.id));if(!isAlive(h))b.classList.add('deceased');const orb=el('span','orb');orb.style.setProperty('--orb',HUMAN_COLORS[i%HUMAN_COLORS.length]);b.append(orb,el('span','name',h.name),el('span','mode',activity(h)));b.onclick=()=>select({kind:'human',id:h.id});list.append(b);}}
@@ -83,10 +85,11 @@ function updateUI(){
 button('play',()=>{clock.paused=!clock.paused;updateUI();});button('step',()=>{clock.paused=true;step(state);updateUI();});button('step-minute',()=>{clock.paused=true;step(state,SURVIVAL_INTERVAL);updateUI();});$('speed').onchange=e=>{clock.speed=Number(e.target.value);};
 button('step-hour',()=>{clock.paused=true;step(state,SURVIVAL_INTERVAL*60);updateUI();});
 button('save',()=>{try{saveWorld(localStorage,state);status('World saved on this browser.');}catch(e){status(`Save failed: ${e.message}`);}});
-function replaceState(s){state=s;clock.reset();selected={kind:'land',id:s.cells[0].id};mode='select';inspectorKey='';renderer?.home(s);updateUI();}
+function replaceState(s){state=s;clock.reset();selected={kind:'land',id:s.cells[0].id};mode='select';inspectorKey='';renderer?.home(s);if(s.territory)renderer?.focus(tileCenter(s.grid,s.cells[0]));updateUI();}
 button('load',()=>{try{const s=loadWorld(localStorage);if(!s){status('No saved world yet.');return;}replaceState(s);status('Saved world restored.');}catch(e){status(`Load failed: ${e.message}`);}});
-button('reset',()=>{if(confirm('Start a new world? Unsaved changes will be lost. Your last saved world is retained.')){replaceState(createWorld({river:true,lifeEvents:true}));status('New world created.');}});
-button('expand',()=>{const {columns,rows}=state.grid;if((columns+1)*(rows+1)>100){status('Prototype view limited to 100 tiles.');return;}const r=act({type:'world.expand',columns:columns+1,rows:rows+1},'Added tiles; existing terrain and individuals retained.');if(r.ok)renderer?.home(state);});
+button('reset',()=>{if(confirm('Start a new world? Unsaved changes will be lost. Your last saved world is retained.')){replaceState(createEcologyTestWorld());status('New world created.');}});
+button('expand',()=>{const {columns,rows}=state.grid;if((columns+1)*(rows+1)>MAX_VIEW_CELLS){status('Detailed prototype view limit reached.');return;}const r=act({type:'world.expand',columns:columns+1,rows:rows+1},'Added tiles; existing terrain and individuals retained.');if(r.ok)renderer?.home(state);});
+button('focus',()=>{const item=selected.kind==='human'?state.humans.find(h=>h.id===selected.id):state.cells.find(c=>c.id===selected.id);if(item)renderer?.focus(selected.kind==='human'?item.position:tileCenter(state.grid,item));});
 button('zoom-in',()=>renderer?.zoom(.83));button('zoom-out',()=>renderer?.zoom(1.2));button('home',()=>renderer?.home(state));
 const scene=$('scene');scene.addEventListener('pointerdown',e=>{if(e.button!==0)return;drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,id:e.pointerId};scene.setPointerCapture(e.pointerId);});
 scene.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;renderer?.orbit(dx,dy);drag.x=e.clientX;drag.y=e.clientY;});

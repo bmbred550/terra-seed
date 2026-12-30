@@ -6,7 +6,7 @@
 | V0.2 Survival test | Corrected 1 m × 1 m × 2 m plot; hunger, thirst, energy, observation, finite starter supplies and decisions | Independent agents, conservation, deterministic decisions, old save migration |
 | V0.3 Hex geography | One 1 m² hex with six-neighbor topology, expansion, geography and tile inspector | Stable axial IDs, equal areas, seam movement, perimeter collision, no resource refill, v1/v2 migration |
 | V0.3.1 Phase A decisions | Motivation, goals, strategies, action registry, independent ability/willingness and inspector | Existing physical behavior preserved; 41 passing Node tests; browser verification pending |
-| V0.3.2 Phase B biology (current) | Critical needs, recovery, terminal mortality, external hazard interface | 52 Node tests; v4 migration; browser verification pending |
+| V0.3.2 Phase B biology | Critical needs, recovery, terminal mortality, external hazard interface | 52 Node tests; v4 migration; browser verification pending |
 | V0.4 Spatial ecology | Expand measured small grids; terrain elevation, local climate/hydrology, surveyed deposits, terrain-aware navigation | Conserved quantities, accurate geometry, stable expansion and measured cost |
 | V0.5 Living individuals | Refine physical needs; add inventory, gathering, sustainable food/water, health and survival consequences | A clan can survive or fail through understandable rules; no unexplained resources; no runtime LLM |
 | V0.6 Knowledge | Observe, experiment, learn, teach, preserve capabilities | Reproducible experiments; no unlock by calendar age; effort, materials and prior knowledge matter |
@@ -29,3 +29,9 @@ Basic river access and preliminary disease/ageing/accident events implemented in
 ## Population retention and feedback (design only)
 
 Before Phase F and large population turnover, define resource pressure, exact demographic flows, active reference retention and deterministic archival compaction. Future voluntary fertility and migration respond to contextual conditions, not fixed ages of civilization. See [POPULATION_DYNAMICS.md](POPULATION_DYNAMICS.md). No population ceiling, automated conflict mechanic, or interstellar gameplay is introduced.
+
+## v0.3.4 — E0 ecology territory (current)
+
+Owner-approved direction: expand the territory and establish ecology architecture before reproduction. New browser worlds reserve 1 km² with a 32 × 32 detailed founding window. E0 implements spatial metadata, deterministic geography query, additive expansion, local observation broad-phase, overview mesh and save migration only. No renewable food or ecological patch stocks yet.
+
+[ECOLOGY_ARCHITECTURE.md](ECOLOGY_ARCHITECTURE.md) is the authoritative dependency roadmap for ecology: E1 regional resource/area accounting → E2 water/soil → E3 producers → E4 finite gathering/consumption → E5 decomposition and sustainability trials → E6 food webs → E7 sustainable yield → E8 population ledger/retention/indexing → E9 reproduction. E10 agriculture/domestication may advance earlier when necessary. The previous generic V0.4/V0.5 milestones are refined by these explicit gates. Do not begin reproduction until the food and population gates pass.

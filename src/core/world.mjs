@@ -5,7 +5,8 @@ import {geographyFor,validGeography} from './geography.mjs';
 import {initialBiology,validBiology,isAlive,movementCapacity,updateBiology,resolveExternalHazard} from './biology.mjs';
 import {configureRiver,updateRiver,validRiver} from './river.mjs';
 import {DAY_TICKS,updateLifeEvents} from './life-events.mjs';
-export const SCHEMA_VERSION = 5;
+import {ECOLOGY_TEST_TERRITORY,ECOLOGY_LOCAL_SIDE,MAX_DENSE_CELLS,validTerritory} from './territory.mjs';
+export const SCHEMA_VERSION = 6;
 export const TICK_SECONDS = 0.25;
 export const ECOLOGY_INTERVAL = 240; // one simulated minute
 export const HUMAN_RADIUS_M = 0.135; // symbolic marker, not anatomical scale
@@ -33,15 +34,21 @@ export function makeCell(q,r,kind='hex',seed=20261230) {
 export function createWorld({seed=20261230,width=1,length=1,topology='hex',river=false,lifeEvents=false}={}) {
   if(typeof river!=='boolean'||typeof lifeEvents!=='boolean')throw new Error('Invalid scenario options');
   if(river){if(topology!=='hex')throw new Error('River scenario requires hex topology');width=Math.max(2,width);}
-  if (!['hex','square'].includes(topology)||!integer(width)||!integer(length)||width<1||length<1||width*length>10000||!integer(seed)||seed<0||seed>0xffffffff) throw new RangeError('Invalid initial world dimensions or seed');
+  if (!['hex','square'].includes(topology)||!integer(width)||!integer(length)||width<1||length<1||width*length>MAX_DENSE_CELLS||!integer(seed)||seed<0||seed>0xffffffff) throw new RangeError('Invalid initial world dimensions or seed');
   const cells=[];
   for(let r=0;r<length;r++) for(let q=0;q<width;q++) cells.push(makeCell(q,r,topology,seed));
   if(river)configureRiver(cells[1]);
   const grid={kind:topology,columns:width,rows:length,tileAreaM2:TILE_AREA_M2};
   const positions=topology==='hex'?[[river?.36:.32,.44],[.75,.44],[.54,.84]]:[[.22,.24],[.76,.24],[.48,.76]];
-  const s={schemaVersion:SCHEMA_VERSION, seed, lifeEvents,rngState:seed, tick:0, nextEventId:1, grid, dimensions:gridDimensions(topology,width,length), climate:{temperatureC:18,rainMmPerHour:0,sunlight:0.75}, cells, humans:positions.map(([x,z],i)=>({id:'human:'+(i+1),name:'Human 0'+(i+1),clanId:'clan:1',position:point(x,z),radiusM:HUMAN_RADIUS_M,target:null})), clans:[{id:'clan:1',name:'First clan'}], events:[]};
+  const s={schemaVersion:SCHEMA_VERSION, territory:null, seed, lifeEvents,rngState:seed, tick:0, nextEventId:1, grid, dimensions:gridDimensions(topology,width,length), climate:{temperatureC:18,rainMmPerHour:0,sunlight:0.75}, cells, humans:positions.map(([x,z],i)=>({id:'human:'+(i+1),name:'Human 0'+(i+1),clanId:'clan:1',position:point(x,z),radiusM:HUMAN_RADIUS_M,target:null})), clans:[{id:'clan:1',name:'First clan'}], events:[]};
   for(const h of s.humans){h.needs=initialNeeds(h.id);h.biology=initialBiology();if(lifeEvents){h.biology.ageAtStartYears=20+(Number(h.id.split(':')[1])-1)*15;h.biology.ageReferenceTick=0;}}
   event(s,'world.created',{seed}); return s;
+}
+/** New browser scenario. Keep createWorld() as the original tiny fixture. */
+export function createEcologyTestWorld({seed=20261230}={}){
+  const world=createWorld({seed,width:ECOLOGY_LOCAL_SIDE,length:ECOLOGY_LOCAL_SIDE,river:true,lifeEvents:true});
+  world.territory={...ECOLOGY_TEST_TERRITORY};
+  return world;
 }
 function clear(s,h,p){return s.humans.every(other=>other.id===h.id||!isAlive(other)||distance(other.position,p)>=h.radiusM+other.radiusM-EPS);}
 // Linear continuous movement: do not tunnel through occupied space.
@@ -72,7 +79,7 @@ export function dispatch(state,action){
   switch(action.type){
     case 'world.expand':{
       const {columns,rows}=action;
-      if(!integer(columns)||!integer(rows)||columns<state.grid.columns||rows<state.grid.rows||columns*rows>10000)return {ok:false,reason:'Invalid grid expansion.'};
+      if(!integer(columns)||!integer(rows)||columns<state.grid.columns||rows<state.grid.rows||columns*rows>MAX_DENSE_CELLS)return {ok:false,reason:'Invalid grid expansion.'};
       expandWorld(state,columns,rows);return {ok:true};
     }
     case 'human.move': {
@@ -145,7 +152,7 @@ function updateEcology(s){
 /** Expanding in +x/+z keeps old cell IDs, positions and state unchanged. */
 export function expandWorld(s,columns,rows){
   const g=s.grid;
-  if(!integer(columns)||!integer(rows)||columns<g.columns||rows<g.rows||columns*rows>10000)throw new RangeError('Invalid expansion');
+  if(!integer(columns)||!integer(rows)||columns<g.columns||rows<g.rows||columns*rows>MAX_DENSE_CELLS)throw new RangeError('Invalid expansion');
   if(columns===g.columns&&rows===g.rows)return s;
   const old=new Map(s.cells.map(c=>[c.id,c]));
   s.cells=[];
@@ -182,9 +189,11 @@ export function deserialize(json){
     for(const h of s.humans){if(!h?.biology)throw new Error('Invalid v4 biology');Object.assign(h.biology,{ageAtStartYears:null,ageReferenceTick:null,disease:null});}
     s.lifeEvents=false;s.rngState=s.seed;s.schemaVersion=5;
   }
+  if(s?.schemaVersion===5){s.territory=null;s.schemaVersion=6;}
   if(!s||s.schemaVersion!==SCHEMA_VERSION||typeof s.lifeEvents!=='boolean'||!integer(s.rngState)||s.rngState<0||s.rngState>0xffffffff)throw new Error('Unsupported world schema');
   const d=s.dimensions,g=s.grid;
-  if(!g||!['hex','square'].includes(g.kind)||!integer(g.columns)||!integer(g.rows)||g.columns<1||g.rows<1||g.columns*g.rows>10000||g.tileAreaM2!==TILE_AREA_M2)throw new Error('Invalid grid');
+  if(!g||!['hex','square'].includes(g.kind)||!integer(g.columns)||!integer(g.rows)||g.columns<1||g.rows<1||g.columns*g.rows>MAX_DENSE_CELLS||g.tileAreaM2!==TILE_AREA_M2)throw new Error('Invalid grid');
+  if(!validTerritory(s.territory,g))throw new Error('Invalid territory');
   const expected=gridDimensions(g.kind,g.columns,g.rows);
   if(!d||d.widthM!==expected.widthM||d.lengthM!==expected.lengthM||d.soilDepthM!==1||d.skyHeightM!==1||!integer(s.tick)||s.tick<0||!integer(s.seed)||s.seed<0||s.seed>0xffffffff||!integer(s.nextEventId)||s.nextEventId<1)throw new Error('Invalid world metadata');
   if(!s.climate||!inRange(s.climate.temperatureC,-80,80)||!inRange(s.climate.rainMmPerHour,0,1000)||!inRange(s.climate.sunlight,0,1))throw new Error('Invalid climate');

@@ -1,4 +1,4 @@
-import {tileAtPoint,tileDistance,coordinate} from './grid.mjs';
+import {tileAtPoint,tileDistance,coordinate,tilesWithinDistance} from './grid.mjs';
 import {riverWaterAccessible} from './river.mjs';
 import {isAlive} from './biology.mjs';
 import {chooseAction} from './decision/engine.mjs';
@@ -35,7 +35,7 @@ export function validSupplies(s){
 export function observeHuman(world,id){
   const h=world.humans.find(e=>e.id===id);if(!isAlive(h))return null;
   const current=tileAtPoint(world,h.position);
-  const cells=world.cells.filter(c=>tileDistance(world.grid,c,h.position)<=OBSERVATION_RADIUS_M)
+  const cells=tilesWithinDistance(world,h.position,OBSERVATION_RADIUS_M)
     .sort((a,b)=>tileDistance(world.grid,a,h.position)-tileDistance(world.grid,b,h.position)||compareId(a,b))
     .map(c=>({id:c.id,...coordinate(c),geography:{...c.geography},foodKg:c.supplies.foodKg,drinkingWaterL:c.supplies.drinkingWaterL,accessible:c.id===current?.id,waterAccessible:riverWaterAccessible(world,h,c)}));
   const humans=world.humans.filter(o=>isAlive(o)&&o.id!==id&&dist(o.position,h.position)<=OBSERVATION_RADIUS_M)

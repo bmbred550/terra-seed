@@ -60,6 +60,26 @@ export function tileAtPoint(world,p){
   }
   return cells.sort((a,b)=>a.r-b.r||a.q-b.q)[0]??null;
 }
+/** Local broad-phase query followed by exact polygon distance.
+ * Inverse axial bounds cover the entire circle plus a tile circumradius.
+ * Iteration order is row-major; callers apply their own stable tie ordering.
+ */
+export function tilesWithinDistance(world,p,radius){
+  if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z)||!Number.isFinite(radius)||radius<0)return [];
+  const g=world.grid,hex=g.kind==='hex';
+  const r=hex?(p.z-HEX_RADIUS_M)/(1.5*HEX_RADIUS_M):p.z-.5;
+  const q=hex?p.x/HEX_WIDTH_M-.5-r/2:p.x-.5;
+  const reach=radius+(hex?HEX_RADIUS_M:Math.SQRT1_2)+EPS;
+  const dr=hex?reach/(1.5*HEX_RADIUS_M):reach;
+  const dq=hex?reach/HEX_WIDTH_M+dr/2:reach;
+  const found=[];
+  for(let row=Math.max(0,Math.floor(r-dr));row<=Math.min(g.rows-1,Math.ceil(r+dr));row++)
+    for(let col=Math.max(0,Math.floor(q-dq));col<=Math.min(g.columns-1,Math.ceil(q+dq));col++){
+      const c=getTile(world,col,row);
+      if(c&&tileDistance(g,c,p)<=radius)found.push(c);
+    }
+  return found;
+}
 /** Only perimeter edges obstruct travel: shared tile seams are not walls. */
 export function boundaryEdges(world){
   const edges=[];

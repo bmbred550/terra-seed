@@ -32,7 +32,29 @@ function prism(m,world,c,y0,y1,color){
     m.quad(at(a,y0),at(a,y1),at(b,y1),at(b,y0),color,normal);
   }
 }
-function landMesh(world){const m=new MeshData();
+// Overview: preserve exact tile surface and perimeter soil without allocating thousands
+// of invisible grass blades or interior walls. Rendering only, never ecology.
+function overviewMesh(world){
+  const m=new MeshData();
+  for(const c of world.cells){
+    const vertices=tileVertices(world.grid,c),center=tileCenter(world.grid,c);
+    const coverage=clamp(c.grassKgM2/.19,0,1),wet=c.waterL/c.capacityL;
+    const earth=[.43,.31,.22],grass=[.18+.13*(1-wet),.31+.12*wet,.105];
+    const color=grass.map((n,i)=>n*coverage+earth[i]*(1-coverage));
+    const at=(p,y=0)=>[p.x,y,p.z];
+    for(let i=0;i<vertices.length;i++){
+      const a=vertices[i],b=vertices[(i+1)%vertices.length];
+      m.tri(at(center),at(b),at(a),c.river&&(a.x+b.x)/2>center.x?[.1,.39,.60]:color,[0,1,0]);
+    }
+  }
+  for(const [a,b] of boundaryEdges(world)){
+    const n=norm([b.z-a.z,0,a.x-b.x]);
+    for(const [lo,hi,color] of [[-1,-.60,[.43,.31,.22]],[-.60,-.20,[.34,.24,.17]],[-.20,0,[.25,.18,.13]]])
+      m.quad([a.x,lo,a.z],[a.x,hi,a.z],[b.x,hi,b.z],[b.x,lo,b.z],color,n);
+  }
+  return m;
+}
+function landMesh(world){if(world.cells.length>100)return overviewMesh(world);const m=new MeshData();
   for(const c of world.cells){
     const {q,r}=coordinate(c),rng=random(world.seed^Math.imul(q+1,99317)^Math.imul(r+1,71347));
     const v=tileVertices(world.grid,c),minX=Math.min(...v.map(p=>p.x)),maxX=Math.max(...v.map(p=>p.x)),minZ=Math.min(...v.map(p=>p.z)),maxZ=Math.max(...v.map(p=>p.z));
@@ -105,8 +127,9 @@ export class Renderer {
   deleteMesh(m){if(m){this.gl.deleteBuffer(m.buffer);this.gl.deleteVertexArray(m.vao);}}
   orbit(dx,dy){this.azimuth-=dx*.009;this.elevation=clamp(this.elevation+dy*.008,.13,1.37);}
   zoom(f){this.distance=clamp(this.distance*f,1.35,1000);}
-  home(world){this.azimuth=.78;this.elevation=.58;this.distance=Math.max(3.2,Math.max(world.dimensions.widthM,world.dimensions.lengthM,world.dimensions.skyHeightM+world.dimensions.soilDepthM)*2.35);}
-  camera(world){const target=[world.dimensions.widthM/2,(world.dimensions.skyHeightM-world.dimensions.soilDepthM)/2,world.dimensions.lengthM/2];const eye=add(target,[this.distance*Math.cos(this.elevation)*Math.sin(this.azimuth),this.distance*Math.sin(this.elevation),this.distance*Math.cos(this.elevation)*Math.cos(this.azimuth)]);return cameraView(eye,target);}
+  home(world){this.focusPoint=null;this.azimuth=.78;this.elevation=.58;this.distance=Math.max(3.2,Math.max(world.dimensions.widthM,world.dimensions.lengthM,world.dimensions.skyHeightM+world.dimensions.soilDepthM)*2.35);}
+  focus(point){this.focusPoint={x:point.x,z:point.z};this.distance=4.7;}
+  camera(world){const target=[this.focusPoint?.x??world.dimensions.widthM/2,(world.dimensions.skyHeightM-world.dimensions.soilDepthM)/2,this.focusPoint?.z??world.dimensions.lengthM/2];const eye=add(target,[this.distance*Math.cos(this.elevation)*Math.sin(this.azimuth),this.distance*Math.sin(this.elevation),this.distance*Math.cos(this.elevation)*Math.cos(this.azimuth)]);return cameraView(eye,target);}
   draw(mesh,position=[0,0,0],s=[1,1,1],tint=[1,1,1],noise=0,unlit=0,alpha=1,primitive=this.gl.TRIANGLES){const g=this.gl,u=this.uniform;g.uniform3fv(u.Position,position);g.uniform3fv(u.Scale,s);g.uniform3fv(u.Tint,tint);g.uniform1f(u.Noise,noise);g.uniform1f(u.Unlit,unlit);g.uniform1f(u.Alpha,alpha);g.bindVertexArray(mesh.vao);g.drawArrays(primitive,0,mesh.count);}
   render(world,selected){
     const g=this.gl,canvas=this.canvas,ratio=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,Math.floor(canvas.clientWidth*ratio)),h=Math.max(1,Math.floor(canvas.clientHeight*ratio));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}

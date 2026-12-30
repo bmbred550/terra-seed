@@ -63,3 +63,6 @@ The owner requires geography-specific adaptability to reduce disease risk in tha
 ## Riverbank fixture
 
 The optional new two-hex scenario adds exactly one riverbank profile with symbolic blue channel geometry, finite potable stock and explicit upstream/downstream ledger; see [RIVER_LIFE_EVENTS.md](RIVER_LIFE_EVENTS.md). Full hydrology and adaptation remain future work.
+
+## v0.3.4 territory extension
+The original topology stays canonical. The ecology test scenario reserves 1000 × 1000 axial addresses, with 100 × 100 underlying cells per regional accounting patch. The 32 × 32 detailed window occupies part of patch 0:0; it is not added to the regional area. Reserved geography is deterministic and queryable but unmaterialized (no usable stocks or traversal). See [ECOLOGY_ARCHITECTURE.md](ECOLOGY_ARCHITECTURE.md); future patch activation must conserve resources rather than refill cells.

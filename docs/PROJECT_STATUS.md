@@ -25,3 +25,9 @@ New browser worlds start with one grass and one riverbank hex; bounded fresh-wat
 ## Population architecture design refinement
 
 [POPULATION_DYNAMICS.md](POPULATION_DYNAMICS.md) records the owner's selective genealogy retention direction and proposed population feedback, voluntary fertility, migration and archival rules. This is documentation only; v0.3.3 runtime, v5 schema and existing saves are unchanged. Existing 60-test result is historical and not rerun for this design-only commit.
+
+## v0.3.4 — Ecology territory E0
+
+New browser worlds use createEcologyTestWorld(): 1,024 detailed metre-square hexes inside a 1,000,000 m² reserved regional footprint (100 accounting patches). The reserved coordinates have deterministic geography queries but no simulated resources or movement. The previous two-tile scenario and default one-tile fixture remain available in core. Schema v6 adds territory metadata; v5 migrates without expansion or changed stocks. Overview surface mesh for >100 detailed tiles, selected-object focus and bounded exact local tile observation introduced. [ECOLOGY_ARCHITECTURE.md](ECOLOGY_ARCHITECTURE.md) documents conditional sizing and E1–E10 architecture, with E1–E10 design-only. Food still finite; no reproduction or new renewable food.
+
+Validation: 66 passing Node tests (60 prior + 6 territory/regression tests). One local Node run: 1,024 cells, ~454 KB JSON, 23,004 overview mesh vertices, ~54 ms mesh construction, ~40 ms one simulated hour (three humans, no renderer). Not a device benchmark or proof of scale. Chromium launcher found but browser executable missing; actual WebGL/browser input and mobile view are not verified. Headless mesh tests passed.
