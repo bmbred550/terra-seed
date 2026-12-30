@@ -70,3 +70,7 @@ See [PHASE_A_DECISIONS.md](PHASE_A_DECISIONS.md). The existing minute policy is 
 ## Phase B biological extension (v0.3.2)
 
 [PHASE_B_BIOLOGY.md](PHASE_B_BIOLOGY.md) establishes schema v4, life state, minute order ecology → survival → biology, critical exposure and terminal cause records. Only living humans occupy physical space and take actions; dead records persist. Preserve v1–v3 migration and the unchanged storage key. Psychological and leadership systems remain design only in [PSYCHOLOGY_RELATIONSHIPS.md](PSYCHOLOGY_RELATIONSHIPS.md). Prior schema and no-mortality statements describe earlier milestones.
+
+## v0.3.3 extension
+
+See [RIVER_LIFE_EVENTS.md](RIVER_LIFE_EVENTS.md) for v5 persistence, river stock and daily event scheduling; see [POPULATION_SCALE.md](POPULATION_SCALE.md) for measured current bottlenecks and proposed regional/individual simulation tiers.

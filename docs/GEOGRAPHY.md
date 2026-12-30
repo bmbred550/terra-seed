@@ -59,3 +59,7 @@ Expansion uses `dispatch(world, {type:'world.expand',columns,rows})` (or core `e
 ## Human geography extension (design only)
 
 The owner requires geography-specific adaptability to reduce disease risk in that geography, increase usable arable land and potentially enhance skills/technology. Arable land increases potential food production. See [HUMAN_SIMULATION.md](HUMAN_SIMULATION.md) (H-03, H-07, H-08) for requirements and proposed distinctions between natural, accessible and cultivated area. Adaptation is not an implicit modification of soil, geometry or resource stocks. [SIMULATION_MODULES.md](SIMULATION_MODULES.md) proposes integration with biology, disease, agriculture and learned capability. These are future extensions; the current flat temperate profiles, tile size and expansion contract remain unchanged.
+
+## Riverbank fixture
+
+The optional new two-hex scenario adds exactly one riverbank profile with symbolic blue channel geometry, finite potable stock and explicit upstream/downstream ledger; see [RIVER_LIFE_EVENTS.md](RIVER_LIFE_EVENTS.md). Full hydrology and adaptation remain future work.

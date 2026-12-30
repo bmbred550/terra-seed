@@ -1,4 +1,5 @@
 import {tileAtPoint,tileDistance,coordinate} from './grid.mjs';
+import {riverWaterAccessible} from './river.mjs';
 import {isAlive} from './biology.mjs';
 import {chooseAction} from './decision/engine.mjs';
 /** Illustrative game meters (not a physiological model). One update per simulated minute. */
@@ -36,7 +37,7 @@ export function observeHuman(world,id){
   const current=tileAtPoint(world,h.position);
   const cells=world.cells.filter(c=>tileDistance(world.grid,c,h.position)<=OBSERVATION_RADIUS_M)
     .sort((a,b)=>tileDistance(world.grid,a,h.position)-tileDistance(world.grid,b,h.position)||compareId(a,b))
-    .map(c=>({id:c.id,...coordinate(c),geography:{...c.geography},foodKg:c.supplies.foodKg,drinkingWaterL:c.supplies.drinkingWaterL,accessible:c.id===current?.id}));
+    .map(c=>({id:c.id,...coordinate(c),geography:{...c.geography},foodKg:c.supplies.foodKg,drinkingWaterL:c.supplies.drinkingWaterL,accessible:c.id===current?.id,waterAccessible:riverWaterAccessible(world,h,c)}));
   const humans=world.humans.filter(o=>isAlive(o)&&o.id!==id&&dist(o.position,h.position)<=OBSERVATION_RADIUS_M)
     .sort(compareId).map(o=>({id:o.id,position:{...o.position}}));
   return {radiusM:OBSERVATION_RADIUS_M,cells,humans};
@@ -68,11 +69,12 @@ function executeSurvival(world,h,command,emit,dispatch){
     case 'eat':
     case 'drink':{
       const eat=command.type==='eat',key=eat?'foodKg':'drinkingWaterL',meter=eat?'hunger':'thirst',portion=eat?.10:.15;
-      const c=tileAtPoint(world,h.position);
-      if(!c||c.id!==command.cellId)return {ok:false,reason:'Not on the requested tile'};
+      const local=tileAtPoint(world,h.position),c=world.cells.find(c=>c.id===command.cellId);
+      if(!c||(c.id!==local?.id&&(eat||!riverWaterAccessible(world,h,c))))return {ok:false,reason:'Not on the requested tile'};
       const taken=Math.min(portion,c.supplies[key],h.needs[meter]*portion/35);
       if(taken<=0)return {ok:false,reason:'No usable supply or unmet need'};
       c.supplies[key]=Math.max(0,c.supplies[key]-taken);
+      if(!eat&&c.river)c.river.consumedL+=taken;
       h.needs[meter]=clamp(h.needs[meter]-taken/portion*35);
       emit(world,eat?'human.ate':'human.drank',{entityId:h.id,cellId:c.id,[key]:taken});
       return {ok:true};

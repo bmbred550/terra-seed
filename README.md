@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.3.2 — biological survival on geographic hex tiles.**
+**Version 0.3.3 — riverbank and daily life events.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone deliberately does not attempt to simulate a viable Stone Age settlement.
 
@@ -58,3 +58,5 @@ The tiny world is a technical test fixture, not a realistic habitat. Survival sc
 Select a human to inspect the most recent decision or a labeled preview before execution. See [Phase A decision documentation](docs/PHASE_A_DECISIONS.md).
 
 Phase B: see [PHASE_B_BIOLOGY.md](docs/PHASE_B_BIOLOGY.md). Use Step 1 hr to inspect prolonged survival. Psychology and relationships are design-only: [PSYCHOLOGY_RELATIONSHIPS.md](docs/PSYCHOLOGY_RELATIONSHIPS.md).
+
+New browser worlds in v0.3.3 start with one grass hex plus one riverbank hex, test ages and seeded daily life events. Existing saves stay unchanged. See [river/life events](docs/RIVER_LIFE_EVENTS.md) and [population scaling](docs/POPULATION_SCALE.md).

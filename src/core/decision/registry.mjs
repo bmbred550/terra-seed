@@ -13,7 +13,7 @@ const desire=(_context,plan)=>({score:plan.motivation.willingness,reason:plan.mo
 const consume=(id,key,meter)=>({
   id,category:'survival',willingness:desire,
   ability:({observation,needs},plan)=>{
-    const cell=observation.cells.find(c=>c.id===plan.targetId&&c.accessible);
+    const cell=observation.cells.find(c=>c.id===plan.targetId&&(c.accessible||id==='drink'&&c.waterAccessible));
     return feasible(!!cell&&cell[key]>0&&needs[meter]>0,
       !cell||!cell[key]?'No accessible '+(id==='eat'?'food':'drinking water'):needs[meter]<=0?'Need already satisfied':'Local stock and unmet need');
   },

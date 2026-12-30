@@ -21,3 +21,7 @@ The owner-approved requirements are recorded in [HUMAN_SIMULATION.md](HUMAN_SIMU
 Phase A is complete at the compatibility scope in [PHASE_A_DECISIONS.md](PHASE_A_DECISIONS.md); the production adapter reserves a proposal interface only. Subsequent modules require their own physical mechanics and tests.
 
 Phase B is implemented before broad spatial ecology as a small fixture; continue with v0.4 physical ecology prerequisites for Phase C. Phase H (emotion, satisfaction and relationships) and Phase I (leadership/institutions) are future scope per [PSYCHOLOGY_RELATIONSHIPS.md](PSYCHOLOGY_RELATIONSHIPS.md).
+
+## v0.3.3 — river and life event precursor
+
+Basic river access and preliminary disease/ageing/accident events implemented independently of full Phase C/D; geographical adaptation, exposure, proper life tables and hydrology remain open. Next narrow sustainable food-production slice and population performance gates per [POPULATION_SCALE.md](POPULATION_SCALE.md).

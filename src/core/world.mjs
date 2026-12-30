@@ -3,7 +3,9 @@ import {SURVIVAL_INTERVAL,initialNeeds,initialSupplies,validNeeds,validSupplies,
 import {TILE_AREA_M2,gridDimensions,tileId,coordinate,validCenter,clearTerrainPath} from './grid.mjs';
 import {geographyFor,validGeography} from './geography.mjs';
 import {initialBiology,validBiology,isAlive,movementCapacity,updateBiology,resolveExternalHazard} from './biology.mjs';
-export const SCHEMA_VERSION = 4;
+import {configureRiver,updateRiver,validRiver} from './river.mjs';
+import {DAY_TICKS,updateLifeEvents} from './life-events.mjs';
+export const SCHEMA_VERSION = 5;
 export const TICK_SECONDS = 0.25;
 export const ECOLOGY_INTERVAL = 240; // one simulated minute
 export const HUMAN_RADIUS_M = 0.135; // symbolic marker, not anatomical scale
@@ -28,14 +30,17 @@ export function makeCell(q,r,kind='hex',seed=20261230) {
   return {id:tileId(kind,q,r),...(kind==='hex'?{q,r}:{x:q,z:r}),surfaceY:0,soilDepthM:1,
     ...geo,organicKgM2:5.5,supplies:initialSupplies(q,r)};
 }
-export function createWorld({seed=20261230,width=1,length=1,topology='hex'}={}) {
+export function createWorld({seed=20261230,width=1,length=1,topology='hex',river=false,lifeEvents=false}={}) {
+  if(typeof river!=='boolean'||typeof lifeEvents!=='boolean')throw new Error('Invalid scenario options');
+  if(river){if(topology!=='hex')throw new Error('River scenario requires hex topology');width=Math.max(2,width);}
   if (!['hex','square'].includes(topology)||!integer(width)||!integer(length)||width<1||length<1||width*length>10000||!integer(seed)||seed<0||seed>0xffffffff) throw new RangeError('Invalid initial world dimensions or seed');
   const cells=[];
   for(let r=0;r<length;r++) for(let q=0;q<width;q++) cells.push(makeCell(q,r,topology,seed));
+  if(river)configureRiver(cells[1]);
   const grid={kind:topology,columns:width,rows:length,tileAreaM2:TILE_AREA_M2};
-  const positions=topology==='hex'?[[.32,.44],[.75,.44],[.54,.84]]:[[.22,.24],[.76,.24],[.48,.76]];
-  const s={schemaVersion:SCHEMA_VERSION, seed, tick:0, nextEventId:1, grid, dimensions:gridDimensions(topology,width,length), climate:{temperatureC:18,rainMmPerHour:0,sunlight:0.75}, cells, humans:positions.map(([x,z],i)=>({id:'human:'+(i+1),name:'Human 0'+(i+1),clanId:'clan:1',position:point(x,z),radiusM:HUMAN_RADIUS_M,target:null})), clans:[{id:'clan:1',name:'First clan'}], events:[]};
-  for(const h of s.humans){h.needs=initialNeeds(h.id);h.biology=initialBiology();}
+  const positions=topology==='hex'?[[river?.36:.32,.44],[.75,.44],[.54,.84]]:[[.22,.24],[.76,.24],[.48,.76]];
+  const s={schemaVersion:SCHEMA_VERSION, seed, lifeEvents,rngState:seed, tick:0, nextEventId:1, grid, dimensions:gridDimensions(topology,width,length), climate:{temperatureC:18,rainMmPerHour:0,sunlight:0.75}, cells, humans:positions.map(([x,z],i)=>({id:'human:'+(i+1),name:'Human 0'+(i+1),clanId:'clan:1',position:point(x,z),radiusM:HUMAN_RADIUS_M,target:null})), clans:[{id:'clan:1',name:'First clan'}], events:[]};
+  for(const h of s.humans){h.needs=initialNeeds(h.id);h.biology=initialBiology();if(lifeEvents){h.biology.ageAtStartYears=20+(Number(h.id.split(':')[1])-1)*15;h.biology.ageReferenceTick=0;}}
   event(s,'world.created',{seed}); return s;
 }
 function clear(s,h,p){return s.humans.every(other=>other.id===h.id||!isAlive(other)||distance(other.position,p)>=h.radiusM+other.radiusM-EPS);}
@@ -119,12 +124,14 @@ export function step(state,count=1){
     }
     if(state.tick%ECOLOGY_INTERVAL===0)updateEcology(state);
     if(state.tick%SURVIVAL_INTERVAL===0){updateSurvival(state,event,dispatch,validateMove);updateBiology(state,event);}
+    if(state.tick%DAY_TICKS===0)updateLifeEvents(state,event);
   }
   return state;
 }
 function updateEcology(s){
   // Deliberately coarse bounded placeholder, not a calibrated ecology model.
   for(const c of s.cells){
+    if(c.river){updateRiver(c);continue;}
     const rainL=s.climate.rainMmPerHour/60; // 1 mm rain over a m² = 1 L
     const evapL=Math.max(0,s.climate.temperatureC)*s.climate.sunlight*.00055;
     c.waterL=clamp(c.waterL+rainL-evapL,0,c.capacityL);
@@ -170,7 +177,12 @@ export function deserialize(json){
     for(const h of s.humans){if(!h||typeof h!=='object')throw new Error('Invalid v3 human');h.biology=initialBiology();}
     s.schemaVersion=4;
   }
-  if(!s||s.schemaVersion!==SCHEMA_VERSION)throw new Error('Unsupported world schema');
+  if(s?.schemaVersion===4){
+    if(!Array.isArray(s.humans))throw new Error('Invalid v4 humans');
+    for(const h of s.humans){if(!h?.biology)throw new Error('Invalid v4 biology');Object.assign(h.biology,{ageAtStartYears:null,ageReferenceTick:null,disease:null});}
+    s.lifeEvents=false;s.rngState=s.seed;s.schemaVersion=5;
+  }
+  if(!s||s.schemaVersion!==SCHEMA_VERSION||typeof s.lifeEvents!=='boolean'||!integer(s.rngState)||s.rngState<0||s.rngState>0xffffffff)throw new Error('Unsupported world schema');
   const d=s.dimensions,g=s.grid;
   if(!g||!['hex','square'].includes(g.kind)||!integer(g.columns)||!integer(g.rows)||g.columns<1||g.rows<1||g.columns*g.rows>10000||g.tileAreaM2!==TILE_AREA_M2)throw new Error('Invalid grid');
   const expected=gridDimensions(g.kind,g.columns,g.rows);
@@ -183,8 +195,9 @@ export function deserialize(json){
     const {q,r}=coordinate(c);
     if(!integer(q)||!integer(r)||q<0||r<0||q>=g.columns||r>=g.rows||
       (g.kind==='hex'?(!integer(c.q)||!integer(c.r)||c.x!==undefined||c.z!==undefined):(!integer(c.x)||!integer(c.z)||c.q!==undefined||c.r!==undefined))||
-      c.id!==tileId(g.kind,q,r)||unique.has(c.id)||c.surfaceY!==0||c.soilDepthM!==1||!validGeography(c.geography)||!finite(c.capacityL)||c.capacityL<=0||!inRange(c.waterL,0,c.capacityL)||!inRange(c.grassKgM2,0,.35)||!finite(c.organicKgM2)||c.organicKgM2<0||!validSupplies(c.supplies))throw new Error('Invalid land cell');unique.add(c.id);
+      c.id!==tileId(g.kind,q,r)||unique.has(c.id)||c.surfaceY!==0||c.soilDepthM!==1||!validGeography(c.geography)||!finite(c.capacityL)||c.capacityL<=0||!inRange(c.waterL,0,c.capacityL)||!inRange(c.grassKgM2,0,.35)||!finite(c.organicKgM2)||c.organicKgM2<0||!validSupplies(c.supplies)||!validRiver(c))throw new Error('Invalid land cell');unique.add(c.id);
   }
+  if(s.cells.filter(c=>c.river).length>1)throw new Error('Multiple river sources not supported');
   if(!Array.isArray(s.clans)||!Array.isArray(s.humans)||!Array.isArray(s.events)||s.events.length>200)throw new Error('Invalid entities or events');
   const clanIds=new Set();for(const c of s.clans){if(!c||typeof c.id!=='string'||!c.id||typeof c.name!=='string'||clanIds.has(c.id))throw new Error('Invalid clan');clanIds.add(c.id);}
   const humanIds=new Set();for(const h of s.humans){if(!h||typeof h.id!=='string'||!h.id||typeof h.name!=='string'||humanIds.has(h.id)||!clanIds.has(h.clanId)||!inRange(h.radiusM,.01,d.skyHeightM/2)||!validNeeds(h.needs)||!validBiology(h.biology,s.tick)||(!isAlive(h)&&h.target!==null)||!validCenter(s,h.position,h.radiusM)||(h.target!==null&&!validCenter(s,h.target,h.radiusM)))throw new Error('Invalid human');humanIds.add(h.id);}

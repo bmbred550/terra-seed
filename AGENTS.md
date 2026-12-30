@@ -31,3 +31,5 @@ Read `README.md`, `docs/ARCHITECTURE.md`, `docs/GEOGRAPHY.md`, and `docs/ROADMAP
 
 15. Phase B: read `docs/PHASE_B_BIOLOGY.md`; preserve terminal identities, exclude dead agents from action, collision, observation and rendering, and validate v4 migration and external hazard provenance. No player hazard command.
 16. For Phase F/H/I, read `docs/PSYCHOLOGY_RELATIONSHIPS.md`; keep emotions, satisfaction, directed intimacy/trust, consent, fertility and leadership perceptions separate. Reproduction does not depend on existing intimacy or marriage. Non-consensual harm is never an interactive or optimized action. Psychology remains design-only.
+
+17. Read docs/RIVER_LIFE_EVENTS.md and docs/POPULATION_SCALE.md before expanding water, disease or population; preserve one-source ledger, v5 save migration, seeded event order and stable identities. Profile before scaling; do not claim million-agent support.

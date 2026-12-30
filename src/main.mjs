@@ -1,3 +1,4 @@
+import {ageYears} from './core/life-events.mjs';
 import {isAlive,BIOLOGY_RULES,movementCapacity} from './core/biology.mjs';
 import {coordinate,neighbors,tileAtPoint} from './core/grid.mjs';
 import {createWorld,dispatch,step,TICK_SECONDS,validateMove} from './core/world.mjs';
@@ -6,7 +7,7 @@ import {Clock} from './core/clock.mjs';
 import {saveWorld,loadWorld} from './core/storage.mjs';
 import {Renderer,HUMAN_COLORS} from './view/renderer.mjs';
 const $=id=>document.getElementById(id);
-let state=createWorld(),selected={kind:'land',id:state.cells[0].id},clock=new Clock(),renderer=null,drag=null,mode='select';
+let state=createWorld({river:true,lifeEvents:true}),selected={kind:'land',id:state.cells[0].id},clock=new Clock(),renderer=null,drag=null,mode='select';
 const button=(id,fn)=>$(id).addEventListener('click',fn);
 const status=message=>{$('status').textContent=message;};
 const el=(tag,cls,content)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(content!==undefined)a.textContent=content;return a;};
@@ -68,13 +69,13 @@ function updateUI(){
   let values;
   if(selected.kind==='human'){
     const o=observeHuman(state,item.id),n=item.needs,b=item.biology;
-    values=[['Life status',isAlive(item)?'Alive':'Deceased'],['Health',b.health+' / 100'],['Hunger',Math.round(n.hunger)+' / 100'],['Thirst',Math.round(n.thirst)+' / 100'],['Energy',Math.round(n.energy)+' / 100'],['Activity',activity(item)],['Current tile',tileAtPoint(state,item.position)?.id??'—'],['Position X',item.position.x.toFixed(2)+' m'],['Position Z',item.position.z.toFixed(2)+' m'],['Nearby humans',o?.humans.map(h=>h.id.replace('human:','')).join(', ')||'None'],['Observed plots',o?o.cells.length+' within '+o.radiusM+' m':'—']];
+    values=[['Age',ageYears(item,state.tick)?.toFixed(2)??'Unknown'],['Illness',b.disease?b.disease.daysRemaining+' days remaining':'None'],['Life status',isAlive(item)?'Alive':'Deceased'],['Health',b.health+' / 100'],['Hunger',Math.round(n.hunger)+' / 100'],['Thirst',Math.round(n.thirst)+' / 100'],['Energy',Math.round(n.energy)+' / 100'],['Activity',activity(item)],['Current tile',tileAtPoint(state,item.position)?.id??'—'],['Position X',item.position.x.toFixed(2)+' m'],['Position Z',item.position.z.toFixed(2)+' m'],['Nearby humans',o?.humans.map(h=>h.id.replace('human:','')).join(', ')||'None'],['Observed plots',o?o.cells.length+' within '+o.radiusM+' m':'—']];
     if(isAlive(item)){
       values.push(['Movement capacity',Math.round(movementCapacity(item)*100)+'%'],...Object.entries(BIOLOGY_RULES).map(([k,r])=>[k+' critical exposure',b.deprivationMinutes[k]+' / '+r.graceMinutes+' min']));
       const intent=$('survival-intent');if(intent&&intent.value!==n.intent)intent.value=n.intent;showDecision($('decision-panel'),inspectDecision(state,item.id,validateMove));
     }else{values.push(['Cause of death',b.death.cause],['Time of death',fmtTime(b.death.tick)]);mode='select';}
   }else{
-    values=[['Tile ID',item.id],['Surface area',state.grid.tileAreaM2+' m²'],['Biome',item.geography.biome.replaceAll('-',' ')],['Landform',item.geography.landform],['Elevation',item.geography.elevationM+' m'],['Slope',item.geography.slopeDeg+'°'],['Soil',item.geography.soilTexture],['Drainage',item.geography.drainage],['Fertility (index)',item.geography.fertilityIndex.toFixed(2)],['Climate zone',item.geography.climateZone],['Surface water',item.geography.surfaceWater],['Bedrock',item.geography.bedrock],['Resource survey',item.geography.resourceSurvey],['Adjacent tiles',neighbors(state,item).length+' / '+(state.grid.kind==='hex'?6:4)],['Soil / sky',item.soilDepthM+' / '+d.skyHeightM+' m'],['Food supplies',item.supplies.foodKg.toFixed(2)+' kg'],['Drinking water',item.supplies.drinkingWaterL.toFixed(2)+' L'],['Grass biomass',item.grassKgM2.toFixed(3)+' kg'],['Soil water',item.waterL.toFixed(1)+' L'],['Moisture',Math.round(item.waterL/item.capacityL*100)+'%'],['Temperature',state.climate.temperatureC+' °C']];
+    values=[['Tile ID',item.id],['Surface area',state.grid.tileAreaM2+' m²'],['Biome',item.geography.biome.replaceAll('-',' ')],['Landform',item.geography.landform],['Elevation',item.geography.elevationM+' m'],['Slope',item.geography.slopeDeg+'°'],['Soil',item.geography.soilTexture],['Drainage',item.geography.drainage],['Fertility (index)',item.geography.fertilityIndex.toFixed(2)],['Climate zone',item.geography.climateZone],['Surface water',item.geography.surfaceWater],['Bedrock',item.geography.bedrock],['Resource survey',item.geography.resourceSurvey],['Adjacent tiles',neighbors(state,item).length+' / '+(state.grid.kind==='hex'?6:4)],['Soil / sky',item.soilDepthM+' / '+d.skyHeightM+' m'],['Food supplies',item.supplies.foodKg.toFixed(2)+' kg'],['Drinking water',item.supplies.drinkingWaterL.toFixed(2)+' L'],['Grass biomass',item.grassKgM2.toFixed(3)+' kg'],['Soil water',item.waterL.toFixed(1)+' L'],['Moisture',Math.round(item.waterL/item.capacityL*100)+'%'],['Temperature',state.climate.temperatureC+' °C']];if(item.river)values.push(['River inflow',item.river.inflowLPerMinute+' L/min'],['Withdrawn',item.river.consumedL.toFixed(2)+' L'],['Downstream outflow',item.river.outflowL.toFixed(2)+' L']);
   }
   const metrics=$('metrics');const mk=JSON.stringify(values);if(metrics.dataset.key!==mk){metrics.dataset.key=mk;metrics.replaceChildren();stats(metrics,values);}
   const ek=JSON.stringify(state.events.slice(-5));if(ek!==eventKey){eventKey=ek;const list=$('event-list');list.replaceChildren();for(const e of state.events.slice(-5).reverse()){const row=el('li');row.append(el('span','',fmtTime(e.tick)),el('div','',e.type.replaceAll('.',' ').replaceAll('_',' ')+(e.activity?' · '+activities[e.activity]:'')+(e.cause?' · '+e.cause:'')+(e.entityId?` · ${e.entityId.replace('human:','Human ')}`:'')));list.append(row);}}
@@ -84,7 +85,7 @@ button('step-hour',()=>{clock.paused=true;step(state,SURVIVAL_INTERVAL*60);updat
 button('save',()=>{try{saveWorld(localStorage,state);status('World saved on this browser.');}catch(e){status(`Save failed: ${e.message}`);}});
 function replaceState(s){state=s;clock.reset();selected={kind:'land',id:s.cells[0].id};mode='select';inspectorKey='';renderer?.home(s);updateUI();}
 button('load',()=>{try{const s=loadWorld(localStorage);if(!s){status('No saved world yet.');return;}replaceState(s);status('Saved world restored.');}catch(e){status(`Load failed: ${e.message}`);}});
-button('reset',()=>{if(confirm('Start a new world? Unsaved changes will be lost. Your last saved world is retained.')){replaceState(createWorld());status('New world created.');}});
+button('reset',()=>{if(confirm('Start a new world? Unsaved changes will be lost. Your last saved world is retained.')){replaceState(createWorld({river:true,lifeEvents:true}));status('New world created.');}});
 button('expand',()=>{const {columns,rows}=state.grid;if((columns+1)*(rows+1)>100){status('Prototype view limited to 100 tiles.');return;}const r=act({type:'world.expand',columns:columns+1,rows:rows+1},'Added tiles; existing terrain and individuals retained.');if(r.ok)renderer?.home(state);});
 button('zoom-in',()=>renderer?.zoom(.83));button('zoom-out',()=>renderer?.zoom(1.2));button('home',()=>renderer?.home(state));
 const scene=$('scene');scene.addEventListener('pointerdown',e=>{if(e.button!==0)return;drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,id:e.pointerId};scene.setPointerCapture(e.pointerId);});

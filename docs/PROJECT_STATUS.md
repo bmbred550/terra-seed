@@ -17,3 +17,7 @@ Implemented motivation, goals, contingent strategies, an extensible action regis
 ## v0.3.2 — Phase B biological survival
 
 Health, critical deprivation counters, recovery, graded movement ability, terminal death and trusted outside hazard interface implemented. Schema v4 migration preserves old state; deceased records remain but are not active or rendered. Inspector and hour step expose outcomes. 52 Node tests pass; actual WebGL verification unavailable (Chromium executable absent). No real-world calibration or new sustainable supplies. Psychology, satisfaction, intimacy, consent/reproduction distinction and politics documented as future design only. See [PHASE_B_BIOLOGY.md](PHASE_B_BIOLOGY.md) and [PSYCHOLOGY_RELATIONSHIPS.md](PSYCHOLOGY_RELATIONSHIPS.md).
+
+## v0.3.3 — Riverbank and life events
+
+New browser worlds start with one grass and one riverbank hex; bounded fresh-water recharge, bank access and source ledger; seeded daily generic illness, ageing mortality and accident hazard. Schema v5 preserves legacy saves (old scenarios remain unchanged). 60 tests pass; actual browser unavailable. See [RIVER_LIFE_EVENTS.md](RIVER_LIFE_EVENTS.md) and [POPULATION_SCALE.md](POPULATION_SCALE.md).
