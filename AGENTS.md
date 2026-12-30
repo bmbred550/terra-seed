@@ -1,0 +1,23 @@
+# Terra Seed — instructions for future development agents
+
+Read `README.md`, `docs/ARCHITECTURE.md`, and `docs/ROADMAP.md` before changing the project.
+
+## Non-negotiable direction
+
+- Confined player freedom; consequences arise from explicit world rules. Do not add a runtime LLM, external AI API, arbitrary text-to-action generation or per-NPC generative calls.
+- Start small, use incremental testable milestones, preserve dynamic alternative history. No fixed historical ages or predetermined civilization identities. Do not add unrequested gameplay features.
+- Keep Terra Seed independent from Albion Tides. General procedural asset techniques can be adapted later without tying repositories together.
+- Realism means traceable mechanics and consistent quantities, not necessarily photorealistic art. Placeholders must be clearly labelled.
+
+## Engineering contracts
+
+1. World state is authoritative and serializable JSON. Keep the simulation independent of rendering, DOM, wall clock, storage and network. Renderers only read state.
+2. Coordinates/quantities use explicit units: metres (X/Z ground, Y up), seconds, kg, L, °C. For initial plot, 2 m X × 1 m Z × 1 m soil depth. Preserve global cell coordinates; do not encode graphics-space coordinates into state.
+3. All gameplay mutations go through validated actions or documented deterministic systems. Reject unsupported or invalid commands without side effects. Keep player and future rival AI subject to the same rules.
+4. Keep stable IDs independent of array position, mesh identity and display text. A sphere is a visual marker, not a human body.
+5. Never use `Math.random()`, `Date.now()`, `performance.now()`, browser state, or framerate inside core simulation. Use world seed plus explicit deterministic RNG state for future random events. Clock supplies fixed ticks.
+6. Bump schema version and add an explicit migration + tests when changing persistent schema. Do not silently drop old state. No silent state loss on loading an invalid save.
+7. Write a relevant test and run `npm run check`. Verify 3D rendering and input in a real WebGL browser when available; distinguish actual browser checks from test doubles. Record limitations honestly.
+8. Current renderer is intentionally minimal and local scale. Add chunking, spatial indexing and LOD only when needed and measured, without changing simulation semantics. Do not claim large-scale performance from the two-cell prototype.
+9. Keep dependencies small and justified, do not introduce backend hosting or recurring costs without agreement. Preserve a local runnable development path.
+10. Update project status and architecture documents after structural work. Commit cohesive changes; avoid rewriting existing history.
