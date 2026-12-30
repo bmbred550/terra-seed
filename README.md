@@ -1,8 +1,8 @@
 # Terra Seed
 
-**Version 0.3.4 — ecology territory scaffold (E0).**
+**Version 0.4.0 — regional ecology, population and agriculture trials.**
 
-An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone deliberately does not attempt to simulate a viable Stone Age settlement.
+An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
 ## Run the prototype
 
@@ -14,11 +14,11 @@ npm start
 npm test
 ```
 
-The initial world is paused. Drag the 3D view to orbit; scroll or use +/− to zoom. Select one of three spherical human markers and move it using the X/Z controls or click **Move on terrain**, then click an empty location on the grass. Run time, step one fixed tick, or use **Step 1 min** to resolve one survival decision per individual. Select a human to inspect needs, local observations and activity, or choose a manual survival intent. Select a hex tile to inspect geography, soil, supplies and adjacent tiles. Use **Expand grid** to add one axial row and column; **Focus** centers the selected human/tile and **Reset view** shows the detailed grid. Water or trim the selected tile. Save and load use this browser's local storage. A new world clears only the working state; the saved state is retained.
+The initial world is paused. Drag the 3D view to orbit; scroll or use +/− to zoom. Select one of three spherical human markers and move it using the X/Z controls or click **Move on terrain**, then click an empty location on the grass. Run time, step one fixed tick, or use **Step day** / **Step week** to advance the new regional ecology, subsistence and demographic systems. Legacy fixture survival decisions still resolve each minute. Select a human to inspect needs, local observations and activity, or choose a manual survival intent. Select a hex tile to inspect geography, soil, supplies and adjacent tiles. Use **Expand grid** to add one axial row and column; **Focus** centers the selected human/tile and **Reset view** shows the detailed grid. Water or trim the selected tile. Save and load use this browser's local storage. A new world clears only the working state; the saved state is retained.
 
 ## Current scope
 
-- New browser worlds start with 1,024 detailed hexes (32 × 32) within a reserved 1 km² founding basin of 100 regional patches. Reserved territory is not yet simulated or traversable. Each regular hex has exactly 1 m² surface, with Y = -1 to +1 metre. Soil volume = 1 m³; sky volume = 1 m³. The hex preserves area, not the previous square outline (bounding width ≈ 1.075 m, length ≈ 1.241 m). The sky is a wireframe extent, not a solid lid or a physical atmosphere simulation.
+- New browser worlds start with 1,024 detailed hexes (32 × 32) within a 1 km² founding basin of 100 simulated ecological patches. Outside the detail window, travel and harvesting are regional time-budgeted excursions rather than full 3D motion. Each regular hex has exactly 1 m² surface, with Y = -1 to +1 metre. Soil volume = 1 m³; sky volume = 1 m³. The hex preserves area, not the previous square outline (bounding width ≈ 1.075 m, length ≈ 1.241 m). The sky is a wireframe extent, not a solid lid or a physical atmosphere simulation.
 - Stable axial q/r tile coordinates with up to six neighbors, geographic profiles, soil/drainage/biome inspection, exact tile picking and continuous movement through shared seams. Expansion preserves existing tile data.
 - Three spherical, individual human **markers**, each with its own immutable ID, clan membership, position, radius and movement state. These are symbolic placeholders, not actual human sizes or fully simulated people.
 - Actual 3D WebGL geometry, deterministic procedural grass, layered soil, camera controls, click selection and state-driven presentation.
@@ -64,3 +64,6 @@ New browser worlds in v0.3.3 start with one grass hex plus one riverbank hex, te
 
 ## Ecology territory (E0)
 New worlds preserve the three founders, one river access tile, 1 m² hex resolution and 1 m vertical depth/height. 1,024 m² are detailed; 998,976 m² are reserved for later regional simulation. The 1 km² extent is an illustrative conditional food-budget target, not an already sustainable habitat. Existing saves remain unchanged except schema migration. No renewable food has been added. See [ECOLOGY_ARCHITECTURE.md](docs/ECOLOGY_ARCHITECTURE.md) for sizing, patch ownership, physical/ecological cycles, food accounting and E1–E10 gates. Next: E1 regional resource accounting; reproduction remains disabled.
+
+## Regional ecology v0.4.0
+The browser default now runs the E1–E10 narrow prototype described in [ECOLOGY_IMPLEMENTATION.md](docs/ECOLOGY_IMPLEMENTATION.md). Select a scenario before **New world**: regional ecology + population, sustainability control, agriculture trial, or E0 local fixture. Version 7 saves preserve v1–v6 legacy scenarios without retroactively assigning ecology or demographics. Use `npm run ecology:trials` and `npm run ecology:scale` for repeatable test measurements. Earlier scope notes describe the historical local fixture. Do not infer field calibration, complete ecology, visual verification or million-person scale from these trials.

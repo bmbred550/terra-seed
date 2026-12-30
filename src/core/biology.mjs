@@ -6,7 +6,7 @@ export const BIOLOGY_RULES=Object.freeze({
 });
 export const EXTERNAL_CAUSES=Object.freeze(['accident','disaster','conflict','violence']);
 const DEPRIVATION_CAUSES=Object.freeze({food:'starvation',water:'dehydration',energy:'exhaustion'});
-const causes=['disease','ageing',...Object.values(DEPRIVATION_CAUSES),...EXTERNAL_CAUSES.map(c=>'external:'+c)];
+const causes=['disease','ageing','malnutrition',...Object.values(DEPRIVATION_CAUSES),...EXTERNAL_CAUSES.map(c=>'external:'+c)];
 export const initialBiology=()=>({health:100,status:'alive',deprivationMinutes:{food:0,water:0,energy:0},death:null,ageAtStartYears:null,ageReferenceTick:null,disease:null});
 export const isAlive=h=>h?.biology?.status==='alive';
 export function validBiology(b,tick){

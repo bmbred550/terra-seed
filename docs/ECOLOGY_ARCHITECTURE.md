@@ -100,3 +100,7 @@ Order is dependency based, not scripted civilization history. E1–E5 first; E6�
 - Profile CPU time per sim day, memory, serialized bytes and renderer mesh counts for 100 patches, active cells and 100/1,000/10,000 agents before raising caps. Report test hardware and actual measurements; choose appropriate cadence and aggregation. Real-browser input/render test when available.
 
 Next implementation: E1 aggregate resource ownership + patch ledger, followed by E2 physical cycles. Do not add reproduction or generate food in this milestone.
+
+## Implementation update — v0.4.0
+
+E0 section describes the historical fixture. [ECOLOGY_IMPLEMENTATION.md](ECOLOGY_IMPLEMENTATION.md) supersedes its design-only status for implemented narrow E1–E10 slices and distinguishes remaining calibration, full ecology, hydrology, knowledge and scalability gates.

@@ -66,3 +66,7 @@ The optional new two-hex scenario adds exactly one riverbank profile with symbol
 
 ## v0.3.4 territory extension
 The original topology stays canonical. The ecology test scenario reserves 1000 × 1000 axial addresses, with 100 × 100 underlying cells per regional accounting patch. The 32 × 32 detailed window occupies part of patch 0:0; it is not added to the regional area. Reserved geography is deterministic and queryable but unmaterialized (no usable stocks or traversal). See [ECOLOGY_ARCHITECTURE.md](ECOLOGY_ARCHITECTURE.md); future patch activation must conserve resources rather than refill cells.
+
+## v0.4.0 simulation resolution
+
+The new regional scenario simulates all 100 accounting patches, distinct from old E0 reserved geometry. Local metre-scale physical geometry and stable IDs are preserved; grass/moisture/organic values are projections of regional patch stocks, with no second owner. Reserved geometry cannot be directly traversed, but camp excursions resolve via finite travel time. See [ECOLOGY_IMPLEMENTATION.md](ECOLOGY_IMPLEMENTATION.md).

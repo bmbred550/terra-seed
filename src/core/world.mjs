@@ -6,7 +6,11 @@ import {initialBiology,validBiology,isAlive,movementCapacity,updateBiology,resol
 import {configureRiver,updateRiver,validRiver} from './river.mjs';
 import {DAY_TICKS,updateLifeEvents} from './life-events.mjs';
 import {ECOLOGY_TEST_TERRITORY,ECOLOGY_LOCAL_SIDE,MAX_DENSE_CELLS,validTerritory} from './territory.mjs';
-export const SCHEMA_VERSION = 6;
+import {initialEcology,validEcology,projectEcology,advanceEnvironment,ecologyDebugWater,ecologyDebugTrim} from './ecology.mjs';
+import {initialSubsistence,validSubsistence,dailySubsistence} from './subsistence.mjs';
+import {initialPopulation,initialDemography,validPopulation,recordDeath,compactHistory,updateDemography,liveSpatialIndex} from './population.mjs';
+import {initialAgriculture,validAgriculture,updateAgriculture,enableMethod} from './agriculture.mjs';
+export const SCHEMA_VERSION = 7;
 export const TICK_SECONDS = 0.25;
 export const ECOLOGY_INTERVAL = 240; // one simulated minute
 export const HUMAN_RADIUS_M = 0.135; // symbolic marker, not anatomical scale
@@ -21,6 +25,11 @@ const inRange = (v,lo,hi) => finite(v) && v >= lo && v <= hi;
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const point = (x,z) => ({x,z});
 const event = (s,type,details={}) => {
+  if(type==='human.died'&&s.population){
+    const h=s.humans.find(h=>h.id===details.entityId);recordDeath(s,h,details.cause);
+    if(s.agriculture?.cultivatorId===h.id)s.agriculture.cultivatorId=null;
+    if(s.agriculture?.herderId===h.id)s.agriculture.herderId=null;
+  }
   s.events.push({id:s.nextEventId++, tick:s.tick, type, ...details});
   // Debug/event window only; canonical save has no dependence on this history.
   if (s.events.length > 200) s.events.splice(0,s.events.length-200);
@@ -40,7 +49,7 @@ export function createWorld({seed=20261230,width=1,length=1,topology='hex',river
   if(river)configureRiver(cells[1]);
   const grid={kind:topology,columns:width,rows:length,tileAreaM2:TILE_AREA_M2};
   const positions=topology==='hex'?[[river?.36:.32,.44],[.75,.44],[.54,.84]]:[[.22,.24],[.76,.24],[.48,.76]];
-  const s={schemaVersion:SCHEMA_VERSION, territory:null, seed, lifeEvents,rngState:seed, tick:0, nextEventId:1, grid, dimensions:gridDimensions(topology,width,length), climate:{temperatureC:18,rainMmPerHour:0,sunlight:0.75}, cells, humans:positions.map(([x,z],i)=>({id:'human:'+(i+1),name:'Human 0'+(i+1),clanId:'clan:1',position:point(x,z),radiusM:HUMAN_RADIUS_M,target:null})), clans:[{id:'clan:1',name:'First clan'}], events:[]};
+  const s={schemaVersion:SCHEMA_VERSION, territory:null, ecology:null, population:null, agriculture:null, seed, lifeEvents,rngState:seed, tick:0, nextEventId:1, grid, dimensions:gridDimensions(topology,width,length), climate:{temperatureC:18,rainMmPerHour:0,sunlight:0.75}, cells, humans:positions.map(([x,z],i)=>({id:'human:'+(i+1),name:'Human 0'+(i+1),clanId:'clan:1',position:point(x,z),radiusM:HUMAN_RADIUS_M,target:null})), clans:[{id:'clan:1',name:'First clan'}], events:[]};
   for(const h of s.humans){h.needs=initialNeeds(h.id);h.biology=initialBiology();if(lifeEvents){h.biology.ageAtStartYears=20+(Number(h.id.split(':')[1])-1)*15;h.biology.ageReferenceTick=0;}}
   event(s,'world.created',{seed}); return s;
 }
@@ -48,6 +57,27 @@ export function createWorld({seed=20261230,width=1,length=1,topology='hex',river
 export function createEcologyTestWorld({seed=20261230}={}){
   const world=createWorld({seed,width:ECOLOGY_LOCAL_SIDE,length:ECOLOGY_LOCAL_SIDE,river:true,lifeEvents:true});
   world.territory={...ECOLOGY_TEST_TERRITORY};
+  return world;
+}
+/** Opt-in v7 regional ecology scenario. Legacy and E0 constructors retain fixture semantics. */
+export function createLivingWorld({seed=20261230,lifeEvents=true,reproduction=false,agricultureExperiment=false}={}){
+  if([lifeEvents,reproduction,agricultureExperiment].some(v=>typeof v!=='boolean'))throw new RangeError('Invalid scenario options');
+  const world=createEcologyTestWorld({seed});
+  world.lifeEvents=lifeEvents;
+  world.climate.rainMmPerHour=.10;
+  // No hidden starter food: this new scenario uses explicit regional plant pools.
+  for(const c of world.cells){c.supplies.foodKg=0;if(!c.river)c.supplies.drinkingWaterL=0;}
+  world.ecology=initialEcology(world);
+  world.population=initialPopulation(world);
+  world.population.enabledReproduction=reproduction;
+  world.agriculture=initialAgriculture();
+  for(const [i,h] of world.humans.entries()){
+    h.subsistence=initialSubsistence();
+    // Only NEW scenario founders receive explicit demographic roles/preferences.
+    h.demography=initialDemography(i===0?'gestational':'sperm',i<2);
+  }
+  if(agricultureExperiment){enableMethod(world,'cultivation','human:1');enableMethod(world,'domestication','human:2');}
+  projectEcology(world);
   return world;
 }
 function clear(s,h,p){return s.humans.every(other=>other.id===h.id||!isAlive(other)||distance(other.position,p)>=h.radiusM+other.radiusM-EPS);}
@@ -90,7 +120,7 @@ export function dispatch(state,action){
     }
     case 'human.intent':{
       const h=state.humans.find(e=>e.id===action.id);
-      if(!isAlive(h)||!setIntent(h,action.intent))return {ok:false,reason:'Invalid human or survival intent.'};
+      if(!isAlive(h)||state.ecology&&!['auto','observe'].includes(action.intent)||!setIntent(h,action.intent))return {ok:false,reason:'Invalid human or survival intent.'};
       event(state,'human.intent.changed',{entityId:h.id,intent:action.intent});return {ok:true};
     }
     case 'human.stop':{
@@ -100,13 +130,15 @@ export function dispatch(state,action){
     case 'land.water':{
       const c=state.cells.find(e=>e.id===action.id);
       if(!c||!finite(action.litres)||action.litres<=0||action.litres>250)return {ok:false,reason:'Invalid land or water amount.'};
-      const added=Math.min(c.capacityL-c.waterL,action.litres); c.waterL+=added;
+      if(state.ecology&&c.river)return {ok:false,reason:'River debug watering is not supported.'};
+      const added=state.ecology?ecologyDebugWater(state,c,action.litres):Math.min(c.capacityL-c.waterL,action.litres); if(!state.ecology)c.waterL+=added;
       event(state,'land.watered',{cellId:c.id,addedL:added,overflowL:action.litres-added});return {ok:true,addedL:added};
     }
     case 'land.trim':{
       const c=state.cells.find(e=>e.id===action.id);
       if(!c||!inRange(action.fraction,0,1))return {ok:false,reason:'Invalid land or trim fraction.'};
-      const removed=c.grassKgM2*action.fraction;c.grassKgM2-=removed;
+      if(state.ecology&&c.river)return {ok:false,reason:'River debug trimming is not supported.'};
+      const removed=state.ecology?ecologyDebugTrim(state,c,action.fraction):c.grassKgM2*action.fraction;if(!state.ecology)c.grassKgM2-=removed;
       event(state,'land.trimmed',{cellId:c.id,removedKg:removed});return {ok:true,removedKg:removed};
     }
     default:return {ok:false,reason:'Unsupported action.'};
@@ -116,6 +148,14 @@ export function dispatch(state,action){
 export function step(state,count=1){
   if(!integer(count)||count<0||count>100000||!integer(state.tick+count))throw new RangeError('Invalid tick count');
   for(let n=0;n<count;n++){
+    if(state.ecology&&!state.humans.some(h=>isAlive(h)&&h.target)){
+      // Exact jump over inactive motion ticks; the next daily boundary still runs
+      // the same ordered systems as a tick-by-tick simulation.
+      const jump=Math.min(count-n,DAY_TICKS-state.tick%DAY_TICKS);
+      state.tick+=jump;n+=jump-1;
+      if(state.tick%DAY_TICKS===0)livingDay(state);
+      continue;
+    }
     state.tick++;
     // Stable entity order and explicit collisions. A blocked agent stops, not teleports.
     for(const h of state.humans){
@@ -129,10 +169,26 @@ export function step(state,count=1){
       h.position=p;
       if(t===1){h.target=null;event(state,'human.arrived',{entityId:h.id});}
     }
+    if(state.ecology){if(state.tick%DAY_TICKS===0)livingDay(state);continue;}
     if(state.tick%ECOLOGY_INTERVAL===0)updateEcology(state);
     if(state.tick%SURVIVAL_INTERVAL===0){updateSurvival(state,event,dispatch,validateMove);updateBiology(state,event);}
     if(state.tick%DAY_TICKS===0)updateLifeEvents(state,event);
   }
+  return state;
+}
+function livingDay(s){
+  advanceEnvironment(s);
+  dailySubsistence(s,event,()=>updateAgriculture(s));
+  updateLifeEvents(s,event);
+  updateDemography(s,event);
+  if(s.ecology.day%30===0)compactHistory(s);
+  projectEcology(s);
+}
+/** Batch the exact same daily boundary; movement still resolves at fixed ticks. */
+export function advanceDays(state,days){
+  if(!state.ecology||!integer(days)||days<1||days>366||!integer(state.tick+days*DAY_TICKS))throw new RangeError('Invalid day advancement');
+  let left=days*DAY_TICKS;
+  while(left){const count=Math.min(100000,left);step(state,count);left-=count;}
   return state;
 }
 function updateEcology(s){
@@ -157,7 +213,7 @@ export function expandWorld(s,columns,rows){
   const old=new Map(s.cells.map(c=>[c.id,c]));
   s.cells=[];
   for(let r=0;r<rows;r++)for(let q=0;q<columns;q++)s.cells.push(old.get(tileId(g.kind,q,r))??makeCell(q,r,g.kind,s.seed));
-  g.columns=columns;g.rows=rows;s.dimensions=gridDimensions(g.kind,columns,rows);
+  g.columns=columns;g.rows=rows;s.dimensions=gridDimensions(g.kind,columns,rows);if(s.ecology)projectEcology(s);
   event(s,'world.expanded',{columns,rows});return s;
 }
 export function snapshot(s){return copy(s);}
@@ -190,6 +246,7 @@ export function deserialize(json){
     s.lifeEvents=false;s.rngState=s.seed;s.schemaVersion=5;
   }
   if(s?.schemaVersion===5){s.territory=null;s.schemaVersion=6;}
+  if(s?.schemaVersion===6){s.ecology=null;s.population=null;s.agriculture=null;s.schemaVersion=7;}
   if(!s||s.schemaVersion!==SCHEMA_VERSION||typeof s.lifeEvents!=='boolean'||!integer(s.rngState)||s.rngState<0||s.rngState>0xffffffff)throw new Error('Unsupported world schema');
   const d=s.dimensions,g=s.grid;
   if(!g||!['hex','square'].includes(g.kind)||!integer(g.columns)||!integer(g.rows)||g.columns<1||g.rows<1||g.columns*g.rows>MAX_DENSE_CELLS||g.tileAreaM2!==TILE_AREA_M2)throw new Error('Invalid grid');
@@ -210,7 +267,11 @@ export function deserialize(json){
   if(!Array.isArray(s.clans)||!Array.isArray(s.humans)||!Array.isArray(s.events)||s.events.length>200)throw new Error('Invalid entities or events');
   const clanIds=new Set();for(const c of s.clans){if(!c||typeof c.id!=='string'||!c.id||typeof c.name!=='string'||clanIds.has(c.id))throw new Error('Invalid clan');clanIds.add(c.id);}
   const humanIds=new Set();for(const h of s.humans){if(!h||typeof h.id!=='string'||!h.id||typeof h.name!=='string'||humanIds.has(h.id)||!clanIds.has(h.clanId)||!inRange(h.radiusM,.01,d.skyHeightM/2)||!validNeeds(h.needs)||!validBiology(h.biology,s.tick)||(!isAlive(h)&&h.target!==null)||!validCenter(s,h.position,h.radiusM)||(h.target!==null&&!validCenter(s,h.target,h.radiusM)))throw new Error('Invalid human');humanIds.add(h.id);}
-  for(const h of s.humans)if(isAlive(h)&&!clear(s,h,h.position))throw new Error('Overlapping humans');
+  if(!validEcology(s)||!validPopulation(s)||!validAgriculture(s)||s.ecology&&!s.humans.every(h=>validSubsistence(h.subsistence)))throw new Error('Invalid regional simulation');
+  if(s.ecology){
+    const index=liveSpatialIndex(s);
+    for(const h of s.humans)if(isAlive(h)&&index.near(h.position,h.radiusM+.5).some(o=>o!==h&&distance(o.position,h.position)<h.radiusM+o.radiusM-EPS))throw new Error('Overlapping humans');
+  }else for(const h of s.humans)if(isAlive(h)&&!clear(s,h,h.position))throw new Error('Overlapping humans');
   let last=0;for(const e of s.events){if(!e||!integer(e.id)||e.id<=last||e.id>=s.nextEventId||!integer(e.tick)||e.tick<0||e.tick>s.tick||typeof e.type!=='string')throw new Error('Invalid event');last=e.id;}
   return s;
 }

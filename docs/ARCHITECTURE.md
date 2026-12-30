@@ -78,3 +78,7 @@ See [RIVER_LIFE_EVENTS.md](RIVER_LIFE_EVENTS.md) for v5 persistence, river stock
 ## v0.3.4 — Region scaffold and ecology dependency
 
 The historical one-/two-hex baseline above remains available via core fixtures, but the new browser default is createEcologyTestWorld(). See [ECOLOGY_ARCHITECTURE.md](ECOLOGY_ARCHITECTURE.md) for the new versioned region metadata, patch accounting (resolved vs reserved), deterministic geography, conditional food budget and prospective module ownership/scheduling, nutrient and food ledgers, validation and performance gates. Schema v6 migrates v5 with territory:null; no old save is enlarged. Only the detailed 1,024 m² initial window is simulated, renderable and traversable; the reserved footprint is not an ecological stock. Current ecology and survival equations unchanged. The core dense cell cap is still 10,000, UI cap now 4,096; view uses overview surfaces over 100 cells. Reproduction waits for E1–E8 gates.
+
+## v0.4.0 — regional runtime and schema v7
+
+[ECOLOGY_IMPLEMENTATION.md](ECOLOGY_IMPLEMENTATION.md) is the implemented contract for canonical patch quantities, detailed projections, day-boundary ecology and subsistence, mass/energy/nutrient ledgers, population/retention and farm trials. E0 and legacy minute fixtures remain supported. Full 3D traversability, hydrology/fish, calibrated ecology and compact scale remain future scope.

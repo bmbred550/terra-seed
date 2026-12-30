@@ -1,14 +1,15 @@
 import {ageYears} from './core/life-events.mjs';
 import {isAlive,BIOLOGY_RULES,movementCapacity} from './core/biology.mjs';
 import {coordinate,neighbors,tileAtPoint,tileCenter} from './core/grid.mjs';
-import {createEcologyTestWorld,dispatch,step,TICK_SECONDS,validateMove} from './core/world.mjs';
+import {createLivingWorld,createEcologyTestWorld,advanceDays,dispatch,step,TICK_SECONDS,validateMove} from './core/world.mjs';
 import {observeHuman,inspectDecision,SURVIVAL_INTERVAL,INTENTS} from './core/survival.mjs';
+import {patchForCell,FOOD_TYPES} from './core/ecology.mjs';
 import {MAX_VIEW_CELLS} from './core/territory.mjs';
 import {Clock} from './core/clock.mjs';
 import {saveWorld,loadWorld} from './core/storage.mjs';
 import {Renderer,HUMAN_COLORS} from './view/renderer.mjs';
 const $=id=>document.getElementById(id);
-let state=createEcologyTestWorld(),selected={kind:'land',id:state.cells[0].id},clock=new Clock(),renderer=null,drag=null,mode='select';
+let state=createLivingWorld({reproduction:true}),selected={kind:'land',id:state.cells[0].id},clock=new Clock(),renderer=null,drag=null,mode='select';
 const button=(id,fn)=>$(id).addEventListener('click',fn);
 const status=message=>{$('status').textContent=message;};
 const el=(tag,cls,content)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(content!==undefined)a.textContent=content;return a;};
@@ -51,8 +52,14 @@ function showDecision(panel,trace){
 }
 function updateUI(){
   const seconds=fmtTime(state.tick),d=state.dimensions;$('clock').textContent=seconds;$('ticks').textContent=`Tick ${state.tick} · ${clock.paused?'Paused':'Running'}`;$('play').textContent=clock.paused?'▶ Run':'Ⅱ Pause';$('dimensions').textContent=`${state.cells.length} ${state.grid.kind==='hex'?'hex':'square'} tile${state.cells.length===1?'':'s'}`;document.querySelector('.view-label small').textContent=`${d.soilDepthM} m soil + ${d.skyHeightM} m sky · ${state.cells.length*state.grid.tileAreaM2} m² surface`;
-  $('territory').textContent=state.territory?`${(state.territory.columns*state.territory.rows/1000000).toFixed(2)} km² test region · ${(state.territory.columns*state.territory.rows-state.cells.length).toLocaleString('en-US')} m² reserved, not yet simulated`:'Local fixture · no reserved region';
-  document.querySelector('.count').textContent=`${state.humans.filter(isAlive).length} alive · ${state.humans.filter(h=>!isAlive(h)).length} deceased`;
+  $('territory').textContent=state.ecology?'1 km² regional ecology · '+state.ecology.patches.length+' accounting patches':state.territory?`${(state.territory.columns*state.territory.rows/1000000).toFixed(2)} km² test region · ${(state.territory.columns*state.territory.rows-state.cells.length).toLocaleString('en-US')} m² reserved, not yet simulated`:'Local fixture · no reserved region';
+  $('step-day').disabled=!state.ecology;$('step-week').disabled=!state.ecology;
+  const region=$('ecology-status');region.hidden=!state.ecology;
+  if(state.ecology){
+    const e=state.ecology,m=e.metrics,p=state.population;
+    region.textContent='Day '+e.day+' · Camp food '+Object.values(e.store).reduce((a,b)=>a+b,0).toFixed(2)+' kg dry · '+Math.round(Object.entries(e.store).reduce((n,[k,v])=>n+v*FOOD_TYPES[k].kcal,0)).toLocaleString('en-US')+' kcal · '+e.knownPatches.length+' explored patches · '+p.births+' births / '+p.deaths+' deaths · '+m.shortfallDays+' calorie shortfall person-days';
+  }
+  document.querySelector('.count').textContent=`${state.humans.filter(isAlive).length} alive · ${state.population?.deaths??state.humans.filter(h=>!isAlive(h)).length} deceased`;
   const hk=JSON.stringify([selected,state.humans.map(h=>[h.id,h.name,activity(h)])]);
   if(hk!==humanKey){humanKey=hk;const list=$('human-list');list.replaceChildren();for(const [i,h] of state.humans.entries()){const b=el('button','human');b.setAttribute('aria-pressed',String(selected.id===h.id));if(!isAlive(h))b.classList.add('deceased');const orb=el('span','orb');orb.style.setProperty('--orb',HUMAN_COLORS[i%HUMAN_COLORS.length]);b.append(orb,el('span','name',h.name),el('span','mode',activity(h)));b.onclick=()=>select({kind:'human',id:h.id});list.append(b);}}
   const item=selected.kind==='human'?state.humans.find(h=>h.id===selected.id):state.cells.find(c=>c.id===selected.id);if(!item){selected={kind:'land',id:state.cells[0].id};inspectorKey='';return updateUI();}
@@ -60,8 +67,8 @@ function updateUI(){
   if(key!==inspectorKey){inspectorKey=key;panel.replaceChildren();$('selection-kind').textContent=selected.kind==='human'?'Individual':'Terrain';panel.append(el('p','inspector-title',selected.kind==='human'?item.name:`Tile ${coordinate(item).q}, ${coordinate(item).r}`));const metrics=el('div','metrics');metrics.id='metrics';panel.append(metrics);
     if(selected.kind==='human'&&isAlive(item)){
       const intentLabel=el('label','intent','Survival intent'),intent=el('select');intent.id='survival-intent';
-      for(const value of INTENTS){const option=el('option','',value==='auto'?'Autonomous':value[0].toUpperCase()+value.slice(1));option.value=value;intent.append(option);}
-      intent.value=item.needs.intent;intent.onchange=()=>act({type:'human.intent',id:item.id,intent:intent.value},'Intent set. Survival actions resolve each simulated minute.');
+      for(const value of (state.ecology?['auto','observe']:INTENTS)){const option=el('option','',value==='auto'?'Autonomous':value==='observe'&&state.ecology?'No gathering':value[0].toUpperCase()+value.slice(1));option.value=value;intent.append(option);}
+      intent.value=item.needs.intent;intent.onchange=()=>act({type:'human.intent',id:item.id,intent:intent.value},state.ecology?'Intent set. Regional subsistence resolves daily.':'Intent set. Survival actions resolve each simulated minute.');
       intentLabel.append(intent);panel.append(intentLabel);const decisions=el('section','decision-panel');decisions.id='decision-panel';panel.append(decisions);
       const coords=el('div','coords');for(const [id,value,max] of [['X',item.position.x,d.widthM],['Z',item.position.z,d.lengthM]]){const label=el('label','',`${id} (m)`),input=el('input');input.type='number';input.step='.01';input.min=String(item.radiusM);input.max=String(max-item.radiusM);input.value=value.toFixed(2);input.id='move-'+id;label.append(input);coords.append(label);}panel.append(coords);const actions=el('div','actions');actionButton(actions,'Move to X/Z',()=>{const x=$('move-X').valueAsNumber,z=$('move-Z').valueAsNumber;requestMove(x,z);});actionButton(actions,'Move on terrain',()=>{mode='move';status('Click or tap an unoccupied point on the grassland.');});actionButton(actions,'Stop',()=>act({type:'human.stop',id:selected.id},'Movement stopped.'));panel.append(actions);
     }else if(selected.kind==='land'){const actions=el('div','actions');actionButton(actions,'Water + 10 L',()=>act({type:'land.water',id:selected.id,litres:10},'Water added (excess drains outside the current model).'));actionButton(actions,'Trim grass',()=>act({type:'land.trim',id:selected.id,fraction:.4},'40% of grass biomass removed.'));panel.append(actions);
@@ -73,21 +80,27 @@ function updateUI(){
     const o=observeHuman(state,item.id),n=item.needs,b=item.biology;
     values=[['Age',ageYears(item,state.tick)?.toFixed(2)??'Unknown'],['Illness',b.disease?b.disease.daysRemaining+' days remaining':'None'],['Life status',isAlive(item)?'Alive':'Deceased'],['Health',b.health+' / 100'],['Hunger',Math.round(n.hunger)+' / 100'],['Thirst',Math.round(n.thirst)+' / 100'],['Energy',Math.round(n.energy)+' / 100'],['Activity',activity(item)],['Current tile',tileAtPoint(state,item.position)?.id??'—'],['Position X',item.position.x.toFixed(2)+' m'],['Position Z',item.position.z.toFixed(2)+' m'],['Nearby humans',o?.humans.map(h=>h.id.replace('human:','')).join(', ')||'None'],['Observed plots',o?o.cells.length+' within '+o.radiusM+' m':'—']];
     if(isAlive(item)){
-      values.push(['Movement capacity',Math.round(movementCapacity(item)*100)+'%'],...Object.entries(BIOLOGY_RULES).map(([k,r])=>[k+' critical exposure',b.deprivationMinutes[k]+' / '+r.graceMinutes+' min']));
-      const intent=$('survival-intent');if(intent&&intent.value!==n.intent)intent.value=n.intent;showDecision($('decision-panel'),inspectDecision(state,item.id,validateMove));
+      values.push(['Movement capacity',Math.round(movementCapacity(item)*100)+'%'],...(state.ecology?[['Food deficit',item.subsistence.deficitDays+' days'],['Water deficit',item.subsistence.waterDeficitDays+' days'],['Nutrient deficit',item.subsistence.nutrientDeficitDays+' days']]:Object.entries(BIOLOGY_RULES).map(([k,r])=>[k+' critical exposure',b.deprivationMinutes[k]+' / '+r.graceMinutes+' min'])));
+      const intent=$('survival-intent');if(intent&&intent.value!==n.intent)intent.value=n.intent;if(state.ecology){
+        const p=$('decision-panel'),u=item.subsistence,demo=item.demography;
+        const key=JSON.stringify([u,demo]);if(p.dataset.key!==key){p.dataset.key=key;p.replaceChildren(el('h3','','Daily subsistence'),el('p','muted','Energy '+Math.round(u.energyKcal)+' kcal · water '+u.waterL.toFixed(1)+' L'),el('p','muted','Protein '+Math.round(u.proteinKg*1000)+' g · fat '+Math.round(u.fatKg*1000)+' g'),el('p','muted','Work '+u.workHours.toFixed(1)+' h · travel '+u.travelHours.toFixed(1)+' h'),el('p','muted',demo.pregnancy?'Gestation · due day '+demo.pregnancy.dueDay:'No active pregnancy'));}
+      }else showDecision($('decision-panel'),inspectDecision(state,item.id,validateMove));
     }else{values.push(['Cause of death',b.death.cause],['Time of death',fmtTime(b.death.tick)]);mode='select';}
   }else{
-    values=[['Tile ID',item.id],['Surface area',state.grid.tileAreaM2+' m²'],['Biome',item.geography.biome.replaceAll('-',' ')],['Landform',item.geography.landform],['Elevation',item.geography.elevationM+' m'],['Slope',item.geography.slopeDeg+'°'],['Soil',item.geography.soilTexture],['Drainage',item.geography.drainage],['Fertility (index)',item.geography.fertilityIndex.toFixed(2)],['Climate zone',item.geography.climateZone],['Surface water',item.geography.surfaceWater],['Bedrock',item.geography.bedrock],['Resource survey',item.geography.resourceSurvey],['Adjacent tiles',neighbors(state,item).length+' / '+(state.grid.kind==='hex'?6:4)],['Soil / sky',item.soilDepthM+' / '+d.skyHeightM+' m'],['Food supplies',item.supplies.foodKg.toFixed(2)+' kg'],['Drinking water',item.supplies.drinkingWaterL.toFixed(2)+' L'],['Grass biomass',item.grassKgM2.toFixed(3)+' kg'],['Soil water',item.waterL.toFixed(1)+' L'],['Moisture',Math.round(item.waterL/item.capacityL*100)+'%'],['Temperature',state.climate.temperatureC+' °C']];if(item.river)values.push(['River inflow',item.river.inflowLPerMinute+' L/min'],['Withdrawn',item.river.consumedL.toFixed(2)+' L'],['Downstream outflow',item.river.outflowL.toFixed(2)+' L']);
+    values=[['Tile ID',item.id],['Surface area',state.grid.tileAreaM2+' m²'],['Biome',item.geography.biome.replaceAll('-',' ')],['Landform',item.geography.landform],['Elevation',item.geography.elevationM+' m'],['Slope',item.geography.slopeDeg+'°'],['Soil',item.geography.soilTexture],['Drainage',item.geography.drainage],['Fertility (index)',item.geography.fertilityIndex.toFixed(2)],['Climate zone',item.geography.climateZone],['Surface water',item.geography.surfaceWater],['Bedrock',item.geography.bedrock],['Resource survey',item.geography.resourceSurvey],['Adjacent tiles',neighbors(state,item).length+' / '+(state.grid.kind==='hex'?6:4)],['Soil / sky',item.soilDepthM+' / '+d.skyHeightM+' m'],['Food supplies',item.supplies.foodKg.toFixed(2)+' kg'],['Drinking water',item.supplies.drinkingWaterL.toFixed(2)+' L'],['Grass biomass',item.grassKgM2.toFixed(3)+' kg'],['Soil water',item.waterL.toFixed(1)+' L'],['Moisture',Math.round(item.waterL/item.capacityL*100)+'%'],['Temperature',state.climate.temperatureC+' °C']];if(state.ecology){
+      const p=patchForCell(state,item);values.push(['Regional patch',p.id.split(':').slice(-2).join(', ')],['Patch edible seed',p.seedKg.toFixed(2)+' kg dry'],['Patch edible root',p.rootKg.toFixed(2)+' kg dry'],['Wild herbivores',String(p.herbivores)],['Crop / pasture',p.farmM2+' / '+p.pastureM2+' m²'],['Domestic herd',String(p.domestic)],['Crop food',p.cropFoodKg.toFixed(2)+' kg dry'],['Local fields','Patch projections']);
+    }if(item.river)values.push(['River inflow',item.river.inflowLPerMinute+' L/min'],['Withdrawn',item.river.consumedL.toFixed(2)+' L'],['Downstream outflow',item.river.outflowL.toFixed(2)+' L']);
   }
   const metrics=$('metrics');const mk=JSON.stringify(values);if(metrics.dataset.key!==mk){metrics.dataset.key=mk;metrics.replaceChildren();stats(metrics,values);}
   const ek=JSON.stringify(state.events.slice(-5));if(ek!==eventKey){eventKey=ek;const list=$('event-list');list.replaceChildren();for(const e of state.events.slice(-5).reverse()){const row=el('li');row.append(el('span','',fmtTime(e.tick)),el('div','',e.type.replaceAll('.',' ').replaceAll('_',' ')+(e.activity?' · '+activities[e.activity]:'')+(e.cause?' · '+e.cause:'')+(e.entityId?` · ${e.entityId.replace('human:','Human ')}`:'')));list.append(row);}}
 }
 button('play',()=>{clock.paused=!clock.paused;updateUI();});button('step',()=>{clock.paused=true;step(state);updateUI();});button('step-minute',()=>{clock.paused=true;step(state,SURVIVAL_INTERVAL);updateUI();});$('speed').onchange=e=>{clock.speed=Number(e.target.value);};
 button('step-hour',()=>{clock.paused=true;step(state,SURVIVAL_INTERVAL*60);updateUI();});
+for(const [id,days] of [['step-day',1],['step-week',7]])button(id,()=>{if(!state.ecology)return;clock.paused=true;advanceDays(state,days);updateUI();});
 button('save',()=>{try{saveWorld(localStorage,state);status('World saved on this browser.');}catch(e){status(`Save failed: ${e.message}`);}});
 function replaceState(s){state=s;clock.reset();selected={kind:'land',id:s.cells[0].id};mode='select';inspectorKey='';renderer?.home(s);if(s.territory)renderer?.focus(tileCenter(s.grid,s.cells[0]));updateUI();}
 button('load',()=>{try{const s=loadWorld(localStorage);if(!s){status('No saved world yet.');return;}replaceState(s);status('Saved world restored.');}catch(e){status(`Load failed: ${e.message}`);}});
-button('reset',()=>{if(confirm('Start a new world? Unsaved changes will be lost. Your last saved world is retained.')){replaceState(createEcologyTestWorld());status('New world created.');}});
+button('reset',()=>{if(confirm('Start a new world? Unsaved changes will be lost. Your last saved world is retained.')){const mode=$('scenario').value;replaceState(mode==='local-fixture'?createEcologyTestWorld():createLivingWorld({lifeEvents:mode==='regional',reproduction:mode==='regional',agricultureExperiment:mode==='farm'}));status('New world created.');}});
 button('expand',()=>{const {columns,rows}=state.grid;if((columns+1)*(rows+1)>MAX_VIEW_CELLS){status('Detailed prototype view limit reached.');return;}const r=act({type:'world.expand',columns:columns+1,rows:rows+1},'Added tiles; existing terrain and individuals retained.');if(r.ok)renderer?.home(state);});
 button('focus',()=>{const item=selected.kind==='human'?state.humans.find(h=>h.id===selected.id):state.cells.find(c=>c.id===selected.id);if(item)renderer?.focus(selected.kind==='human'?item.position:tileCenter(state.grid,item));});
 button('zoom-in',()=>renderer?.zoom(.83));button('zoom-out',()=>renderer?.zoom(1.2));button('home',()=>renderer?.home(state));

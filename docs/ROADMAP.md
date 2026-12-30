@@ -35,3 +35,7 @@ Before Phase F and large population turnover, define resource pressure, exact de
 Owner-approved direction: expand the territory and establish ecology architecture before reproduction. New browser worlds reserve 1 km² with a 32 × 32 detailed founding window. E0 implements spatial metadata, deterministic geography query, additive expansion, local observation broad-phase, overview mesh and save migration only. No renewable food or ecological patch stocks yet.
 
 [ECOLOGY_ARCHITECTURE.md](ECOLOGY_ARCHITECTURE.md) is the authoritative dependency roadmap for ecology: E1 regional resource/area accounting → E2 water/soil → E3 producers → E4 finite gathering/consumption → E5 decomposition and sustainability trials → E6 food webs → E7 sustainable yield → E8 population ledger/retention/indexing → E9 reproduction. E10 agriculture/domestication may advance earlier when necessary. The previous generic V0.4/V0.5 milestones are refined by these explicit gates. Do not begin reproduction until the food and population gates pass.
+
+## v0.4.0 — E1–E10 minimum test slices
+
+Implemented the narrow E1–E10 scope in [ECOLOGY_IMPLEMENTATION.md](ECOLOGY_IMPLEMENTATION.md). The next priorities are calibration/longer sustainability controls, river/catchment and fish habitat, scalable movement and persistence, knowledge-dependent farming, childcare and population expansion. Historical E0 roadmap remains useful as the architecture proposal; no claim that all broad E1–E10 acceptance targets are complete.
