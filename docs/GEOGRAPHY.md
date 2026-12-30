@@ -55,3 +55,7 @@ No new behavior is implied merely by documenting a future system. Treat the curr
 - `src/view/renderer.mjs`: topology-derived land/sky geometry, outlines and picking. Do not define gameplay in renderer.
 
 Expansion uses `dispatch(world, {type:'world.expand',columns,rows})` (or core `expandWorld` for tests). The UI adds one axial row and column (1 → 4 → 9 tiles) to demonstrate adjacency, not a full map generator. UI capped at 100 tiles for the prototype. Old v1/v2 worlds migrate as square grids with their original IDs, positions, resources and dimensions; start a new world for hex. Do not silently convert their geometry or discard their saves.
+
+## Human geography extension (design only)
+
+The owner requires geography-specific adaptability to reduce disease risk in that geography, increase usable arable land and potentially enhance skills/technology. Arable land increases potential food production. See [HUMAN_SIMULATION.md](HUMAN_SIMULATION.md) (H-03, H-07, H-08) for requirements and proposed distinctions between natural, accessible and cultivated area. Adaptation is not an implicit modification of soil, geometry or resource stocks. [SIMULATION_MODULES.md](SIMULATION_MODULES.md) proposes integration with biology, disease, agriculture and learned capability. These are future extensions; the current flat temperate profiles, tile size and expansion contract remain unchanged.

@@ -58,3 +58,7 @@ This version cannot support three real humans on 1 m², and is not intended to. 
 ### Geography boundary
 
 The scenario geography module defines a flat temperate-grassland setting with deterministic coordinate-keyed soil profiles. Dynamic grass, water and starter supplies are separate quantities. Geographic metadata includes elevation, slope, biome, landform, climate zone, soil texture, drainage, fertility, surface water, bedrock and survey status. Unassessed geology is not a deposit. No realistic hydrology, variable-height terrain, geology extraction, climate adaptation, technology or combat behavior is implemented yet. See `GEOGRAPHY.md` before extending these systems.
+
+## Human simulation design extension (not implemented)
+
+[HUMAN_SIMULATION.md](HUMAN_SIMULATION.md) records owner requirements for ability and willingness, biological survival/death, disease, reproduction independent of marriage, geography-specific adaptation, agriculture, skills, technology and beliefs. [SIMULATION_MODULES.md](SIMULATION_MODULES.md) proposes future module ownership, scheduling/data contracts and acceptance gates. Existing movement, ecology→survival order, JSON schema v3 and save behavior are unchanged. Any implementation must be scoped, tested and migrated independently; these documents do not approve exact formulas or introduce runtime behavior.

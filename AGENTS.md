@@ -1,6 +1,6 @@
 # Terra Seed — instructions for future development agents
 
-Read `README.md`, `docs/ARCHITECTURE.md`, `docs/GEOGRAPHY.md`, and `docs/ROADMAP.md` before changing the project.
+Read `README.md`, `docs/ARCHITECTURE.md`, `docs/GEOGRAPHY.md`, and `docs/ROADMAP.md`, `docs/HUMAN_SIMULATION.md`, and `docs/SIMULATION_MODULES.md` before changing the project.
 
 ## Non-negotiable direction
 
@@ -23,3 +23,6 @@ Read `README.md`, `docs/ARCHITECTURE.md`, `docs/GEOGRAPHY.md`, and `docs/ROADMAP
 10. Update project status and architecture documents after structural work. Commit cohesive changes; avoid rewriting existing history.
 
 11. Geography is shared canonical tile metadata, distinct from changing resource quantities and individual knowledge. Keep future ecology, technology, adaptability, navigation and combat derived from the same geography. Do not create landforms or resource deposits that are unsupported by geometry and simulation. Follow `docs/GEOGRAPHY.md`.
+
+12. Human simulation: follow the owner requirements H-01–H-08 in `docs/HUMAN_SIMULATION.md`. Keep ability and willingness independent, biological reproduction independent of marriage, disease effects explicit, and adaptation tied to geography. The document distinguishes approved direction from proposed formulas and details.
+13. Use `docs/SIMULATION_MODULES.md` as a proposed integration and acceptance-test guide. Do not treat future component names as existing code or implement a full simulation without incremental scope approval. Preserve v0.3 behavior and topology until the relevant slice is explicitly authorized and tested.

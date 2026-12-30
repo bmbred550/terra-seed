@@ -41,6 +41,8 @@ The initial world is paused. Drag the 3D view to orbit; scroll or use +/− to z
 | `test/` | Headless contracts and regression tests |
 | `docs/ARCHITECTURE.md` | Cross-system invariants, units and extension seams |
 | `docs/GEOGRAPHY.md` | Tile schema and future ecology, technology, adaptability and terrain-combat contracts |
+| `docs/HUMAN_SIMULATION.md` | Owner-approved human simulation requirements and proposed biological, decision, adaptation and agriculture mechanics |
+| `docs/SIMULATION_MODULES.md` | Proposed modular ownership, lifecycle, deterministic scheduling and acceptance gates |
 | `docs/ROADMAP.md` | Scoped next milestones and gates |
 | `AGENTS.md` | Mandatory engineering guidance for future development |
 
