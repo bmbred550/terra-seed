@@ -1,4 +1,5 @@
-import {tileAtPoint,tileDistance,tileWaypoints,coordinate} from './grid.mjs';
+import {tileAtPoint,tileDistance,coordinate} from './grid.mjs';
+import {chooseAction} from './decision/engine.mjs';
 /** Illustrative game meters (not a physiological model). One update per simulated minute. */
 export const SURVIVAL_INTERVAL=240;
 export const OBSERVATION_RADIUS_M=.75;
@@ -43,43 +44,41 @@ export function setIntent(h,intent){
   if(!INTENTS.includes(intent))return false;
   h.needs.intent=intent;return true;
 }
-function choices(n){
-  if(n.intent!=='auto')return [n.intent];
-  // Try the most urgent unmet need first; an unavailable resource must not block other useful actions.
-  const list=[];
-  if(n.thirst>=60)list.push('drink');
-  if(n.hunger>=60)list.push('eat');
-  if(list.length===2&&n.hunger>n.thirst)list.reverse();
-  if(n.energy<=40||(n.lastDecision==='rest'&&n.energy<65))list.push('rest');
-  return list.length?list:['observe'];
+// Diagnostic cache only: not serialized and never consulted when making decisions.
+const traces=new WeakMap();
+function contextFor(world,h,validateMove){
+  return {needs:{...h.needs},observation:observeHuman(world,h.id),grid:{...world.grid},
+    position:{...h.position},checkMove:target=>validateMove(world,h.id,target)};
 }
-function consumeOrSeek(world,h,observation,action,emit,dispatch){
-  const key=action==='eat'?'foodKg':'drinkingWaterL', label=action==='eat'?'food':'water';
-  const portion=action==='eat'?.10:.15;
-  const meter=action==='eat'?'hunger':'thirst';
-  const local=observation.cells.find(c=>c.accessible&&c[key]>0);
-  if(local){
-    const c=world.cells.find(c=>c.id===local.id);
-    // Cannot take more than available or is useful. Consumption is atomic in stable agent order.
-    const taken=Math.min(portion,c.supplies[key],h.needs[meter]*portion/35);
-    if(taken<=0)return 'observe';
-    c.supplies[key]=Math.max(0,c.supplies[key]-taken);
-    h.needs[meter]=clamp(h.needs[meter]-taken/portion*35);
-    emit(world,action==='eat'?'human.ate':'human.drank',{entityId:h.id,cellId:c.id,[key]:taken});
-    return action;
-  }
-  if(h.needs[meter]<=0)return 'observe';
-  // A small local waypoint search, not full pathfinding; existing movement validation is authoritative.
-  for(const c of observation.cells.filter(c=>!c.accessible&&c[key]>0)){
-    const candidates=tileWaypoints(world.grid,c)
-      .sort((a,b)=>dist(h.position,a)-dist(h.position,b)||a.x-b.x||a.z-b.z);
-    for(const target of candidates){
-      if(dispatch(world,{type:'human.move',id:h.id,target}).ok)return 'seek-'+label;
+export function inspectDecision(world,id,validateMove){
+  const h=world.humans.find(e=>e.id===id);if(!h)return null;
+  const actual=traces.get(world)?.get(id);
+  if(actual)return structuredClone({...actual,source:'last decision'});
+  if(h.target)return {source:'current movement',tick:world.tick,activity:'moving',selected:null,candidates:[]};
+  return {source:'preview (not executed)',tick:world.tick,...chooseAction(contextFor(world,h,validateMove))};
+}
+function executeSurvival(world,h,command,emit,dispatch){
+  if(h.target)return {ok:false,reason:'Already moving'};
+  switch(command.type){
+    case 'move':return dispatch(world,{type:'human.move',id:h.id,target:command.target});
+    case 'observe':return {ok:true};
+    case 'rest':h.needs.energy=clamp(h.needs.energy+1.2);return {ok:true};
+    case 'eat':
+    case 'drink':{
+      const eat=command.type==='eat',key=eat?'foodKg':'drinkingWaterL',meter=eat?'hunger':'thirst',portion=eat?.10:.15;
+      const c=tileAtPoint(world,h.position);
+      if(!c||c.id!==command.cellId)return {ok:false,reason:'Not on the requested tile'};
+      const taken=Math.min(portion,c.supplies[key],h.needs[meter]*portion/35);
+      if(taken<=0)return {ok:false,reason:'No usable supply or unmet need'};
+      c.supplies[key]=Math.max(0,c.supplies[key]-taken);
+      h.needs[meter]=clamp(h.needs[meter]-taken/portion*35);
+      emit(world,eat?'human.ate':'human.drank',{entityId:h.id,cellId:c.id,[key]:taken});
+      return {ok:true};
     }
+    default:return {ok:false,reason:'Unsupported survival command'};
   }
-  return 'waiting-'+label;
 }
-export function updateSurvival(world,emit,dispatch){
+export function updateSurvival(world,emit,dispatch,validateMove){
   // Everyone's needs change before decisions. Stable IDs resolve competition for limited supplies.
   const ordered=[...world.humans].sort(compareId);
   for(const h of ordered){
@@ -87,20 +86,11 @@ export function updateSurvival(world,emit,dispatch){
   }
   for(const h of ordered){
     const n=h.needs,prior=n.lastDecision;
-    let activity;
-    if(h.target)activity='moving';
-    else {
-      const observed=observeHuman(world,h.id);
-      for(const choice of choices(n)){
-        if(choice==='eat'||choice==='drink'){
-          const result=consumeOrSeek(world,h,observed,choice,emit,dispatch);
-          if(result.startsWith('waiting-')){activity??=result;continue;}
-          activity=result;break;
-        }
-        if(choice==='rest'){n.energy=clamp(n.energy+1.2);activity='rest';break;}
-        activity='observe';break;
-      }
-    }
+    const trace=h.target?{activity:'moving',selected:null,candidates:[]}:
+      chooseAction(contextFor(world,h,validateMove),{execute:command=>executeSurvival(world,h,command,emit,dispatch)});
+    const {activity}=trace;
+    if(!traces.has(world))traces.set(world,new Map());
+    traces.get(world).set(h.id,{tick:world.tick,...trace});
     n.lastDecision=activity;
     if(activity!==prior&&activity!=='eat'&&activity!=='drink')emit(world,'human.decision',{entityId:h.id,activity});
   }

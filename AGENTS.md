@@ -1,6 +1,6 @@
 # Terra Seed — instructions for future development agents
 
-Read `README.md`, `docs/ARCHITECTURE.md`, `docs/GEOGRAPHY.md`, and `docs/ROADMAP.md`, `docs/HUMAN_SIMULATION.md`, and `docs/SIMULATION_MODULES.md` before changing the project.
+Read `README.md`, `docs/ARCHITECTURE.md`, `docs/GEOGRAPHY.md`, and `docs/ROADMAP.md`, `docs/HUMAN_SIMULATION.md`, `docs/SIMULATION_MODULES.md`, and `docs/PHASE_A_DECISIONS.md` before changing the project.
 
 ## Non-negotiable direction
 
@@ -26,3 +26,5 @@ Read `README.md`, `docs/ARCHITECTURE.md`, `docs/GEOGRAPHY.md`, and `docs/ROADMAP
 
 12. Human simulation: follow the owner requirements H-01–H-08 in `docs/HUMAN_SIMULATION.md`. Keep ability and willingness independent, biological reproduction independent of marriage, disease effects explicit, and adaptation tied to geography. The document distinguishes approved direction from proposed formulas and details.
 13. Use `docs/SIMULATION_MODULES.md` as a proposed integration and acceptance-test guide. Do not treat future component names as existing code or implement a full simulation without incremental scope approval. Preserve v0.3 behavior and topology until the relevant slice is explicitly authorized and tested.
+
+14. Phase A is implemented: follow `docs/PHASE_A_DECISIONS.md`. Register supported physical actions via the decision registry; keep strategy and legal/social interpretation distinct from execution. Future production methods share the production adapter and require a validated finite-resource domain executor. Migration reuses movement; crime is social classification. Do not enable unsupported actions or treat the illustrative scores as calibrated.

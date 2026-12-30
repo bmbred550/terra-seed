@@ -48,6 +48,15 @@ function clearPath(s,h,p){
     return distance(o.position,point(a.x+t*dx,a.z+t*dz))>=h.radiusM+o.radiusM-EPS;
   });
 }
+/** Pure movement validation shared by planning and authoritative dispatch. */
+export function validateMove(state,id,target){
+  const h=state.humans.find(e=>e.id===id);
+  if(!h)return {ok:false,reason:'Unknown human.'};
+  if(!validCenter(state,target,h.radiusM)) return {ok:false,reason:'Target outside grassland or too close to its edge.'};
+  if(!clear(state,h,target)) return {ok:false,reason:'Target occupied by another human.'};
+  if(!clearPath(state,h,target)) return {ok:false,reason:'Path obstructed. Choose a waypoint.'};
+  return {ok:true};
+}
 /** All user/system actions cross the same validation boundary. Rejection changes nothing. */
 export function dispatch(state,action){
   if(!action||typeof action!=='object')return {ok:false,reason:'Invalid action.'};
@@ -59,10 +68,8 @@ export function dispatch(state,action){
     }
     case 'human.move': {
       const h=state.humans.find(e=>e.id===action.id);
-      if(!h)return {ok:false,reason:'Unknown human.'};
-      if(!validCenter(state,action.target,h.radiusM)) return {ok:false,reason:'Target outside grassland or too close to its edge.'};
-      if(!clear(state,h,action.target)) return {ok:false,reason:'Target occupied by another human.'};
-      if(!clearPath(state,h,action.target)) return {ok:false,reason:'Path obstructed. Choose a waypoint.'};
+      const validation=validateMove(state,action.id,action.target);
+      if(!validation.ok)return validation;
       h.target=point(action.target.x,action.target.z); event(state,'human.move.requested',{entityId:h.id,target:{...h.target}});return {ok:true};
     }
     case 'human.intent':{
@@ -105,7 +112,7 @@ export function step(state,count=1){
       if(t===1){h.target=null;event(state,'human.arrived',{entityId:h.id});}
     }
     if(state.tick%ECOLOGY_INTERVAL===0)updateEcology(state);
-    if(state.tick%SURVIVAL_INTERVAL===0)updateSurvival(state,event,dispatch);
+    if(state.tick%SURVIVAL_INTERVAL===0)updateSurvival(state,event,dispatch,validateMove);
   }
   return state;
 }

@@ -1,6 +1,6 @@
 import {coordinate,neighbors,tileAtPoint} from './core/grid.mjs';
-import {createWorld,dispatch,step,TICK_SECONDS} from './core/world.mjs';
-import {observeHuman,SURVIVAL_INTERVAL,INTENTS} from './core/survival.mjs';
+import {createWorld,dispatch,step,TICK_SECONDS,validateMove} from './core/world.mjs';
+import {observeHuman,inspectDecision,SURVIVAL_INTERVAL,INTENTS} from './core/survival.mjs';
 import {Clock} from './core/clock.mjs';
 import {saveWorld,loadWorld} from './core/storage.mjs';
 import {Renderer,HUMAN_COLORS} from './view/renderer.mjs';
@@ -19,6 +19,33 @@ function act(action,message){const result=dispatch(state,action);if(!result.ok){
 function requestMove(x,z){const r=act({type:'human.move',id:selected.id,target:{x,z}},'Movement accepted. Run or step the simulation.');if(r.ok)mode='select';return r;}
 function stats(container,values){const row=el('div','stats');for(const [label,value] of values){const stat=el('div','stat');stat.append(el('span','',label),el('strong','',value));row.append(stat);}container.append(row);}
 function actionButton(container,label,fn){const b=el('button','',label);b.type='button';b.addEventListener('click',fn);container.append(b);return b;}
+const readable=s=>s.replaceAll('-',' ');
+function showDecision(panel,trace){
+  const key=JSON.stringify(trace);if(panel.dataset.key===key)return;panel.dataset.key=key;
+  panel.replaceChildren();
+  panel.append(el('h3','','Decision engine'),el('p','muted',trace.source+' · '+fmtTime(trace.tick)));
+  const selected=trace.selected;
+  if(selected){
+    panel.append(el('p','decision-choice',readable(selected.goal)+' → '+readable(selected.strategy)+' → '+selected.action),
+      el('p','muted','Plan: '+selected.steps.join(' → ')));
+  }else panel.append(el('p','decision-choice',activities[trace.activity]??trace.activity));
+  if(!trace.candidates.length)return;
+  const rows=el('div','decision-candidates'),seen=new Set();
+  // Display the best route per goal/strategy, including the actual selected route.
+  const ordered=selected?[selected,...trace.candidates]:trace.candidates;
+  for(const c of ordered){
+    const group=c.goal+':'+c.strategy;
+    if(seen.has(group))continue;seen.add(group);
+    const row=el('div','decision-candidate');
+    const chosen=selected?.index===c.index;
+    const label=el('strong','',c.action+(c.strategy==='seek-then-consume'?' · '+readable(c.goal):''));
+    row.append(label,el('span','decision-scores','A '+Math.round(c.ability*100)+'% · W '+Math.round(c.willingness*100)+'% · P '+Math.round(c.priority*100)+'% · Tier '+c.motivation.tier));
+    row.append(el('span','muted',(chosen?'Selected · ':!c.feasible?'Blocked · ':c.willingness===0?'Not desired · ':'Alternative · ')+c.abilityReason+'; '+c.willingnessReason+(c.executionReason?'; '+c.executionReason:'')));
+    if(chosen)row.classList.add('chosen');
+    rows.append(row);
+  }
+  panel.append(rows,el('p','muted','Priority = ability × willingness within need tiers. Scores are illustrative, not probabilities.'));
+}
 function updateUI(){
   const seconds=fmtTime(state.tick),d=state.dimensions;$('clock').textContent=seconds;$('ticks').textContent=`Tick ${state.tick} · ${clock.paused?'Paused':'Running'}`;$('play').textContent=clock.paused?'▶ Run':'Ⅱ Pause';$('dimensions').textContent=`${state.cells.length} ${state.grid.kind==='hex'?'hex':'square'} tile${state.cells.length===1?'':'s'}`;document.querySelector('.view-label small').textContent=`${d.soilDepthM} m soil + ${d.skyHeightM} m sky · ${state.cells.length*state.grid.tileAreaM2} m² surface`;
   document.querySelector('.count').textContent=`${state.humans.length} humans`;
@@ -31,7 +58,7 @@ function updateUI(){
       const intentLabel=el('label','intent','Survival intent'),intent=el('select');intent.id='survival-intent';
       for(const value of INTENTS){const option=el('option','',value==='auto'?'Autonomous':value[0].toUpperCase()+value.slice(1));option.value=value;intent.append(option);}
       intent.value=item.needs.intent;intent.onchange=()=>act({type:'human.intent',id:item.id,intent:intent.value},'Intent set. Survival actions resolve each simulated minute.');
-      intentLabel.append(intent);panel.append(intentLabel);
+      intentLabel.append(intent);panel.append(intentLabel);const decisions=el('section','decision-panel');decisions.id='decision-panel';panel.append(decisions);
       const coords=el('div','coords');for(const [id,value,max] of [['X',item.position.x,d.widthM],['Z',item.position.z,d.lengthM]]){const label=el('label','',`${id} (m)`),input=el('input');input.type='number';input.step='.01';input.min=String(item.radiusM);input.max=String(max-item.radiusM);input.value=value.toFixed(2);input.id='move-'+id;label.append(input);coords.append(label);}panel.append(coords);const actions=el('div','actions');actionButton(actions,'Move to X/Z',()=>{const x=$('move-X').valueAsNumber,z=$('move-Z').valueAsNumber;requestMove(x,z);});actionButton(actions,'Move on terrain',()=>{mode='move';status('Click or tap an unoccupied point on the grassland.');});actionButton(actions,'Stop',()=>act({type:'human.stop',id:selected.id},'Movement stopped.'));panel.append(actions);
     }else{const actions=el('div','actions');actionButton(actions,'Water + 10 L',()=>act({type:'land.water',id:selected.id,litres:10},'Water added (excess drains outside the current model).'));actionButton(actions,'Trim grass',()=>act({type:'land.trim',id:selected.id,fraction:.4},'40% of grass biomass removed.'));panel.append(actions);
       const adj=neighbors(state,item);if(adj.length){const links=el('div','actions');links.append(el('span','muted','Adjacent tiles'));for(const c of adj)actionButton(links,`${coordinate(c).q}, ${coordinate(c).r}`,()=>select({kind:'land',id:c.id}));panel.append(links);}
@@ -41,7 +68,7 @@ function updateUI(){
   if(selected.kind==='human'){
     const o=observeHuman(state,item.id),n=item.needs;
     values=[['Hunger',Math.round(n.hunger)+' / 100'],['Thirst',Math.round(n.thirst)+' / 100'],['Energy',Math.round(n.energy)+' / 100'],['Activity',activity(item)],['Current tile',tileAtPoint(state,item.position)?.id??'—'],['Position X',item.position.x.toFixed(2)+' m'],['Position Z',item.position.z.toFixed(2)+' m'],['Nearby humans',o.humans.map(h=>h.id.replace('human:','')).join(', ')||'None'],['Observed plots',o.cells.length+' within '+o.radiusM+' m']];
-    const intent=$('survival-intent');if(intent&&intent.value!==n.intent)intent.value=n.intent;
+    const intent=$('survival-intent');if(intent&&intent.value!==n.intent)intent.value=n.intent;showDecision($('decision-panel'),inspectDecision(state,item.id,validateMove));
   }else{
     values=[['Tile ID',item.id],['Surface area',state.grid.tileAreaM2+' m²'],['Biome',item.geography.biome.replaceAll('-',' ')],['Landform',item.geography.landform],['Elevation',item.geography.elevationM+' m'],['Slope',item.geography.slopeDeg+'°'],['Soil',item.geography.soilTexture],['Drainage',item.geography.drainage],['Fertility (index)',item.geography.fertilityIndex.toFixed(2)],['Climate zone',item.geography.climateZone],['Surface water',item.geography.surfaceWater],['Bedrock',item.geography.bedrock],['Resource survey',item.geography.resourceSurvey],['Adjacent tiles',neighbors(state,item).length+' / '+(state.grid.kind==='hex'?6:4)],['Soil / sky',item.soilDepthM+' / '+d.skyHeightM+' m'],['Food supplies',item.supplies.foodKg.toFixed(2)+' kg'],['Drinking water',item.supplies.drinkingWaterL.toFixed(2)+' L'],['Grass biomass',item.grassKgM2.toFixed(3)+' kg'],['Soil water',item.waterL.toFixed(1)+' L'],['Moisture',Math.round(item.waterL/item.capacityL*100)+'%'],['Temperature',state.climate.temperatureC+' °C']];
   }

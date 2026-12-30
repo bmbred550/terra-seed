@@ -27,7 +27,7 @@ The simulation never imports renderer, DOM, network or browser storage. The UI d
 
 ### Clock and determinism
 
-One authoritative tick = 0.25 simulated seconds. Motion uses fixed speed per tick, independent of render FPS; ecological and survival updates occur every 240 ticks (one simulated minute), with ecology before survival. The clock adapter supports pause, fixed step, and speed changes. It clamps elapsed real time after tab stalls instead of attempting an expensive catch-up. Do not run game simulation from rendering callbacks except through the clock adapter. No offline advancement while the tab is closed. Seed affects procedural grass; current core has no random decision logic. When introducing chance, use a stable seeded PRNG and preserve its state in the save. Stable entity order resolves simultaneous moves deterministically. Event history is a bounded 200-event inspection window, not a full replay ledger.
+One authoritative tick = 0.25 simulated seconds. Motion uses fixed speed per tick, independent of render FPS; ecological and survival updates occur every 240 ticks (one simulated minute), with ecology before survival. The clock adapter supports pause, fixed step, and speed changes. It clamps elapsed real time after tab stalls instead of attempting an expensive catch-up. Do not run game simulation from rendering callbacks except through the clock adapter. No offline advancement while the tab is closed. Seed affects procedural grass; current modular decision engine is deterministic and has no random decision logic. When introducing chance, use a stable seeded PRNG and preserve its state in the save. Stable entity order resolves simultaneous moves deterministically. Event history is a bounded 200-event inspection window, not a full replay ledger.
 
 ### Mutation and movement contract
 
@@ -49,7 +49,7 @@ Dependency-free WebGL 2 with vertex positions, normals and colours, shader light
 
 ## Expansion seams
 
-`expandWorld(world, columns, rows)` adds positive axial rows and columns (or square rows/columns for migrated worlds). Existing cells retain IDs, properties, and positions. Existing human IDs and state are unchanged; new area is additive. The UI exposes a smaller 100-tile demonstration; the core dense list is capped at 10,000 cells as a safety limit, not a performance guarantee. Before large worlds use region/chunk addressing, localized indexes, sparse soil edits, and independent simulation and rendering levels of detail. Do not scale thousands of high-detail grass meshes indiscriminately. Introduce spatial queries behind core interfaces before adding many agents. Future pathfinding should replace only the local motion planner while respecting validated moves. A capability + action database, local knowledge and deterministic strategic agent policies can be layered over this substrate after survival exists.
+`expandWorld(world, columns, rows)` adds positive axial rows and columns (or square rows/columns for migrated worlds). Existing cells retain IDs, properties, and positions. Existing human IDs and state are unchanged; new area is additive. The UI exposes a smaller 100-tile demonstration; the core dense list is capped at 10,000 cells as a safety limit, not a performance guarantee. Before large worlds use region/chunk addressing, localized indexes, sparse soil edits, and independent simulation and rendering levels of detail. Do not scale thousands of high-detail grass meshes indiscriminately. Introduce spatial queries behind core interfaces before adding many agents. Future pathfinding should replace only the local motion planner while respecting validated moves. Phase A now supplies a capability/action registry and local contingent strategies; broader strategic policies can be layered over this substrate.
 
 ## Model boundaries
 
@@ -62,3 +62,7 @@ The scenario geography module defines a flat temperate-grassland setting with de
 ## Human simulation design extension (not implemented)
 
 [HUMAN_SIMULATION.md](HUMAN_SIMULATION.md) records owner requirements for ability and willingness, biological survival/death, disease, reproduction independent of marriage, geography-specific adaptation, agriculture, skills, technology and beliefs. [SIMULATION_MODULES.md](SIMULATION_MODULES.md) proposes future module ownership, scheduling/data contracts and acceptance gates. Existing movement, ecology→survival order, JSON schema v3 and save behavior are unchanged. Any implementation must be scoped, tested and migrated independently; these documents do not approve exact formulas or introduce runtime behavior.
+
+## Implemented Phase A decision seam (v0.3.1)
+
+See [PHASE_A_DECISIONS.md](PHASE_A_DECISIONS.md). The existing minute policy is expressed as needs → motivations/goals → candidate strategies → ability and willingness → validated commands. Registry evaluation is read-only; world movement is validated by the same pure query for planning and dispatch; survival executes finite consumption/rest only at scheduled boundaries. Diagnostics are transient and detached. The save schema, geometry, clock and physical behavior are unchanged.

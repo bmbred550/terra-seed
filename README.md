@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.3.0 — geographic hex tiles.**
+**Version 0.3.1 — modular human decisions on geographic hex tiles.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone deliberately does not attempt to simulate a viable Stone Age settlement.
 
@@ -23,7 +23,7 @@ The initial world is paused. Drag the 3D view to orbit; scroll or use +/− to z
 - Three spherical, individual human **markers**, each with its own immutable ID, clan membership, position, radius and movement state. These are symbolic placeholders, not actual human sizes or fully simulated people.
 - Actual 3D WebGL geometry, deterministic procedural grass, layered soil, camera controls, click selection and state-driven presentation.
 - Render-independent deterministic fixed-step simulation. Validated movement, boundary and continuous path collision checks, soil water/grass state and versioned saves.
-- Hunger, thirst and energy (unitless 0–100 gameplay scores), local observation within 0.75 m, autonomous need-led decisions and constrained manual intents. Food (0.30 kg) and drinking water (0.45 L) are finite shared test supplies on the founding plot; consuming them removes exactly the amount used. Soil water and grass are not consumable.
+- Hunger, thirst and energy (unitless 0–100 gameplay scores), local observation within 0.75 m, modular autonomous need-led decisions, an ability/willingness inspector and constrained manual intents. Food (0.30 kg) and drinking water (0.45 L) are finite shared test supplies on the founding plot; consuming them removes exactly the amount used. Soil water and grass are not consumable.
 - Constrained actions, no runtime AI service. Ecological formulas are simple placeholders; grass clipping leaves the modeled biomass system and excess water drains into an unmodeled sink. No claims of physical or biological accuracy.
 
 ## Repository map
@@ -33,7 +33,8 @@ The initial world is paused. Drag the 3D view to orbit; scroll or use +/− to z
 | `src/core/world.mjs` | Authoritative world state, commands, movement, ecology, expansion, save codec |
 | `src/core/grid.mjs` | Hex/square topology, positions, neighbors, picking and perimeter constraints |
 | `src/core/geography.mjs` | Seeded geography profiles and validation |
-| `src/core/survival.mjs` | Need meters, local observation, finite supply transfer and deterministic decisions |
+| `src/core/survival.mjs` | Need meters, local observation, validated finite supply transfer and decision coordination |
+| `src/core/decision/` | Motivation, strategies, extensible action registry, independent ability/willingness evaluation |
 | `src/core/clock.mjs` | Fixed step wall-clock adapter |
 | `src/core/storage.mjs` | Local persistence adapter |
 | `src/view/renderer.mjs` | WebGL presentation, orbit camera, picking and procedural mesh generation |
@@ -43,6 +44,7 @@ The initial world is paused. Drag the 3D view to orbit; scroll or use +/− to z
 | `docs/GEOGRAPHY.md` | Tile schema and future ecology, technology, adaptability and terrain-combat contracts |
 | `docs/HUMAN_SIMULATION.md` | Owner-approved human simulation requirements and proposed biological, decision, adaptation and agriculture mechanics |
 | `docs/SIMULATION_MODULES.md` | Proposed modular ownership, lifecycle, deterministic scheduling and acceptance gates |
+| `docs/PHASE_A_DECISIONS.md` | Implemented decision engine, production/movement extension contracts and limits |
 | `docs/ROADMAP.md` | Scoped next milestones and gates |
 | `AGENTS.md` | Mandatory engineering guidance for future development |
 
@@ -51,3 +53,5 @@ The initial world is paused. Drag the 3D view to orbit; scroll or use +/− to z
 `npm run check` checks JavaScript syntax and runs the dependency-free Node tests. Changes to time, state, actions, units, collision or persistence must add a regression test. The browser needs WebGL 2. No live deployment is configured.
 
 The tiny world is a technical test fixture, not a realistic habitat. Survival scores and thresholds are illustrative, not calibrated human physiology. The markers start with different needs to exercise eating, drinking and resting in the first minute. The prototype exposes unmet needs but does not yet model health, injury or death. V1/v2 saves load with their original square footprint, IDs, resources and positions; a new world starts on a 1 m² hex. Geography profiles are test data; terrain is flat, surveys are unassessed and future geography-driven systems are not yet implemented. Expand the model only after agreeing a domain and its acceptance tests. Keep all future human representations independent of their simulation identity.
+
+Select a human to inspect the most recent decision or a labeled preview before execution. See [Phase A decision documentation](docs/PHASE_A_DECISIONS.md).

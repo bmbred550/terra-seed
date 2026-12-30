@@ -9,3 +9,7 @@ Test gate: 33 passing Node regression tests. Geometry, movement, topology, conse
 ## Design update — 2026-12-30
 
 Permanent human simulation requirements and proposed modular integration are now documented in [HUMAN_SIMULATION.md](HUMAN_SIMULATION.md) and [SIMULATION_MODULES.md](SIMULATION_MODULES.md). This update does not modify runtime code, tests, geometry, resources, save schema or release version; the earlier test result is historical and was not rerun as part of this design-only update. No mortality, reproduction, disease, adaptation, agriculture, skill/technology or belief engine has been implemented by this update.
+
+## v0.3.1 — Phase A decision engine
+
+Implemented motivation, goals, contingent strategies, an extensible action registry, separate ability and willingness scoring, validated execution, and a selected-human inspector. Five existing primitives only: eat, drink, rest, move, observe. Production adapter is an unexecuted extension interface; migration uses movement; crime is a future social classification. No advanced beliefs, skill/technology, death, disease, reproduction, farming or conflict. Schema v3 and hex prototype unchanged. **41 Node tests pass**; a differential comparison with v0.3 matched 600 minute boundaries across 40 scenarios. Browser smoke test attempted, but Chromium executable absent; UI not browser-verified. See [PHASE_A_DECISIONS.md](PHASE_A_DECISIONS.md).

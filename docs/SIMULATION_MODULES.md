@@ -1,6 +1,6 @@
 # Modular human simulation — integration plan
 
-Status: proposed architecture, 2026-12-30. This is a design-only extension of v0.3.0. [HUMAN_SIMULATION.md](HUMAN_SIMULATION.md) records the owner's explicit requirements H-01–H-08 and separates them from proposed mechanics. Existing engineering contracts in [ARCHITECTURE.md](ARCHITECTURE.md), [GEOGRAPHY.md](GEOGRAPHY.md) and [../AGENTS.md](../AGENTS.md) still govern all changes. Names and interfaces below are illustrative until implemented, not files that currently exist.
+Status: wider proposed architecture, 2026-12-30. Phase A is implemented in v0.3.1; see [PHASE_A_DECISIONS.md](PHASE_A_DECISIONS.md) for the actual module interfaces and scope. Remaining slices are design only. [HUMAN_SIMULATION.md](HUMAN_SIMULATION.md) records the owner's explicit requirements H-01–H-08 and separates them from proposed mechanics. Existing engineering contracts in [ARCHITECTURE.md](ARCHITECTURE.md), [GEOGRAPHY.md](GEOGRAPHY.md) and [../AGENTS.md](../AGENTS.md) still govern all changes. Names and interfaces below are illustrative until implemented, not files that currently exist.
 
 ## Verified baseline (main at 9e0ae543)
 
@@ -18,7 +18,7 @@ Keep all of this behavior unchanged until a milestone specifically replaces a pa
 | World coordinator (existing world.mjs) | Identity allocation, execution schedule, mutation/validation, serialization | Domain updates and validated commands | Applies committed changes/events; no renderer access |
 | Geography & grid (existing) | Canonical physical/topological facts | Tile ID, position, local profile, spatial queries | Read-only facts to other domains; no fabricated deposits |
 | Survival (existing, extend incrementally) | Need meters, consumption requests, rest | Observations, accessible finite stocks, biology capacity | Validated consumption/rest; no independent death or birth logic |
-| Decision (future decision.mjs) | Candidate generation, ability/willingness assessment, intent selection | Observations, needs, skills, tech access, health, beliefs | Action proposals and blocking reasons; no direct resource mutation |
+| Decision (implemented src/core/decision/) | Candidate generation, ability/willingness assessment, intent selection | Observations, needs, skills, tech access, health, beliefs | Action proposals and blocking reasons; no direct resource mutation |
 | Biology (future biology.mjs) | Age, health, deprivation, injury, alive/dead state, effective capacity | Need changes, disease effects, external hazards, simulated duration | Capacity and terminal transitions; no decision policy |
 | Disease (future disease.mjs) | Exposure/condition records, progression/recovery, hazard modifiers | Age/health, contact/environment, relevant adaptation | Health/fertility/productivity effects exactly once; biology resolves mortality |
 | Reproduction (future reproduction.mjs) | Eligibility assessment, pregnancy records and scheduled outcomes | Validated consenting adult interaction, health/fertility, time | Conception and birth request; coordinator allocates identity and validates placement |
@@ -72,7 +72,7 @@ Integrate with [ROADMAP.md](ROADMAP.md), not a parallel competing roadmap. No fu
 
 | Slice | Narrow outcome | Gate before proceeding |
 |---|---|---|
-| A — Decision seam (H-01) | Document/refactor candidate evaluation around current eat/drink/rest/observe without changing defaults; isolate ability and willingness | Existing outcomes, movement, manual intent and conservation intact; feasible but unwilling and willing but infeasible cases tested |
+| A — Decision seam (H-01, implemented) | Document/refactor candidate evaluation around current eat/drink/rest/observe without changing defaults; isolate ability and willingness | Existing outcomes, movement, manual intent and conservation intact; feasible but unwilling and willing but infeasible cases tested |
 | B — Survival/health (H-02, H-04) | One controlled deprivation and recovery mechanism, basic life status, external hazard interface | Supplied vs deprived controls, terminal transitions, ID and occupancy semantics, valid v3 migration |
 | C — Geography and adaptation (H-03, H-08) | Prerequisite spatial ecology work, bounded experience in supported profiles and contextual effects | Shared tile facts, no rerolled expansion, different profiles yield explainable contextual result; no unmodeled biomes claimed |
 | D — Disease/age (H-03, H-06) | One illustrative condition with age/exposure risk and health/fertility effects | Seeded repeatability, time-unit consistency, recovery and zero-fertility checks, no duplicate death |
@@ -92,3 +92,5 @@ A can be done without spatial expansion; B–G require chosen scope and controll
 - Knowledge sharing/access, loss, cultural influence, performance target and exact event/RNG schema.
 
 Before a slice, write its exact data ownership, units, state invariants, validation, migration, tests and scope in a short design note. Run `npm run check` for implementation changes; verify actual browser rendering when touched and available; document limitations and update project status. Do not silently promote proposed formulas to approved requirements.
+
+The earlier baseline and proposed schedule describe the wider future model. The actual Phase A schedule retains ecology then survival; no biology, disease, reproduction, agricultural or belief state was introduced.
