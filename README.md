@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.1.0 — the first two cubic metres.**
+**Version 0.3.0 — geographic hex tiles.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone deliberately does not attempt to simulate a viable Stone Age settlement.
 
@@ -14,14 +14,16 @@ npm start
 npm test
 ```
 
-The initial world is paused. Drag the 3D view to orbit; scroll or use +/− to zoom. Select one of three spherical human markers and move it using the X/Z controls or click **Move on terrain**, then click an empty location on the grass. Run time or step one fixed tick. Select a grass plot to inspect, water or trim it. Save and load use this browser's local storage. A new world clears only the working state; the saved state is retained.
+The initial world is paused. Drag the 3D view to orbit; scroll or use +/− to zoom. Select one of three spherical human markers and move it using the X/Z controls or click **Move on terrain**, then click an empty location on the grass. Run time, step one fixed tick, or use **Step 1 min** to resolve one survival decision per individual. Select a human to inspect needs, local observations and activity, or choose a manual survival intent. Select a hex tile to inspect geography, soil, supplies and adjacent tiles. Use **Expand grid** to add one axial row and column (1 → 4 → 9 tiles). Water or trim the selected tile. Save and load use this browser's local storage. A new world clears only the working state; the saved state is retained.
 
 ## Current scope
 
-- Exact physical bounds: X = 2 metres, Z = 1 metre, soil depth = 1 metre below ground (Y = 0). Surface area = 2 m²; soil volume = 2 m³. Two adjacent 1 m² cells, not a 2-metre-high container.
+- One regular hex of exactly 1 m² surface, with Y = -1 to +1 metre. Soil volume = 1 m³; sky volume = 1 m³. The hex preserves area, not the previous square outline (bounding width ≈ 1.075 m, length ≈ 1.241 m). The sky is a wireframe extent, not a solid lid or a physical atmosphere simulation.
+- Stable axial q/r tile coordinates with up to six neighbors, geographic profiles, soil/drainage/biome inspection, exact tile picking and continuous movement through shared seams. Expansion preserves existing tile data.
 - Three spherical, individual human **markers**, each with its own immutable ID, clan membership, position, radius and movement state. These are symbolic placeholders, not actual human sizes or fully simulated people.
 - Actual 3D WebGL geometry, deterministic procedural grass, layered soil, camera controls, click selection and state-driven presentation.
 - Render-independent deterministic fixed-step simulation. Validated movement, boundary and continuous path collision checks, soil water/grass state and versioned saves.
+- Hunger, thirst and energy (unitless 0–100 gameplay scores), local observation within 0.75 m, autonomous need-led decisions and constrained manual intents. Food (0.30 kg) and drinking water (0.45 L) are finite shared test supplies on the founding plot; consuming them removes exactly the amount used. Soil water and grass are not consumable.
 - Constrained actions, no runtime AI service. Ecological formulas are simple placeholders; grass clipping leaves the modeled biomass system and excess water drains into an unmodeled sink. No claims of physical or biological accuracy.
 
 ## Repository map
@@ -29,12 +31,16 @@ The initial world is paused. Drag the 3D view to orbit; scroll or use +/− to z
 | Path | Purpose |
 |---|---|
 | `src/core/world.mjs` | Authoritative world state, commands, movement, ecology, expansion, save codec |
+| `src/core/grid.mjs` | Hex/square topology, positions, neighbors, picking and perimeter constraints |
+| `src/core/geography.mjs` | Seeded geography profiles and validation |
+| `src/core/survival.mjs` | Need meters, local observation, finite supply transfer and deterministic decisions |
 | `src/core/clock.mjs` | Fixed step wall-clock adapter |
 | `src/core/storage.mjs` | Local persistence adapter |
 | `src/view/renderer.mjs` | WebGL presentation, orbit camera, picking and procedural mesh generation |
 | `src/main.mjs` | Input and UI orchestration; no simulation rule definitions |
 | `test/` | Headless contracts and regression tests |
 | `docs/ARCHITECTURE.md` | Cross-system invariants, units and extension seams |
+| `docs/GEOGRAPHY.md` | Tile schema and future ecology, technology, adaptability and terrain-combat contracts |
 | `docs/ROADMAP.md` | Scoped next milestones and gates |
 | `AGENTS.md` | Mandatory engineering guidance for future development |
 
@@ -42,4 +48,4 @@ The initial world is paused. Drag the 3D view to orbit; scroll or use +/− to z
 
 `npm run check` checks JavaScript syntax and runs the dependency-free Node tests. Changes to time, state, actions, units, collision or persistence must add a regression test. The browser needs WebGL 2. No live deployment is configured.
 
-The tiny world is a technical test fixture, not a realistic habitat. Expand the model only after agreeing a domain and its acceptance tests. Keep all future human representations independent of their simulation identity.
+The tiny world is a technical test fixture, not a realistic habitat. Survival scores and thresholds are illustrative, not calibrated human physiology. The markers start with different needs to exercise eating, drinking and resting in the first minute. The prototype exposes unmet needs but does not yet model health, injury or death. V1/v2 saves load with their original square footprint, IDs, resources and positions; a new world starts on a 1 m² hex. Geography profiles are test data; terrain is flat, surveys are unassessed and future geography-driven systems are not yet implemented. Expand the model only after agreeing a domain and its acceptance tests. Keep all future human representations independent of their simulation identity.

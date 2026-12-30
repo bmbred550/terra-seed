@@ -2,10 +2,12 @@
 
 | Milestone | Scope | Gate before expansion |
 |---|---|---|
-| V0.1 Foundation | 2 m × 1 m × 1 m grass/soil with three spherical clan markers | Stable IDs, movement validation, deterministic ticks, save/load, rendering and expansion invariants |
-| V0.2 Spatial continuity | Expand to 10 m × 10 m; terrain neighbors, simple resource deposits, terrain-aware navigation, measure cost | No position drift, stable cells, bounded and consistent local movement and resource quantities |
-| V0.3 Living individuals | Basic physical needs, inventory, gathering, water, rest, simple utility decisions | A clan can survive or fail through understandable rules; no unexplained resources; no runtime LLM |
-| V0.4 Knowledge | Observe, experiment, learn, teach, preserve capabilities | Reproducible experiments; no unlock by calendar age; effort, materials and prior knowledge matter |
+| V0.1 Foundation | Original grass/soil foundation with three spherical clan markers (historical v1 interpretation) | Stable IDs, movement validation, deterministic ticks, save/load, rendering and expansion invariants |
+| V0.2 Survival test | Corrected 1 m × 1 m × 2 m plot; hunger, thirst, energy, observation, finite starter supplies and decisions | Independent agents, conservation, deterministic decisions, old save migration |
+| V0.3 Hex geography (current) | One 1 m² hex with six-neighbor topology, expansion, geography and tile inspector | Stable axial IDs, equal areas, seam movement, perimeter collision, no resource refill, v1/v2 migration |
+| V0.4 Spatial ecology | Expand measured small grids; terrain elevation, local climate/hydrology, surveyed deposits, terrain-aware navigation | Conserved quantities, accurate geometry, stable expansion and measured cost |
+| V0.5 Living individuals | Refine physical needs; add inventory, gathering, sustainable food/water, health and survival consequences | A clan can survive or fail through understandable rules; no unexplained resources; no runtime LLM |
+| V0.6 Knowledge | Observe, experiment, learn, teach, preserve capabilities | Reproducible experiments; no unlock by calendar age; effort, materials and prior knowledge matter |
 | Later | Larger region, multiple clans, exchange and divergence, eventually settlement and institutions | Replayable alternative histories; identical rules for player and rivals; measured CPU/memory/GPU costs |
 
-V0.1 is intentionally a test world, not survival gameplay. Do not add every proposed V0.2 feature at once. The next suggested first change is an in-world 2×1 → larger plot expansion demonstration, followed by terrain resource quantities and transfer semantics. Add a chunk/render test before any 100×100 m visual map. Large-world architecture can grow from this foundation, but must be profiled and revised rather than assumed complete.
+V0.3 is a geography and survival mechanism test, not a viable civilization habitat. Topology is now expandable. Next, choose a narrow geography-driven system (soil/water transfer or terrain elevation) and define conservation/movement tests before expanding scale. Follow GEOGRAPHY.md for the ecology, technology, adaptation and combat extension contracts. Add a chunk/render test before any 100×100 m visual map. Large-world architecture can grow from this foundation, but must be profiled and revised rather than assumed complete.

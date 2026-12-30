@@ -1,3 +1,4 @@
+import {coordinate,tileVertices,tileCenter,pointInTile,tileAtPoint,boundaryEdges} from '../core/grid.mjs';
 // A tiny dependency-free WebGL2 view. All coordinates come from the simulation.
 const PI=Math.PI, FOV=42*PI/180;
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -20,24 +21,48 @@ class MeshData {
     this.quad(e,h,g,f,color,[0,1,0]);this.quad(a,b,c,d,color,[0,-1,0]);this.quad(a,e,f,b,color,[0,0,-1]);this.quad(d,c,g,h,color,[0,0,1]);this.quad(a,d,h,e,color,[-1,0,0]);this.quad(b,f,g,c,color,[1,0,0]);
   }
 }
+function prism(m,world,c,y0,y1,color){
+  const vertices=tileVertices(world.grid,c),center=tileCenter(world.grid,c);
+  const at=(p,y)=>[p.x,y,p.z];
+  for(let i=0;i<vertices.length;i++){
+    const a=vertices[i],b=vertices[(i+1)%vertices.length],normal=norm([b.z-a.z,0,a.x-b.x]);
+    m.tri(at(center,y1),at(b,y1),at(a,y1),color,[0,1,0]);
+    m.tri(at(center,y0),at(a,y0),at(b,y0),color,[0,-1,0]);
+    m.quad(at(a,y0),at(a,y1),at(b,y1),at(b,y0),color,normal);
+  }
+}
 function landMesh(world){const m=new MeshData();
   for(const c of world.cells){
-    const x=c.x,z=c.z,rng=random(world.seed^Math.imul(x+1,99317)^Math.imul(z+1,71347));
-    m.box(x,-1,z,x+1,-.60,z+1,[.43,.31,.22]);
-    m.box(x,-.60,z,x+1,-.20,z+1,[.34,.235,.16]);
-    m.box(x,-.20,z,x+1,-.045,z+1,[.24,.17,.12]);
+    const {q,r}=coordinate(c),rng=random(world.seed^Math.imul(q+1,99317)^Math.imul(r+1,71347));
+    const v=tileVertices(world.grid,c),minX=Math.min(...v.map(p=>p.x)),maxX=Math.max(...v.map(p=>p.x)),minZ=Math.min(...v.map(p=>p.z)),maxZ=Math.max(...v.map(p=>p.z));
+    const earth=c.geography.soilTexture==='sand'?[.57,.43,.27]:c.geography.soilTexture==='clay'?[.43,.27,.20]:c.geography.soilTexture==='gravelly-loam'?[.43,.41,.35]:[.43,.31,.22];
+    prism(m,world,c,-1,-.60,earth);
+    prism(m,world,c,-.60,-.20,earth.map(n=>n*.78));
+    prism(m,world,c,-.20,-.045,earth.map(n=>n*.57));
     const coverage=clamp(c.grassKgM2/.19,0,1),wet=c.waterL/c.capacityL;
     const grassColor=[.18+.13*(1-wet),.31+.12*wet,.105];
-    m.box(x,-.045,z,x+1,0,z+1,grassColor.map((v,i)=>v*coverage+[.34,.24,.14][i]*(1-coverage)));
-    // Each blade is deterministic geometry keyed by global cell coordinate and seed.
+    prism(m,world,c,-.045,0,grassColor.map((n,i)=>n*coverage+earth[i]*(1-coverage)));
     const count=Math.floor(780*clamp(c.grassKgM2/.19,0,1));
     for(let i=0;i<count;i++){
-      const a=x+.007+rng()*.986,b=z+.007+rng()*.986,angle=rng()*2*PI,w=.004+rng()*.005,h=(.025+rng()*.083)*(.35+.65*coverage), bend=.012+rng()*.025;
-      const tx=Math.cos(angle),tz=Math.sin(angle), v=.68+rng()*.45;
-      const col=[(.21+.1*(1-wet))*v,(.39+.08*wet)*v,.125*v];
+      let p;do{p={x:minX+rng()*(maxX-minX),z:minZ+rng()*(maxZ-minZ)};}while(!pointInTile(world.grid,c,p));
+      const {x:a,z:b}=p,angle=rng()*2*PI,w=.004+rng()*.005,h=(.025+rng()*.083)*(.35+.65*coverage),bend=.012+rng()*.025;
+      const tx=Math.cos(angle),tz=Math.sin(angle),shade=.68+rng()*.45;
+      const col=[(.21+.1*(1-wet))*shade,(.39+.08*wet)*shade,.125*shade];
       m.tri([a-tx*w,0,b-tz*w],[a+tx*w,0,b+tz*w],[a-tz*bend,h,b+tx*bend],col,[tz,.6,-tx]);
     }
   }return m;
+}
+function addLine(m,a,b,y0,y1=y0){for(const [p,y] of [[a,y0],[b,y1]])m.data.push(p.x,y,p.z,0,1,0,1,1,1);}
+// Wireframe sky follows the external perimeter, never blocks movement or picking.
+function skyMesh(world){
+  const m=new MeshData(),y=world.dimensions.skyHeightM;
+  for(const [a,b] of boundaryEdges(world)){addLine(m,a,b,y);addLine(m,a,a,0,y);}
+  return m;
+}
+function tileOutlineMesh(world,selected=null){
+  const m=new MeshData();
+  for(const c of world.cells){if(selected&&c.id!==selected)continue;const v=tileVertices(world.grid,c);for(let i=0;i<v.length;i++)addLine(m,v[i],v[(i+1)%v.length],.019);}
+  return m;
 }
 function sphereMesh(){const m=new MeshData(),rings=24,cols=40;const p=(i,j)=>{const a=i/rings*PI,b=j/cols*2*PI;return [Math.sin(a)*Math.cos(b),Math.cos(a),Math.sin(a)*Math.sin(b)];};
   // Vertex normals must be smooth. Avoid degenerate pole triangles.
@@ -62,20 +87,22 @@ export class Renderer {
   constructor(canvas){
     this.canvas=canvas;const gl=this.gl=canvas.getContext('webgl2',{antialias:true,alpha:false});if(!gl)throw Error('WebGL 2 is unavailable. Try a browser with hardware acceleration.');
     this.program=buildProgram(gl);this.uniform={};for(const k of ['VP','Position','Scale','Tint','Eye','Alpha','Noise','Unlit'])this.uniform[k]=gl.getUniformLocation(this.program,'u'+k);
-    this.sphere=this.mesh(sphereMesh());this.disc=this.mesh(discMesh());this.ring=this.mesh(discMesh(.82));this.terrain=null;this.landKey='';
+    this.sphere=this.mesh(sphereMesh());this.disc=this.mesh(discMesh());this.ring=this.mesh(discMesh(.82));this.terrain=null;this.sky=null;this.outlines=null;this.selectedOutline=null;this.selectedKey='';this.skyKey='';this.landKey='';
     this.azimuth=.78;this.elevation=.58;this.distance=4.5;gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.clearColor(.09,.125,.12,1);
   }
   mesh(m){const g=this.gl,vao=g.createVertexArray(),buffer=g.createBuffer();g.bindVertexArray(vao);g.bindBuffer(g.ARRAY_BUFFER,buffer);g.bufferData(g.ARRAY_BUFFER,new Float32Array(m.data),g.STATIC_DRAW);for(let i=0;i<3;i++){g.enableVertexAttribArray(i);g.vertexAttribPointer(i,3,g.FLOAT,false,36,i*12);}g.bindVertexArray(null);return {vao,buffer,count:m.data.length/9};}
   deleteMesh(m){if(m){this.gl.deleteBuffer(m.buffer);this.gl.deleteVertexArray(m.vao);}}
   orbit(dx,dy){this.azimuth-=dx*.009;this.elevation=clamp(this.elevation+dy*.008,.13,1.37);}
   zoom(f){this.distance=clamp(this.distance*f,1.35,1000);}
-  home(world){this.azimuth=.78;this.elevation=.58;this.distance=Math.max(3.2,Math.max(world.dimensions.widthM,world.dimensions.lengthM)*2.25);}
-  camera(world){const target=[world.dimensions.widthM/2,-.32,world.dimensions.lengthM/2];const eye=add(target,[this.distance*Math.cos(this.elevation)*Math.sin(this.azimuth),this.distance*Math.sin(this.elevation),this.distance*Math.cos(this.elevation)*Math.cos(this.azimuth)]);return cameraView(eye,target);}
-  draw(mesh,position=[0,0,0],s=[1,1,1],tint=[1,1,1],noise=0,unlit=0,alpha=1){const g=this.gl,u=this.uniform;g.uniform3fv(u.Position,position);g.uniform3fv(u.Scale,s);g.uniform3fv(u.Tint,tint);g.uniform1f(u.Noise,noise);g.uniform1f(u.Unlit,unlit);g.uniform1f(u.Alpha,alpha);g.bindVertexArray(mesh.vao);g.drawArrays(g.TRIANGLES,0,mesh.count);}
+  home(world){this.azimuth=.78;this.elevation=.58;this.distance=Math.max(3.2,Math.max(world.dimensions.widthM,world.dimensions.lengthM,world.dimensions.skyHeightM+world.dimensions.soilDepthM)*2.35);}
+  camera(world){const target=[world.dimensions.widthM/2,(world.dimensions.skyHeightM-world.dimensions.soilDepthM)/2,world.dimensions.lengthM/2];const eye=add(target,[this.distance*Math.cos(this.elevation)*Math.sin(this.azimuth),this.distance*Math.sin(this.elevation),this.distance*Math.cos(this.elevation)*Math.cos(this.azimuth)]);return cameraView(eye,target);}
+  draw(mesh,position=[0,0,0],s=[1,1,1],tint=[1,1,1],noise=0,unlit=0,alpha=1,primitive=this.gl.TRIANGLES){const g=this.gl,u=this.uniform;g.uniform3fv(u.Position,position);g.uniform3fv(u.Scale,s);g.uniform3fv(u.Tint,tint);g.uniform1f(u.Noise,noise);g.uniform1f(u.Unlit,unlit);g.uniform1f(u.Alpha,alpha);g.bindVertexArray(mesh.vao);g.drawArrays(primitive,0,mesh.count);}
   render(world,selected){
     const g=this.gl,canvas=this.canvas,ratio=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,Math.floor(canvas.clientWidth*ratio)),h=Math.max(1,Math.floor(canvas.clientHeight*ratio));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     const key=world.seed+'|'+world.cells.map(c=>`${c.id}:${c.grassKgM2.toFixed(3)}:${(c.waterL/c.capacityL).toFixed(2)}`).join('|');
     if(this.landKey!==key){this.deleteMesh(this.terrain);this.terrain=this.mesh(landMesh(world));this.landKey=key;}
+    const skyKey=JSON.stringify(world.grid);if(this.skyKey!==skyKey){this.deleteMesh(this.sky);this.deleteMesh(this.outlines);this.sky=this.mesh(skyMesh(world));this.outlines=this.mesh(tileOutlineMesh(world));this.skyKey=skyKey;this.selectedKey='';}
+    const selectedKey=skyKey+selected;if(this.selectedKey!==selectedKey){this.deleteMesh(this.selectedOutline);this.selectedOutline=world.cells.some(c=>c.id===selected)?this.mesh(tileOutlineMesh(world,selected)):null;this.selectedKey=selectedKey;}
     const cam=this.camera(world);g.viewport(0,0,w,h);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.useProgram(this.program);g.uniformMatrix4fv(this.uniform.VP,false,multiply(projection(w/h),cam.m));g.uniform3fv(this.uniform.Eye,cam.eye);
     this.draw(this.terrain,[0,0,0],[1,1,1],[1,1,1],1);
     for(const [i,human] of world.humans.entries()){
@@ -86,17 +113,20 @@ export class Renderer {
       const s=[r,r,r];this.draw(this.sphere,[x,r,z],s,rgb(HUMAN_COLORS[i%HUMAN_COLORS.length]));
       if(human.target&&human.id===selected)this.draw(this.ring,[human.target.x,.012,human.target.z],[r*.5,1,r*.5],[1,.85,.55],0,1);
     }
+    this.draw(this.outlines,[0,0,0],[1,1,1],[.39,.48,.29],0,1,1,g.LINES);
+    if(this.selectedOutline)this.draw(this.selectedOutline,[0,.006,0],[1,1,1],[1,.85,.42],0,1,1,g.LINES);
+    this.draw(this.sky,[0,0,0],[1,1,1],[.40,.56,.58],0,1,1,g.LINES);
   }
   pick(world,cx,cy){
     const rect=this.canvas.getBoundingClientRect(),nx=2*(cx-rect.left)/rect.width-1,ny=1-2*(cy-rect.top)/rect.height,cam=this.camera(world),factor=Math.tan(FOV/2),direction=norm(add(cam.f,add(scale(cam.r,nx*rect.width/rect.height*factor),scale(cam.u,ny*factor))));
     let best=null,depth=Infinity;
     for(const h of world.humans){const center=[h.position.x,h.radiusM,h.position.z],v=sub(cam.eye,center),b=dot(v,direction),d=b*b-dot(v,v)+h.radiusM*h.radiusM;if(d<0)continue;const t=-b-Math.sqrt(d);if(t>0&&t<depth){best={kind:'human',id:h.id};depth=t;}}
     const t=-cam.eye[1]/direction[1];
-    if(t>0&&t<depth){const p=add(cam.eye,scale(direction,t)),x=p[0],z=p[2];if(x>=0&&z>=0&&x<world.dimensions.widthM&&z<world.dimensions.lengthM)best={kind:'land',id:`land:${Math.floor(x)}:${Math.floor(z)}`,point:{x,z}};}
+    if(t>0&&t<depth){const p=add(cam.eye,scale(direction,t)),x=p[0],z=p[2];const cell=tileAtPoint(world,{x,z});if(cell)best={kind:'land',id:cell.id,point:{x,z}};}
     return best;
   }
-  dispose(){for(const m of [this.terrain,this.sphere,this.disc,this.ring])this.deleteMesh(m);this.gl.deleteProgram(this.program);}
+  dispose(){for(const m of [this.terrain,this.sky,this.outlines,this.selectedOutline,this.sphere,this.disc,this.ring])this.deleteMesh(m);this.gl.deleteProgram(this.program);}
 }
 
 // Geometry builders are exported for headless contract checks; they never alter world state.
-export {landMesh,sphereMesh};
+export {landMesh,sphereMesh,skyMesh,tileOutlineMesh};

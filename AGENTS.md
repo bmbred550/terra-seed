@@ -1,6 +1,6 @@
 # Terra Seed — instructions for future development agents
 
-Read `README.md`, `docs/ARCHITECTURE.md`, and `docs/ROADMAP.md` before changing the project.
+Read `README.md`, `docs/ARCHITECTURE.md`, `docs/GEOGRAPHY.md`, and `docs/ROADMAP.md` before changing the project.
 
 ## Non-negotiable direction
 
@@ -12,12 +12,14 @@ Read `README.md`, `docs/ARCHITECTURE.md`, and `docs/ROADMAP.md` before changing 
 ## Engineering contracts
 
 1. World state is authoritative and serializable JSON. Keep the simulation independent of rendering, DOM, wall clock, storage and network. Renderers only read state.
-2. Coordinates/quantities use explicit units: metres (X/Z ground, Y up), seconds, kg, L, °C. For initial plot, 2 m X × 1 m Z × 1 m soil depth. Preserve global cell coordinates; do not encode graphics-space coordinates into state.
+2. Coordinates/quantities use explicit units: metres (X/Z ground, Y up), seconds, kg, L, °C. For new initial plots, regular hex area exactly 1 m², Y ∈ [-1,+1] m (1 m soil, 1 m sky, ground Y=0). Hex axial q/r and world-space metre x/z are distinct. Legacy square saves keep their original footprint. Preserve topology IDs and positions through expansion; do not encode graphics-space coordinates into state.
 3. All gameplay mutations go through validated actions or documented deterministic systems. Reject unsupported or invalid commands without side effects. Keep player and future rival AI subject to the same rules.
 4. Keep stable IDs independent of array position, mesh identity and display text. A sphere is a visual marker, not a human body.
 5. Never use `Math.random()`, `Date.now()`, `performance.now()`, browser state, or framerate inside core simulation. Use world seed plus explicit deterministic RNG state for future random events. Clock supplies fixed ticks.
 6. Bump schema version and add an explicit migration + tests when changing persistent schema. Do not silently drop old state. No silent state loss on loading an invalid save.
 7. Write a relevant test and run `npm run check`. Verify 3D rendering and input in a real WebGL browser when available; distinguish actual browser checks from test doubles. Record limitations honestly.
-8. Current renderer is intentionally minimal and local scale. Add chunking, spatial indexing and LOD only when needed and measured, without changing simulation semantics. Do not claim large-scale performance from the two-cell prototype.
+8. Current renderer is intentionally minimal and local scale. Add chunking, spatial indexing and LOD only when needed and measured, without changing simulation semantics. Do not claim large-scale performance from the small hex prototype.
 9. Keep dependencies small and justified, do not introduce backend hosting or recurring costs without agreement. Preserve a local runnable development path.
 10. Update project status and architecture documents after structural work. Commit cohesive changes; avoid rewriting existing history.
+
+11. Geography is shared canonical tile metadata, distinct from changing resource quantities and individual knowledge. Keep future ecology, technology, adaptability, navigation and combat derived from the same geography. Do not create landforms or resource deposits that are unsupported by geometry and simulation. Follow `docs/GEOGRAPHY.md`.

@@ -1,5 +1,8 @@
 /** Canonical SI units: x/z horizontal metres; y up; grass surface y=0. */
-export const SCHEMA_VERSION = 1;
+import {SURVIVAL_INTERVAL,initialNeeds,initialSupplies,validNeeds,validSupplies,setIntent,updateSurvival} from './survival.mjs';
+import {TILE_AREA_M2,gridDimensions,tileId,coordinate,validCenter,clearTerrainPath} from './grid.mjs';
+import {geographyFor,validGeography} from './geography.mjs';
+export const SCHEMA_VERSION = 3;
 export const TICK_SECONDS = 0.25;
 export const ECOLOGY_INTERVAL = 240; // one simulated minute
 export const HUMAN_RADIUS_M = 0.135; // symbolic marker, not anatomical scale
@@ -18,25 +21,26 @@ const event = (s,type,details={}) => {
   // Debug/event window only; canonical save has no dependence on this history.
   if (s.events.length > 200) s.events.splice(0,s.events.length-200);
 };
-export const cellId = (x,z) => `land:${x}:${z}`;
-export function makeCell(x,z) {
-  return {id:cellId(x,z), x,z, surfaceY:0, soilDepthM:1, grassKgM2:0.19, waterL:125, capacityL:250, organicKgM2:5.5};
+export const cellId = (x,z) => tileId('square',x,z);
+export function makeCell(q,r,kind='hex',seed=20261230) {
+  const geo=geographyFor(seed,q,r,{legacy:kind==='square'});
+  return {id:tileId(kind,q,r),...(kind==='hex'?{q,r}:{x:q,z:r}),surfaceY:0,soilDepthM:1,
+    ...geo,organicKgM2:5.5,supplies:initialSupplies(q,r)};
 }
-export function createWorld({seed=20261230,width=2,length=1}={}) {
-  if (!integer(width)||!integer(length)||width<2||length<1||width*length>10000||!integer(seed)||seed<0||seed>0xffffffff) throw new RangeError('Invalid initial world dimensions or seed');
+export function createWorld({seed=20261230,width=1,length=1,topology='hex'}={}) {
+  if (!['hex','square'].includes(topology)||!integer(width)||!integer(length)||width<1||length<1||width*length>10000||!integer(seed)||seed<0||seed>0xffffffff) throw new RangeError('Invalid initial world dimensions or seed');
   const cells=[];
-  for(let z=0;z<length;z++) for(let x=0;x<width;x++) cells.push(makeCell(x,z));
-  const s={schemaVersion:SCHEMA_VERSION, seed, tick:0, nextEventId:1, dimensions:{widthM:width,lengthM:length,soilDepthM:1}, climate:{temperatureC:18,rainMmPerHour:0,sunlight:0.75}, cells, humans:[
-    {id:'human:1',name:'Human 01',clanId:'clan:1',position:point(.37,.32),radiusM:HUMAN_RADIUS_M,target:null},
-    {id:'human:2',name:'Human 02',clanId:'clan:1',position:point(.94,.70),radiusM:HUMAN_RADIUS_M,target:null},
-    {id:'human:3',name:'Human 03',clanId:'clan:1',position:point(1.57,.35),radiusM:HUMAN_RADIUS_M,target:null}
-  ], clans:[{id:'clan:1',name:'First clan'}], events:[]};
+  for(let r=0;r<length;r++) for(let q=0;q<width;q++) cells.push(makeCell(q,r,topology,seed));
+  const grid={kind:topology,columns:width,rows:length,tileAreaM2:TILE_AREA_M2};
+  const positions=topology==='hex'?[[.32,.44],[.75,.44],[.54,.84]]:[[.22,.24],[.76,.24],[.48,.76]];
+  const s={schemaVersion:SCHEMA_VERSION, seed, tick:0, nextEventId:1, grid, dimensions:gridDimensions(topology,width,length), climate:{temperatureC:18,rainMmPerHour:0,sunlight:0.75}, cells, humans:positions.map(([x,z],i)=>({id:'human:'+(i+1),name:'Human 0'+(i+1),clanId:'clan:1',position:point(x,z),radiusM:HUMAN_RADIUS_M,target:null})), clans:[{id:'clan:1',name:'First clan'}], events:[]};
+  for(const h of s.humans)h.needs=initialNeeds(h.id);
   event(s,'world.created',{seed}); return s;
 }
-function validCenter(s,p,r){return pos(p)&&p.x>=r-EPS&&p.z>=r-EPS&&p.x<=s.dimensions.widthM-r+EPS&&p.z<=s.dimensions.lengthM-r+EPS;}
 function clear(s,h,p){return s.humans.every(other=>other.id===h.id||distance(other.position,p)>=h.radiusM+other.radiusM-EPS);}
 // Linear continuous movement: do not tunnel through occupied space.
 function clearPath(s,h,p){
+  if(!clearTerrainPath(s,h.position,p,h.radiusM))return false;
   const a=h.position,dx=p.x-a.x,dz=p.z-a.z,den=dx*dx+dz*dz;
   return s.humans.every(o=>{
     if(o.id===h.id)return true;
@@ -48,6 +52,11 @@ function clearPath(s,h,p){
 export function dispatch(state,action){
   if(!action||typeof action!=='object')return {ok:false,reason:'Invalid action.'};
   switch(action.type){
+    case 'world.expand':{
+      const {columns,rows}=action;
+      if(!integer(columns)||!integer(rows)||columns<state.grid.columns||rows<state.grid.rows||columns*rows>10000)return {ok:false,reason:'Invalid grid expansion.'};
+      expandWorld(state,columns,rows);return {ok:true};
+    }
     case 'human.move': {
       const h=state.humans.find(e=>e.id===action.id);
       if(!h)return {ok:false,reason:'Unknown human.'};
@@ -55,6 +64,11 @@ export function dispatch(state,action){
       if(!clear(state,h,action.target)) return {ok:false,reason:'Target occupied by another human.'};
       if(!clearPath(state,h,action.target)) return {ok:false,reason:'Path obstructed. Choose a waypoint.'};
       h.target=point(action.target.x,action.target.z); event(state,'human.move.requested',{entityId:h.id,target:{...h.target}});return {ok:true};
+    }
+    case 'human.intent':{
+      const h=state.humans.find(e=>e.id===action.id);
+      if(!h||!setIntent(h,action.intent))return {ok:false,reason:'Invalid human or survival intent.'};
+      event(state,'human.intent.changed',{entityId:h.id,intent:action.intent});return {ok:true};
     }
     case 'human.stop':{
       const h=state.humans.find(e=>e.id===action.id);if(!h)return {ok:false,reason:'Unknown human.'};
@@ -91,6 +105,7 @@ export function step(state,count=1){
       if(t===1){h.target=null;event(state,'human.arrived',{entityId:h.id});}
     }
     if(state.tick%ECOLOGY_INTERVAL===0)updateEcology(state);
+    if(state.tick%SURVIVAL_INTERVAL===0)updateSurvival(state,event,dispatch);
   }
   return state;
 }
@@ -108,31 +123,53 @@ function updateEcology(s){
   }
 }
 /** Expanding in +x/+z keeps old cell IDs, positions and state unchanged. */
-export function expandWorld(s,width,length){
-  if(!integer(width)||!integer(length)||width<s.dimensions.widthM||length<s.dimensions.lengthM||width*length>10000)throw new RangeError('Invalid expansion');
-  if(width===s.dimensions.widthM&&length===s.dimensions.lengthM)return s;
-  const ids=new Set(s.cells.map(c=>c.id));
-  for(let z=0;z<length;z++)for(let x=0;x<width;x++)if(!ids.has(cellId(x,z)))s.cells.push(makeCell(x,z));
-  s.cells.sort((a,b)=>a.z-b.z||a.x-b.x);
-  s.dimensions.widthM=width;s.dimensions.lengthM=length;event(s,'world.expanded',{widthM:width,lengthM:length});return s;
+export function expandWorld(s,columns,rows){
+  const g=s.grid;
+  if(!integer(columns)||!integer(rows)||columns<g.columns||rows<g.rows||columns*rows>10000)throw new RangeError('Invalid expansion');
+  if(columns===g.columns&&rows===g.rows)return s;
+  const old=new Map(s.cells.map(c=>[c.id,c]));
+  s.cells=[];
+  for(let r=0;r<rows;r++)for(let q=0;q<columns;q++)s.cells.push(old.get(tileId(g.kind,q,r))??makeCell(q,r,g.kind,s.seed));
+  g.columns=columns;g.rows=rows;s.dimensions=gridDimensions(g.kind,columns,rows);
+  event(s,'world.expanded',{columns,rows});return s;
 }
 export function snapshot(s){return copy(s);}
 export function serialize(s){return JSON.stringify(s);}
 /** Strict save boundary. Add explicit migrations when the schema changes. */
 export function deserialize(json){
   const s=JSON.parse(json);
+  if(s?.schemaVersion===1){
+    // v1 had no air bounds, needs or supplies. Preserve old fields and validate the migrated state below.
+    if(!s.dimensions||!Array.isArray(s.cells)||!Array.isArray(s.humans))throw new Error('Invalid v1 save');
+    s.dimensions.skyHeightM=1;
+    for(const c of s.cells){if(!c||!integer(c.x)||!integer(c.z))throw new Error('Invalid v1 terrain');c.supplies=initialSupplies(c.x,c.z);}
+    for(const h of s.humans){if(!h||typeof h.id!=='string')throw new Error('Invalid v1 human');h.needs=initialNeeds(h.id);}
+    s.schemaVersion=2;
+  }
+  if(s?.schemaVersion===2){
+    if(!s.dimensions||!Array.isArray(s.cells))throw new Error('Invalid v2 save');
+    s.grid={kind:'square',columns:s.dimensions.widthM,rows:s.dimensions.lengthM,tileAreaM2:TILE_AREA_M2};
+    for(const c of s.cells){if(!c||!integer(c.x)||!integer(c.z))throw new Error('Invalid v2 terrain');c.geography=geographyFor(s.seed,c.x,c.z,{legacy:true}).geography;}
+    s.schemaVersion=SCHEMA_VERSION;
+  }
   if(!s||s.schemaVersion!==SCHEMA_VERSION)throw new Error('Unsupported world schema');
-  const d=s.dimensions;
-  if(!d||!integer(d.widthM)||!integer(d.lengthM)||d.widthM<2||d.lengthM<1||d.widthM*d.lengthM>10000||d.soilDepthM!==1||!integer(s.tick)||s.tick<0||!integer(s.seed)||s.seed<0||s.seed>0xffffffff||!integer(s.nextEventId)||s.nextEventId<1)throw new Error('Invalid world metadata');
+  const d=s.dimensions,g=s.grid;
+  if(!g||!['hex','square'].includes(g.kind)||!integer(g.columns)||!integer(g.rows)||g.columns<1||g.rows<1||g.columns*g.rows>10000||g.tileAreaM2!==TILE_AREA_M2)throw new Error('Invalid grid');
+  const expected=gridDimensions(g.kind,g.columns,g.rows);
+  if(!d||d.widthM!==expected.widthM||d.lengthM!==expected.lengthM||d.soilDepthM!==1||d.skyHeightM!==1||!integer(s.tick)||s.tick<0||!integer(s.seed)||s.seed<0||s.seed>0xffffffff||!integer(s.nextEventId)||s.nextEventId<1)throw new Error('Invalid world metadata');
   if(!s.climate||!inRange(s.climate.temperatureC,-80,80)||!inRange(s.climate.rainMmPerHour,0,1000)||!inRange(s.climate.sunlight,0,1))throw new Error('Invalid climate');
-  if(!Array.isArray(s.cells)||s.cells.length!==d.widthM*d.lengthM)throw new Error('Invalid terrain');
+  if(!Array.isArray(s.cells)||s.cells.length!==g.columns*g.rows)throw new Error('Invalid terrain');
   const unique=new Set();
   for(const c of s.cells){
-    if(!c||!integer(c.x)||!integer(c.z)||c.x<0||c.z<0||c.x>=d.widthM||c.z>=d.lengthM||c.id!==cellId(c.x,c.z)||unique.has(c.id)||c.surfaceY!==0||c.soilDepthM!==1||!finite(c.capacityL)||c.capacityL<=0||!inRange(c.waterL,0,c.capacityL)||!inRange(c.grassKgM2,0,.35)||!finite(c.organicKgM2)||c.organicKgM2<0)throw new Error('Invalid land cell');unique.add(c.id);
+    if(!c)throw new Error('Invalid land cell');
+    const {q,r}=coordinate(c);
+    if(!integer(q)||!integer(r)||q<0||r<0||q>=g.columns||r>=g.rows||
+      (g.kind==='hex'?(!integer(c.q)||!integer(c.r)||c.x!==undefined||c.z!==undefined):(!integer(c.x)||!integer(c.z)||c.q!==undefined||c.r!==undefined))||
+      c.id!==tileId(g.kind,q,r)||unique.has(c.id)||c.surfaceY!==0||c.soilDepthM!==1||!validGeography(c.geography)||!finite(c.capacityL)||c.capacityL<=0||!inRange(c.waterL,0,c.capacityL)||!inRange(c.grassKgM2,0,.35)||!finite(c.organicKgM2)||c.organicKgM2<0||!validSupplies(c.supplies))throw new Error('Invalid land cell');unique.add(c.id);
   }
   if(!Array.isArray(s.clans)||!Array.isArray(s.humans)||!Array.isArray(s.events)||s.events.length>200)throw new Error('Invalid entities or events');
   const clanIds=new Set();for(const c of s.clans){if(!c||typeof c.id!=='string'||!c.id||typeof c.name!=='string'||clanIds.has(c.id))throw new Error('Invalid clan');clanIds.add(c.id);}
-  const humanIds=new Set();for(const h of s.humans){if(!h||typeof h.id!=='string'||!h.id||typeof h.name!=='string'||humanIds.has(h.id)||!clanIds.has(h.clanId)||!inRange(h.radiusM,.01,.5)||!validCenter(s,h.position,h.radiusM)||(h.target!==null&&!validCenter(s,h.target,h.radiusM)))throw new Error('Invalid human');humanIds.add(h.id);}
+  const humanIds=new Set();for(const h of s.humans){if(!h||typeof h.id!=='string'||!h.id||typeof h.name!=='string'||humanIds.has(h.id)||!clanIds.has(h.clanId)||!inRange(h.radiusM,.01,d.skyHeightM/2)||!validNeeds(h.needs)||!validCenter(s,h.position,h.radiusM)||(h.target!==null&&!validCenter(s,h.target,h.radiusM)))throw new Error('Invalid human');humanIds.add(h.id);}
   for(const h of s.humans)if(!clear(s,h,h.position))throw new Error('Overlapping humans');
   let last=0;for(const e of s.events){if(!e||!integer(e.id)||e.id<=last||e.id>=s.nextEventId||!integer(e.tick)||e.tick<0||e.tick>s.tick||typeof e.type!=='string')throw new Error('Invalid event');last=e.id;}
   return s;
