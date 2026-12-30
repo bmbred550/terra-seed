@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.3.1 — modular human decisions on geographic hex tiles.**
+**Version 0.3.2 — biological survival on geographic hex tiles.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone deliberately does not attempt to simulate a viable Stone Age settlement.
 
@@ -33,6 +33,7 @@ The initial world is paused. Drag the 3D view to orbit; scroll or use +/− to z
 | `src/core/world.mjs` | Authoritative world state, commands, movement, ecology, expansion, save codec |
 | `src/core/grid.mjs` | Hex/square topology, positions, neighbors, picking and perimeter constraints |
 | `src/core/geography.mjs` | Seeded geography profiles and validation |
+| `src/core/biology.mjs` | Health, critical deprivation, recovery, terminal death and trusted external hazard resolution |
 | `src/core/survival.mjs` | Need meters, local observation, validated finite supply transfer and decision coordination |
 | `src/core/decision/` | Motivation, strategies, extensible action registry, independent ability/willingness evaluation |
 | `src/core/clock.mjs` | Fixed step wall-clock adapter |
@@ -52,6 +53,8 @@ The initial world is paused. Drag the 3D view to orbit; scroll or use +/− to z
 
 `npm run check` checks JavaScript syntax and runs the dependency-free Node tests. Changes to time, state, actions, units, collision or persistence must add a regression test. The browser needs WebGL 2. No live deployment is configured.
 
-The tiny world is a technical test fixture, not a realistic habitat. Survival scores and thresholds are illustrative, not calibrated human physiology. The markers start with different needs to exercise eating, drinking and resting in the first minute. The prototype exposes unmet needs but does not yet model health, injury or death. V1/v2 saves load with their original square footprint, IDs, resources and positions; a new world starts on a 1 m² hex. Geography profiles are test data; terrain is flat, surveys are unassessed and future geography-driven systems are not yet implemented. Expand the model only after agreeing a domain and its acceptance tests. Keep all future human representations independent of their simulation identity.
+The tiny world is a technical test fixture, not a realistic habitat. Survival scores and thresholds are illustrative, not calibrated human physiology. The markers start with different needs to exercise eating, drinking and resting in the first minute. The prototype exposes unmet needs but now models illustrative health, external hazard damage and death. V1/v2 saves load with their original square footprint, IDs, resources and positions; a new world starts on a 1 m² hex. Geography profiles are test data; terrain is flat, surveys are unassessed and future geography-driven systems are not yet implemented. Expand the model only after agreeing a domain and its acceptance tests. Keep all future human representations independent of their simulation identity.
 
 Select a human to inspect the most recent decision or a labeled preview before execution. See [Phase A decision documentation](docs/PHASE_A_DECISIONS.md).
+
+Phase B: see [PHASE_B_BIOLOGY.md](docs/PHASE_B_BIOLOGY.md). Use Step 1 hr to inspect prolonged survival. Psychology and relationships are design-only: [PSYCHOLOGY_RELATIONSHIPS.md](docs/PSYCHOLOGY_RELATIONSHIPS.md).

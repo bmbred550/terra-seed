@@ -1,4 +1,5 @@
 import {tileAtPoint,tileDistance,coordinate} from './grid.mjs';
+import {isAlive} from './biology.mjs';
 import {chooseAction} from './decision/engine.mjs';
 /** Illustrative game meters (not a physiological model). One update per simulated minute. */
 export const SURVIVAL_INTERVAL=240;
@@ -31,17 +32,17 @@ export function validSupplies(s){
 }
 /** Current local knowledge, read-only and detached. Ground is flat in this milestone; no LOS occluders. */
 export function observeHuman(world,id){
-  const h=world.humans.find(e=>e.id===id);if(!h)return null;
+  const h=world.humans.find(e=>e.id===id);if(!isAlive(h))return null;
   const current=tileAtPoint(world,h.position);
   const cells=world.cells.filter(c=>tileDistance(world.grid,c,h.position)<=OBSERVATION_RADIUS_M)
     .sort((a,b)=>tileDistance(world.grid,a,h.position)-tileDistance(world.grid,b,h.position)||compareId(a,b))
     .map(c=>({id:c.id,...coordinate(c),geography:{...c.geography},foodKg:c.supplies.foodKg,drinkingWaterL:c.supplies.drinkingWaterL,accessible:c.id===current?.id}));
-  const humans=world.humans.filter(o=>o.id!==id&&dist(o.position,h.position)<=OBSERVATION_RADIUS_M)
+  const humans=world.humans.filter(o=>isAlive(o)&&o.id!==id&&dist(o.position,h.position)<=OBSERVATION_RADIUS_M)
     .sort(compareId).map(o=>({id:o.id,position:{...o.position}}));
   return {radiusM:OBSERVATION_RADIUS_M,cells,humans};
 }
 export function setIntent(h,intent){
-  if(!INTENTS.includes(intent))return false;
+  if(!isAlive(h)||!INTENTS.includes(intent))return false;
   h.needs.intent=intent;return true;
 }
 // Diagnostic cache only: not serialized and never consulted when making decisions.
@@ -52,13 +53,14 @@ function contextFor(world,h,validateMove){
 }
 export function inspectDecision(world,id,validateMove){
   const h=world.humans.find(e=>e.id===id);if(!h)return null;
+  if(!isAlive(h))return {source:'terminal life state',tick:h.biology.death.tick,activity:'dead',selected:null,candidates:[]};
   const actual=traces.get(world)?.get(id);
   if(actual)return structuredClone({...actual,source:'last decision'});
   if(h.target)return {source:'current movement',tick:world.tick,activity:'moving',selected:null,candidates:[]};
   return {source:'preview (not executed)',tick:world.tick,...chooseAction(contextFor(world,h,validateMove))};
 }
 function executeSurvival(world,h,command,emit,dispatch){
-  if(h.target)return {ok:false,reason:'Already moving'};
+  if(!isAlive(h)||h.target)return {ok:false,reason:'Deceased or already moving'};
   switch(command.type){
     case 'move':return dispatch(world,{type:'human.move',id:h.id,target:command.target});
     case 'observe':return {ok:true};
@@ -80,7 +82,7 @@ function executeSurvival(world,h,command,emit,dispatch){
 }
 export function updateSurvival(world,emit,dispatch,validateMove){
   // Everyone's needs change before decisions. Stable IDs resolve competition for limited supplies.
-  const ordered=[...world.humans].sort(compareId);
+  const ordered=world.humans.filter(isAlive).sort(compareId);
   for(const h of ordered){
     const n=h.needs;n.hunger=clamp(n.hunger+.08);n.thirst=clamp(n.thirst+.15);n.energy=clamp(n.energy-.12);
   }

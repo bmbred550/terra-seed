@@ -24,7 +24,7 @@ export const survivalActions=createActionRegistry([
   {id:'rest',category:'survival',ability:()=>feasible(true,'Rest is supported in this fixture'),willingness:desire,command:()=>({type:'rest'})},
   {id:'observe',category:'knowledge',ability:()=>feasible(true,'Local observation is available'),willingness:desire,command:()=>({type:'observe'})},
   {id:'move',category:'movement',willingness:desire,
-    ability:({checkMove},plan)=>{const r=plan.target?checkMove(plan.target):{ok:false,reason:'No observed destination'};return feasible(r.ok,r.ok?'Validated movement route':r.reason);},
+    ability:({checkMove},plan)=>{const r=plan.target?checkMove(plan.target):{ok:false,reason:'No observed destination'};return r.ok?{score:r.ability??1,feasible:true,reason:'Validated movement route; health and energy capacity'}:feasible(false,r.reason);},
     command:plan=>({type:'move',target:plan.target})}
 ]);
 

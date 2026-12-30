@@ -11,3 +11,5 @@
 .decision-candidate strong{font-size:12px;text-transform:capitalize}
 .decision-scores{font-size:11px;font-variant-numeric:tabular-nums;color:var(--text)}
 .decision-panel .muted{line-height:1.4}
+
+.human.deceased .orb{filter:grayscale(1);opacity:.45}.human.deceased .name{color:var(--muted)}

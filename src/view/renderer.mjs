@@ -1,3 +1,4 @@
+import {isAlive} from '../core/biology.mjs';
 import {coordinate,tileVertices,tileCenter,pointInTile,tileAtPoint,boundaryEdges} from '../core/grid.mjs';
 // A tiny dependency-free WebGL2 view. All coordinates come from the simulation.
 const PI=Math.PI, FOV=42*PI/180;
@@ -106,6 +107,7 @@ export class Renderer {
     const cam=this.camera(world);g.viewport(0,0,w,h);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.useProgram(this.program);g.uniformMatrix4fv(this.uniform.VP,false,multiply(projection(w/h),cam.m));g.uniform3fv(this.uniform.Eye,cam.eye);
     this.draw(this.terrain,[0,0,0],[1,1,1],[1,1,1],1);
     for(const [i,human] of world.humans.entries()){
+      if(!isAlive(human))continue;
       const {x,z}=human.position,r=human.radiusM;
       // Compact contact shadows and selection markers deliberately differ from physical objects.
       this.draw(this.disc,[x,.002,z],[r*1.12,1,r*.97],[.12,.18,.10],0,1);
@@ -120,7 +122,7 @@ export class Renderer {
   pick(world,cx,cy){
     const rect=this.canvas.getBoundingClientRect(),nx=2*(cx-rect.left)/rect.width-1,ny=1-2*(cy-rect.top)/rect.height,cam=this.camera(world),factor=Math.tan(FOV/2),direction=norm(add(cam.f,add(scale(cam.r,nx*rect.width/rect.height*factor),scale(cam.u,ny*factor))));
     let best=null,depth=Infinity;
-    for(const h of world.humans){const center=[h.position.x,h.radiusM,h.position.z],v=sub(cam.eye,center),b=dot(v,direction),d=b*b-dot(v,v)+h.radiusM*h.radiusM;if(d<0)continue;const t=-b-Math.sqrt(d);if(t>0&&t<depth){best={kind:'human',id:h.id};depth=t;}}
+    for(const h of world.humans){if(!isAlive(h))continue;const center=[h.position.x,h.radiusM,h.position.z],v=sub(cam.eye,center),b=dot(v,direction),d=b*b-dot(v,v)+h.radiusM*h.radiusM;if(d<0)continue;const t=-b-Math.sqrt(d);if(t>0&&t<depth){best={kind:'human',id:h.id};depth=t;}}
     const t=-cam.eye[1]/direction[1];
     if(t>0&&t<depth){const p=add(cam.eye,scale(direction,t)),x=p[0],z=p[2];const cell=tileAtPoint(world,{x,z});if(cell)best={kind:'land',id:cell.id,point:{x,z}};}
     return best;

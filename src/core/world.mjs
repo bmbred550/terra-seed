@@ -2,7 +2,8 @@
 import {SURVIVAL_INTERVAL,initialNeeds,initialSupplies,validNeeds,validSupplies,setIntent,updateSurvival} from './survival.mjs';
 import {TILE_AREA_M2,gridDimensions,tileId,coordinate,validCenter,clearTerrainPath} from './grid.mjs';
 import {geographyFor,validGeography} from './geography.mjs';
-export const SCHEMA_VERSION = 3;
+import {initialBiology,validBiology,isAlive,movementCapacity,updateBiology,resolveExternalHazard} from './biology.mjs';
+export const SCHEMA_VERSION = 4;
 export const TICK_SECONDS = 0.25;
 export const ECOLOGY_INTERVAL = 240; // one simulated minute
 export const HUMAN_RADIUS_M = 0.135; // symbolic marker, not anatomical scale
@@ -34,16 +35,16 @@ export function createWorld({seed=20261230,width=1,length=1,topology='hex'}={}) 
   const grid={kind:topology,columns:width,rows:length,tileAreaM2:TILE_AREA_M2};
   const positions=topology==='hex'?[[.32,.44],[.75,.44],[.54,.84]]:[[.22,.24],[.76,.24],[.48,.76]];
   const s={schemaVersion:SCHEMA_VERSION, seed, tick:0, nextEventId:1, grid, dimensions:gridDimensions(topology,width,length), climate:{temperatureC:18,rainMmPerHour:0,sunlight:0.75}, cells, humans:positions.map(([x,z],i)=>({id:'human:'+(i+1),name:'Human 0'+(i+1),clanId:'clan:1',position:point(x,z),radiusM:HUMAN_RADIUS_M,target:null})), clans:[{id:'clan:1',name:'First clan'}], events:[]};
-  for(const h of s.humans)h.needs=initialNeeds(h.id);
+  for(const h of s.humans){h.needs=initialNeeds(h.id);h.biology=initialBiology();}
   event(s,'world.created',{seed}); return s;
 }
-function clear(s,h,p){return s.humans.every(other=>other.id===h.id||distance(other.position,p)>=h.radiusM+other.radiusM-EPS);}
+function clear(s,h,p){return s.humans.every(other=>other.id===h.id||!isAlive(other)||distance(other.position,p)>=h.radiusM+other.radiusM-EPS);}
 // Linear continuous movement: do not tunnel through occupied space.
 function clearPath(s,h,p){
   if(!clearTerrainPath(s,h.position,p,h.radiusM))return false;
   const a=h.position,dx=p.x-a.x,dz=p.z-a.z,den=dx*dx+dz*dz;
   return s.humans.every(o=>{
-    if(o.id===h.id)return true;
+    if(o.id===h.id||!isAlive(o))return true;
     const t=den?clamp(((o.position.x-a.x)*dx+(o.position.z-a.z)*dz)/den,0,1):0;
     return distance(o.position,point(a.x+t*dx,a.z+t*dz))>=h.radiusM+o.radiusM-EPS;
   });
@@ -51,12 +52,15 @@ function clearPath(s,h,p){
 /** Pure movement validation shared by planning and authoritative dispatch. */
 export function validateMove(state,id,target){
   const h=state.humans.find(e=>e.id===id);
-  if(!h)return {ok:false,reason:'Unknown human.'};
+  if(!isAlive(h))return {ok:false,reason:'Unknown or deceased human.'};
+  if(movementCapacity(h)<=0)return {ok:false,reason:'Too exhausted to move.'};
   if(!validCenter(state,target,h.radiusM)) return {ok:false,reason:'Target outside grassland or too close to its edge.'};
   if(!clear(state,h,target)) return {ok:false,reason:'Target occupied by another human.'};
   if(!clearPath(state,h,target)) return {ok:false,reason:'Path obstructed. Choose a waypoint.'};
-  return {ok:true};
+  return {ok:true,ability:movementCapacity(h)};
 }
+/** Trusted domain entry point, not a player command. */
+export function applyExternalHazard(world,hazard){return resolveExternalHazard(world,hazard,event);}
 /** All user/system actions cross the same validation boundary. Rejection changes nothing. */
 export function dispatch(state,action){
   if(!action||typeof action!=='object')return {ok:false,reason:'Invalid action.'};
@@ -74,11 +78,11 @@ export function dispatch(state,action){
     }
     case 'human.intent':{
       const h=state.humans.find(e=>e.id===action.id);
-      if(!h||!setIntent(h,action.intent))return {ok:false,reason:'Invalid human or survival intent.'};
+      if(!isAlive(h)||!setIntent(h,action.intent))return {ok:false,reason:'Invalid human or survival intent.'};
       event(state,'human.intent.changed',{entityId:h.id,intent:action.intent});return {ok:true};
     }
     case 'human.stop':{
-      const h=state.humans.find(e=>e.id===action.id);if(!h)return {ok:false,reason:'Unknown human.'};
+      const h=state.humans.find(e=>e.id===action.id);if(!isAlive(h))return {ok:false,reason:'Unknown or deceased human.'};
       h.target=null;event(state,'human.stopped',{entityId:h.id});return {ok:true};
     }
     case 'land.water':{
@@ -103,16 +107,18 @@ export function step(state,count=1){
     state.tick++;
     // Stable entity order and explicit collisions. A blocked agent stops, not teleports.
     for(const h of state.humans){
-      if(!h.target)continue;
+      if(!isAlive(h)||!h.target)continue;
+      const capacity=movementCapacity(h);
+      if(capacity<=0){h.target=null;event(state,'human.blocked',{entityId:h.id,reason:'exhaustion'});continue;}
       const d=distance(h.position,h.target);
-      const t=d===0?1:Math.min(1,SPEED_M_S*TICK_SECONDS/d);
+      const t=d===0?1:Math.min(1,SPEED_M_S*capacity*TICK_SECONDS/d);
       const p=point(h.position.x+(h.target.x-h.position.x)*t,h.position.z+(h.target.z-h.position.z)*t);
       if(!validCenter(state,p,h.radiusM)||!clearPath(state,h,p)){h.target=null;event(state,'human.blocked',{entityId:h.id});continue;}
       h.position=p;
       if(t===1){h.target=null;event(state,'human.arrived',{entityId:h.id});}
     }
     if(state.tick%ECOLOGY_INTERVAL===0)updateEcology(state);
-    if(state.tick%SURVIVAL_INTERVAL===0)updateSurvival(state,event,dispatch,validateMove);
+    if(state.tick%SURVIVAL_INTERVAL===0){updateSurvival(state,event,dispatch,validateMove);updateBiology(state,event);}
   }
   return state;
 }
@@ -157,7 +163,12 @@ export function deserialize(json){
     if(!s.dimensions||!Array.isArray(s.cells))throw new Error('Invalid v2 save');
     s.grid={kind:'square',columns:s.dimensions.widthM,rows:s.dimensions.lengthM,tileAreaM2:TILE_AREA_M2};
     for(const c of s.cells){if(!c||!integer(c.x)||!integer(c.z))throw new Error('Invalid v2 terrain');c.geography=geographyFor(s.seed,c.x,c.z,{legacy:true}).geography;}
-    s.schemaVersion=SCHEMA_VERSION;
+    s.schemaVersion=3;
+  }
+  if(s?.schemaVersion===3){
+    if(!Array.isArray(s.humans))throw new Error('Invalid v3 humans');
+    for(const h of s.humans){if(!h||typeof h!=='object')throw new Error('Invalid v3 human');h.biology=initialBiology();}
+    s.schemaVersion=4;
   }
   if(!s||s.schemaVersion!==SCHEMA_VERSION)throw new Error('Unsupported world schema');
   const d=s.dimensions,g=s.grid;
@@ -176,8 +187,8 @@ export function deserialize(json){
   }
   if(!Array.isArray(s.clans)||!Array.isArray(s.humans)||!Array.isArray(s.events)||s.events.length>200)throw new Error('Invalid entities or events');
   const clanIds=new Set();for(const c of s.clans){if(!c||typeof c.id!=='string'||!c.id||typeof c.name!=='string'||clanIds.has(c.id))throw new Error('Invalid clan');clanIds.add(c.id);}
-  const humanIds=new Set();for(const h of s.humans){if(!h||typeof h.id!=='string'||!h.id||typeof h.name!=='string'||humanIds.has(h.id)||!clanIds.has(h.clanId)||!inRange(h.radiusM,.01,d.skyHeightM/2)||!validNeeds(h.needs)||!validCenter(s,h.position,h.radiusM)||(h.target!==null&&!validCenter(s,h.target,h.radiusM)))throw new Error('Invalid human');humanIds.add(h.id);}
-  for(const h of s.humans)if(!clear(s,h,h.position))throw new Error('Overlapping humans');
+  const humanIds=new Set();for(const h of s.humans){if(!h||typeof h.id!=='string'||!h.id||typeof h.name!=='string'||humanIds.has(h.id)||!clanIds.has(h.clanId)||!inRange(h.radiusM,.01,d.skyHeightM/2)||!validNeeds(h.needs)||!validBiology(h.biology,s.tick)||(!isAlive(h)&&h.target!==null)||!validCenter(s,h.position,h.radiusM)||(h.target!==null&&!validCenter(s,h.target,h.radiusM)))throw new Error('Invalid human');humanIds.add(h.id);}
+  for(const h of s.humans)if(isAlive(h)&&!clear(s,h,h.position))throw new Error('Overlapping humans');
   let last=0;for(const e of s.events){if(!e||!integer(e.id)||e.id<=last||e.id>=s.nextEventId||!integer(e.tick)||e.tick<0||e.tick>s.tick||typeof e.type!=='string')throw new Error('Invalid event');last=e.id;}
   return s;
 }

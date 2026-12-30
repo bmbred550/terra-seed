@@ -19,7 +19,7 @@ Keep all of this behavior unchanged until a milestone specifically replaces a pa
 | Geography & grid (existing) | Canonical physical/topological facts | Tile ID, position, local profile, spatial queries | Read-only facts to other domains; no fabricated deposits |
 | Survival (existing, extend incrementally) | Need meters, consumption requests, rest | Observations, accessible finite stocks, biology capacity | Validated consumption/rest; no independent death or birth logic |
 | Decision (implemented src/core/decision/) | Candidate generation, ability/willingness assessment, intent selection | Observations, needs, skills, tech access, health, beliefs | Action proposals and blocking reasons; no direct resource mutation |
-| Biology (future biology.mjs) | Age, health, deprivation, injury, alive/dead state, effective capacity | Need changes, disease effects, external hazards, simulated duration | Capacity and terminal transitions; no decision policy |
+| Biology (partial implementation biology.mjs) | Age, health, deprivation, injury, alive/dead state, effective capacity | Need changes, disease effects, external hazards, simulated duration | Capacity and terminal transitions; no decision policy |
 | Disease (future disease.mjs) | Exposure/condition records, progression/recovery, hazard modifiers | Age/health, contact/environment, relevant adaptation | Health/fertility/productivity effects exactly once; biology resolves mortality |
 | Reproduction (future reproduction.mjs) | Eligibility assessment, pregnancy records and scheduled outcomes | Validated consenting adult interaction, health/fertility, time | Conception and birth request; coordinator allocates identity and validates placement |
 | Adaptation (future adaptation.mjs) | Experience and familiarity by geography/profile | Tile match, lived experience, relevant skills/practice | Contextual hazard and usable-land modifiers; no alteration of canonical geography |
@@ -73,7 +73,7 @@ Integrate with [ROADMAP.md](ROADMAP.md), not a parallel competing roadmap. No fu
 | Slice | Narrow outcome | Gate before proceeding |
 |---|---|---|
 | A — Decision seam (H-01, implemented) | Document/refactor candidate evaluation around current eat/drink/rest/observe without changing defaults; isolate ability and willingness | Existing outcomes, movement, manual intent and conservation intact; feasible but unwilling and willing but infeasible cases tested |
-| B — Survival/health (H-02, H-04) | One controlled deprivation and recovery mechanism, basic life status, external hazard interface | Supplied vs deprived controls, terminal transitions, ID and occupancy semantics, valid v3 migration |
+| B — Survival/health (H-02, H-04, implemented) | One controlled deprivation and recovery mechanism, basic life status, external hazard interface | Supplied vs deprived controls, terminal transitions, ID and occupancy semantics, valid v3 migration |
 | C — Geography and adaptation (H-03, H-08) | Prerequisite spatial ecology work, bounded experience in supported profiles and contextual effects | Shared tile facts, no rerolled expansion, different profiles yield explainable contextual result; no unmodeled biomes claimed |
 | D — Disease/age (H-03, H-06) | One illustrative condition with age/exposure risk and health/fertility effects | Seeded repeatability, time-unit consistency, recovery and zero-fertility checks, no duplicate death |
 | E — Agriculture (H-07, H-08) | One crop and constrained land/labor/input/output loop on viable expanded test habitat | Area/resource conservation, profile-sensitive usable land and production; no free food |
@@ -94,3 +94,5 @@ A can be done without spatial expansion; B–G require chosen scope and controll
 Before a slice, write its exact data ownership, units, state invariants, validation, migration, tests and scope in a short design note. Run `npm run check` for implementation changes; verify actual browser rendering when touched and available; document limitations and update project status. Do not silently promote proposed formulas to approved requirements.
 
 The earlier baseline and proposed schedule describe the wider future model. The actual Phase A schedule retains ecology then survival; no biology, disease, reproduction, agricultural or belief state was introduced.
+
+Phase B is implemented; see [PHASE_B_BIOLOGY.md](PHASE_B_BIOLOGY.md) for actual schedule, state, deterministic damage and migration. Future H (psychology/relationships) and I (leadership/institutions) are documented in [PSYCHOLOGY_RELATIONSHIPS.md](PSYCHOLOGY_RELATIONSHIPS.md).

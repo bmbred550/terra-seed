@@ -13,3 +13,7 @@ Permanent human simulation requirements and proposed modular integration are now
 ## v0.3.1 — Phase A decision engine
 
 Implemented motivation, goals, contingent strategies, an extensible action registry, separate ability and willingness scoring, validated execution, and a selected-human inspector. Five existing primitives only: eat, drink, rest, move, observe. Production adapter is an unexecuted extension interface; migration uses movement; crime is a future social classification. No advanced beliefs, skill/technology, death, disease, reproduction, farming or conflict. Schema v3 and hex prototype unchanged. **41 Node tests pass**; a differential comparison with v0.3 matched 600 minute boundaries across 40 scenarios. Browser smoke test attempted, but Chromium executable absent; UI not browser-verified. See [PHASE_A_DECISIONS.md](PHASE_A_DECISIONS.md).
+
+## v0.3.2 — Phase B biological survival
+
+Health, critical deprivation counters, recovery, graded movement ability, terminal death and trusted outside hazard interface implemented. Schema v4 migration preserves old state; deceased records remain but are not active or rendered. Inspector and hour step expose outcomes. 52 Node tests pass; actual WebGL verification unavailable (Chromium executable absent). No real-world calibration or new sustainable supplies. Psychology, satisfaction, intimacy, consent/reproduction distinction and politics documented as future design only. See [PHASE_B_BIOLOGY.md](PHASE_B_BIOLOGY.md) and [PSYCHOLOGY_RELATIONSHIPS.md](PSYCHOLOGY_RELATIONSHIPS.md).

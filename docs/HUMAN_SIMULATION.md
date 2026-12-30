@@ -97,3 +97,7 @@ Acceptance scenarios: more cultivated suitable area increases attainable harvest
 Discovery and knowledge transmission are proposed future systems. Require prerequisites, observations, effort and resources for experiments rather than mandatory calendar unlocks. Distinguish shared clan knowledge from what a particular person knows and can access. Do not predefine civilization outcomes or conflate belief with technology; identical environments can yield divergent histories.
 
 See [SIMULATION_MODULES.md](SIMULATION_MODULES.md) for proposed integration contracts, staged tests and open decisions.
+
+## Subsequent owner-approved refinements
+
+Phase B is implemented in [PHASE_B_BIOLOGY.md](PHASE_B_BIOLOGY.md); older descriptions of no mortality are historical. The owner also agreed the separate psychological, satisfaction and directional relationship design, including possible consensual encounters between strangers. See [PSYCHOLOGY_RELATIONSHIPS.md](PSYCHOLOGY_RELATIONSHIPS.md) for the distinction between intimacy, consent, biological fertility and abstract non-interactive harm consequences. No reproduction or psychological code is introduced.

@@ -49,3 +49,5 @@ Schema remains v3; no changes to identity, geometry, resource units, needs, even
 ## Tests and limitations
 
 Run npm run check (41 Node tests, including 8 new decision tests). Coverage includes registration, willingness/ability independence, hard feasibility, fallback, distinct initial decisions, two-step movement/consumption, read-only diagnostics, save/reload, local knowledge, and production command rejection. Existing 33 regression tests remain intact. A separate differential comparison against the pre-Phase-A implementation matched complete world state across 40 scenarios × 15 minutes (600 minute boundaries). Actual WebGL browser smoke test was attempted but could not launch: the Chromium wrapper's executable target was absent in this workspace. The UI is not browser-verified, and the tiny fixture is not a scaling benchmark.
+
+Phase B supersedes the v3-only status above: movement now uses graded health/energy capacity and deceased humans cannot act. See [PHASE_B_BIOLOGY.md](PHASE_B_BIOLOGY.md).
