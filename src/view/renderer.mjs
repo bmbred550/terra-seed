@@ -1,3 +1,4 @@
+import {reachForCell,streamDepthM} from '../core/hydrology.mjs';
 import {isAlive} from '../core/biology.mjs';
 import {coordinate,tileVertices,tileCenter,pointInTile,tileAtPoint,boundaryEdges} from '../core/grid.mjs';
 // A tiny dependency-free WebGL2 view. All coordinates come from the simulation.
@@ -34,6 +35,7 @@ function prism(m,world,c,y0,y1,color){
 }
 // Overview: preserve exact tile surface and perimeter soil without allocating thousands
 // of invisible grass blades or interior walls. Rendering only, never ecology.
+const waterColor=(world,c)=>{const r=reachForCell(world,c);return r&&streamDepthM(r)<.03?[.36,.29,.21]:[.1,.39,.60];};
 function overviewMesh(world){
   const m=new MeshData();
   for(const c of world.cells){
@@ -44,7 +46,7 @@ function overviewMesh(world){
     const at=(p,y=0)=>[p.x,y,p.z];
     for(let i=0;i<vertices.length;i++){
       const a=vertices[i],b=vertices[(i+1)%vertices.length];
-      m.tri(at(center),at(b),at(a),c.river&&(a.x+b.x)/2>center.x?[.1,.39,.60]:color,[0,1,0]);
+      m.tri(at(center),at(b),at(a),(c.geography.surfaceWater==='stream'||world.ecology?.hydrology&&c.river||c.river&&(a.x+b.x)/2>center.x)?waterColor(world,c):color,[0,1,0]);
     }
   }
   for(const [a,b] of boundaryEdges(world)){
@@ -62,13 +64,13 @@ function landMesh(world){if(world.cells.length>100)return overviewMesh(world);co
     prism(m,world,c,-1,-.60,earth);
     prism(m,world,c,-.60,-.20,earth.map(n=>n*.78));
     prism(m,world,c,-.20,-.045,earth.map(n=>n*.57));
-    if(c.river){
+    if(c.river||c.geography.surfaceWater==='stream'){
       prism(m,world,c,-.045,0,[.38,.33,.23]);
       const center=tileCenter(world.grid,c);
       const at=p=>[p.x,.003,p.z];
       for(let i=0;i<v.length;i++){
         const a=v[i],b=v[(i+1)%v.length];
-        if((a.x+b.x)/2>center.x)m.tri(at(center),at(b),at(a),[.10,.39,.60],[0,1,0]);
+        if(c.geography.surfaceWater==='stream'||world.ecology?.hydrology||(a.x+b.x)/2>center.x)m.tri(at(center),at(b),at(a),waterColor(world,c),[0,1,0]);
       }
       continue;
     }
@@ -133,7 +135,7 @@ export class Renderer {
   draw(mesh,position=[0,0,0],s=[1,1,1],tint=[1,1,1],noise=0,unlit=0,alpha=1,primitive=this.gl.TRIANGLES){const g=this.gl,u=this.uniform;g.uniform3fv(u.Position,position);g.uniform3fv(u.Scale,s);g.uniform3fv(u.Tint,tint);g.uniform1f(u.Noise,noise);g.uniform1f(u.Unlit,unlit);g.uniform1f(u.Alpha,alpha);g.bindVertexArray(mesh.vao);g.drawArrays(primitive,0,mesh.count);}
   render(world,selected){
     const g=this.gl,canvas=this.canvas,ratio=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,Math.floor(canvas.clientWidth*ratio)),h=Math.max(1,Math.floor(canvas.clientHeight*ratio));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-    const key=world.seed+'|'+world.cells.map(c=>`${c.id}:${c.geography.surfaceWater}:${c.grassKgM2.toFixed(3)}:${(c.waterL/c.capacityL).toFixed(2)}`).join('|');
+    const key=world.seed+'|'+(world.ecology?.hydrology?.reaches.map(r=>streamDepthM(r)<.03?'dry':'wet').join(',')??'legacy')+'|'+world.cells.map(c=>`${c.id}:${c.geography.surfaceWater}:${c.grassKgM2.toFixed(3)}:${(c.waterL/c.capacityL).toFixed(2)}`).join('|');
     if(this.landKey!==key){this.deleteMesh(this.terrain);this.terrain=this.mesh(landMesh(world));this.landKey=key;}
     const skyKey=JSON.stringify(world.grid);if(this.skyKey!==skyKey){this.deleteMesh(this.sky);this.deleteMesh(this.outlines);this.sky=this.mesh(skyMesh(world));this.outlines=this.mesh(tileOutlineMesh(world));this.skyKey=skyKey;this.selectedKey='';}
     const selectedKey=skyKey+selected;if(this.selectedKey!==selectedKey){this.deleteMesh(this.selectedOutline);this.selectedOutline=world.cells.some(c=>c.id===selected)?this.mesh(tileOutlineMesh(world,selected)):null;this.selectedKey=selectedKey;}

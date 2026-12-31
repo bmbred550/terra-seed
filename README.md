@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.4.0 — regional ecology, population and agriculture trials.**
+**Version 0.4.1 — watershed ecology, renewable subsistence and performance refinement.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
@@ -14,7 +14,7 @@ npm start
 npm test
 ```
 
-The initial world is paused. Drag the 3D view to orbit; scroll or use +/− to zoom. Select one of three spherical human markers and move it using the X/Z controls or click **Move on terrain**, then click an empty location on the grass. Run time, step one fixed tick, or use **Step day** / **Step week** to advance the new regional ecology, subsistence and demographic systems. Legacy fixture survival decisions still resolve each minute. Select a human to inspect needs, local observations and activity, or choose a manual survival intent. Select a hex tile to inspect geography, soil, supplies and adjacent tiles. Use **Expand grid** to add one axial row and column; **Focus** centers the selected human/tile and **Reset view** shows the detailed grid. Water or trim the selected tile. Save and load use this browser's local storage. A new world clears only the working state; the saved state is retained.
+The initial world is paused. Drag the 3D view to orbit; scroll or use +/− to zoom. Select one of three spherical human markers and move it using the X/Z controls or click **Move on terrain**, then click an empty location on the grass. Run time, step one fixed tick, or use **Step day** / **Step week** to advance the new regional ecology, subsistence and demographic systems. Legacy fixture survival decisions still resolve each minute. Select a human to inspect needs, local observations and activity, or choose a manual survival intent. Select a hex tile to inspect geography, soil, supplies and adjacent tiles. Use **Expand grid** to add one axial row and column; **Focus** centers the selected human/tile and **Reset view** shows the detailed grid. Water or trim the selected tile. Save and load use atomic chunked IndexedDB snapshots, with the previous localStorage save readable as a fallback. A new world clears only the working state; the saved state is retained.
 
 ## Current scope
 
@@ -67,3 +67,6 @@ New worlds preserve the three founders, one river access tile, 1 m² hex resolut
 
 ## Regional ecology v0.4.0
 The browser default now runs the E1–E10 narrow prototype described in [ECOLOGY_IMPLEMENTATION.md](docs/ECOLOGY_IMPLEMENTATION.md). Select a scenario before **New world**: regional ecology + population, sustainability control, agriculture trial, or E0 local fixture. Version 7 saves preserve v1–v6 legacy scenarios without retroactively assigning ecology or demographics. Use `npm run ecology:trials` and `npm run ecology:scale` for repeatable test measurements. Earlier scope notes describe the historical local fixture. Do not infer field calibration, complete ecology, visual verification or million-person scale from these trials.
+
+## Watershed refinement v0.4.1 (current)
+New browser worlds now run the refined scenario; schema v8 preserves old regional mechanics and saves. Use **Legacy regional (v0.4.0 rules)** to start the older scenario. The same 1 km² basin now includes a connected ten-reach stream, finite groundwater, variable weather, soil-specific plant-available water, aquatic cohorts, observed-site revisits and proportional camp rationing. Select stream tiles to inspect depth, flow, habitat and fish. Fish are habitat only, not a new harvest method. See [ECOLOGY_REFINEMENT.md](docs/ECOLOGY_REFINEMENT.md) for assumptions, tests, limitations and results. Run `npm run ecology:refined-trials` and `npm run ecology:scale -- --refined` for the new trials.

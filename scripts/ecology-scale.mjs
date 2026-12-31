@@ -7,7 +7,7 @@ import {initialNeeds} from '../src/core/survival.mjs';
 import {initialSubsistence} from '../src/core/subsistence.mjs';
 import {tileCenter} from '../src/core/grid.mjs';
 for(const count of [100,1000,10000]){
-  const w=createLivingWorld({lifeEvents:false});
+  const w=createLivingWorld({lifeEvents:false,refined:process.argv.includes("--refined")});
   const side=Math.max(32,Math.ceil(Math.sqrt(count)));expandWorld(w,side,side);
   w.humans=Array.from({length:count},(_,i)=>{
     const id='human:'+(i+1),position=tileCenter(w.grid,w.cells[i]);

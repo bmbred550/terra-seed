@@ -1,5 +1,6 @@
 /** E4 daily camp excursion, finite production transaction and nutrition.
  * Times and nutrient targets are game hypotheses; not dietary recommendations. */
+import {waterAvailableAtCamp,drinkFromWatershed,refillCampBuffer} from './hydrology.mjs';
 import {isAlive,damageHealth} from './biology.mjs';
 import {ageYears} from './life-events.mjs';
 import {tileCenter} from './grid.mjs';
@@ -41,7 +42,7 @@ export function workCapacity(world,h){
   const dependants=cached?.day===world.ecology.day?(cached.counts.get(h.id)??0):world.humans.filter(c=>isAlive(c)&&ageYears(c,world.tick)<6&&c.demography?.parentIds.includes(h.id)).length;
   return Math.max(0,WORK_H*h.biology.health/100-Math.min(4,dependants*1.5));
 }
-function observed(e,p){e.observed[p.id]={seedKg:p.seedKg,rootKg:p.rootKg,herbivores:p.herbivores};}
+function observed(e,p){e.observed[p.id]={seedKg:p.seedKg,rootKg:p.rootKg,herbivores:p.herbivores,...(e.hydrology?{day:e.day}:{})};}
 function feasible(world,h,p,hours){
   const travel=travelToPatch(world,h,p),s=h.subsistence;
   return isAlive(h)&&!h.target&&Number.isFinite(hours)&&hours>0&&s.workHours+s.travelHours+travel+hours+travelToCamp(world,h)<=workCapacity(world,h)+1e-9;
@@ -64,11 +65,23 @@ export function gather(world,h,p,kind,hours,{reserveCount=0}={}){
 }
 function scout(world,h){
   const e=world.ecology,home=e.patches[0],known=new Set(e.knownPatches);
+  if(known.size===e.patches.length)return false;
   const target=e.patches.filter(p=>!known.has(p.id)&&e.patches.some(k=>known.has(k.id)&&Math.abs(k.q-p.q)+Math.abs(k.r-p.r)===p.columns))
     .sort((a,b)=>patchDistance(world,home,a)-patchDistance(world,home,b)||a.id.localeCompare(b.id,'en'))[0];
   if(!target||!feasible(world,h,target,.5))return false;
   h.subsistence.workHours+=.5;h.subsistence.travelHours+=travelToPatch(world,h,target);
   h.subsistence.lastPatchId=target.id;e.knownPatches.push(target.id);observed(e,target);return true;
+}
+/** A stale observation is not current stock. Revisit known sites with an
+ * explicit travel and survey-time cost; no omniscient inventory access. */
+function refreshKnown(world,h){
+  const e=world.ecology,home=e.patches[0];
+  const target=e.patches.filter(p=>e.knownPatches.includes(p.id)&&e.day-e.observed[p.id].day>=7&&feasible(world,h,p,.25))
+    .map(p=>({p,score:patchDistance(world,home,p)/1200-(e.day-e.observed[p.id].day)/30}))
+    .sort((a,b)=>a.score-b.score||a.p.id.localeCompare(b.p.id,'en'))[0]?.p;
+  if(!target)return false;
+  h.subsistence.workHours+=.25;h.subsistence.travelHours+=travelToPatch(world,h,target);
+  h.subsistence.lastPatchId=target.id;observed(e,target);return true;
 }
 const registry=createActionRegistry(['seed','root','meat'].map(kind=>productionAction({methodId:'gather-'+kind,
   ability:(_ctx,plan)=>({score:plan.can?plan.efficiency:0,feasible:plan.can,reason:'Expected collection per travel and labor hour'}),
@@ -108,6 +121,13 @@ function consume(e,h,requirements){
 function waterForDay(world,people,requirements){
   const source=world.cells.find(c=>c.river);
   if(!source)return;
+  if(world.ecology.hydrology){
+    const eligible=people.filter(h=>!h.target&&travelToCamp(world,h)+.10<=WORK_H+1e-9);
+    const demand=eligible.reduce((n,h)=>n+requirements.get(h.id).waterL,0);
+    const fraction=demand?Math.min(1,waterAvailableAtCamp(world.ecology)/demand):0;
+    for(const h of eligible){h.subsistence.waterL=drinkFromWatershed(world,requirements.get(h.id).waterL*fraction);h.subsistence.travelHours+=travelToCamp(world,h)+.10;}
+    refillCampBuffer(world);return;
+  }
   const river=source.river,inflow=river.inflowLPerMinute*1440;
   let available=source.supplies.drinkingWaterL+inflow;
   // Aggregate a day of continuous, time-distributed withdrawals from one reachable
@@ -131,22 +151,29 @@ export function dailySubsistence(world,emit,beforeGather=()=>{}){
   // 3-day seed/root reserve; finite gathering rate and available time.
   const seedTarget=total*.60*3/FOOD_TYPES.seed.kcal,rootTarget=total*.40*3/FOOD_TYPES.root.kcal;
   for(const h of people){
+    if(e.hydrology&&storeRoom(e)<=1e-8)break;
     if(h.needs.intent!=='auto')continue;
-    if(e.day%7===1&&h===people[0])scout(world,h);
+    if(e.day%7===1&&h===people[0]){if(!scout(world,h)&&e.hydrology)refreshKnown(world,h);}
     for(const [kind,target] of [['seed',seedTarget],['root',rootTarget]]){
-      if(target-e.store[kind]>1e-8&&!planGather(world,h,kind,target-e.store[kind])&&scout(world,h))planGather(world,h,kind,target-e.store[kind]);
+      const wanted=e.hydrology?Math.min(storeRoom(e),target-e.store[kind]):target-e.store[kind];
+      if(wanted>1e-8&&!planGather(world,h,kind,wanted)&&(e.hydrology?(refreshKnown(world,h)||scout(world,h)):scout(world,h)))planGather(world,h,kind,wanted);
       if(kind==='seed'&&e.store.seed*FOOD_TYPES.seed.kcal+e.store.meat*FOOD_TYPES.meat.kcal<total*.60*2){
         const desired=Math.max(0,(total*.60*2-e.store.seed*FOOD_TYPES.seed.kcal-e.store.meat*FOOD_TYPES.meat.kcal)/FOOD_TYPES.meat.kcal);
-        if(desired>0)planGather(world,h,'meat',desired);
+        if(desired>0&&(!e.hydrology||storeRoom(e)>=SMALL_ANIMAL_EDIBLE_DRY_KG))planGather(world,h,'meat',e.hydrology?Math.min(desired,storeRoom(e)):desired);
       }
     }
   }
+  // Consume one common meal, then distribute its nutrients by demand. No ID priority for a scarce stash.
+  const accessible=h=>!h.target&&h.subsistence.workHours+h.subsistence.travelHours+travelToCamp(world,h)<=WORK_H+1e-8;
+  const recipients=e.hydrology?people.filter(accessible):[];
+  const sharedDemand=recipients.reduce((n,h)=>n+requirements.get(h.id).energyKcal,0);
+  const meal=sharedDemand?consume(e,{subsistence:{}},{energyKcal:sharedDemand}):null;
   const start={energyDemandKcal:0,energyIntakeKcal:0,shortfalls:0};
   for(const h of people){
     const req=requirements.get(h.id),s=h.subsistence,n=h.needs,m=e.metrics;
     // Camp access is mandatory; a living actor on a movement route cannot eat remotely.
     const foodAccess=!h.target&&s.workHours+s.travelHours+travelToCamp(world,h)<=WORK_H+1e-8;
-    if(foodAccess){s.travelHours+=travelToCamp(world,h);consume(e,h,req);}
+    if(foodAccess){s.travelHours+=travelToCamp(world,h);if(e.hydrology){if(meal)for(const k of ['energyKcal','proteinKg','fatKg'])s[k]=meal[k]*req.energyKcal/sharedDemand;}else consume(e,h,req);}
     const foodFrac=s.energyKcal/req.energyKcal,waterFrac=s.waterL/req.waterL;
     n.hunger=clamp((1-foodFrac)*100);n.thirst=clamp((1-waterFrac)*100);n.energy=clamp(100-(s.workHours+s.travelHours)*6);
     n.lastDecision=s.workHours>0?'seek-food':s.energyKcal>0?'eat':'waiting-food';

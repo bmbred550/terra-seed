@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createWorld,serialize,dispatch} from '../src/core/world.mjs';
+import {createWorld,createLivingWorld,serialize,dispatch} from '../src/core/world.mjs';
 import {HEX_WIDTH_M,HEX_RADIUS_M} from '../src/core/grid.mjs';
 import {landMesh,sphereMesh,skyMesh} from '../src/view/renderer.mjs';
 
@@ -20,4 +20,12 @@ test('sky wireframe spans the exact metre above ground and extends with the plot
   const points=[];for(let i=0;i<a.length;i+=9)points.push(a.slice(i,i+3));
   assert.deepEqual([0,1,2].map(j=>Math.min(...points.map(p=>p[j]))),[0,0,0]);
   assert.deepEqual([0,1,2].map(j=>Math.max(...points.map(p=>p[j]))),[HEX_WIDTH_M,1,HEX_RADIUS_M*2]);
+});
+
+test('watershed renderer distinguishes wet and dry channel while leaving state unchanged',()=>{
+  const w=createLivingWorld({refined:true}),before=serialize(w),wet=landMesh(w).data;
+  assert.equal(serialize(w),before);
+  w.ecology.hydrology.reaches[0].waterL=0;
+  const dry=landMesh(w).data;
+  assert.equal(wet.length,dry.length);assert.notDeepEqual(wet,dry);
 });

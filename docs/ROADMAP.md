@@ -39,3 +39,6 @@ Owner-approved direction: expand the territory and establish ecology architectur
 ## v0.4.0 — E1–E10 minimum test slices
 
 Implemented the narrow E1–E10 scope in [ECOLOGY_IMPLEMENTATION.md](ECOLOGY_IMPLEMENTATION.md). The next priorities are calibration/longer sustainability controls, river/catchment and fish habitat, scalable movement and persistence, knowledge-dependent farming, childcare and population expansion. Historical E0 roadmap remains useful as the architecture proposal; no claim that all broad E1–E10 acceptance targets are complete.
+
+## v0.4.1 — watershed and performance refinement
+Implemented [ECOLOGY_REFINEMENT.md](ECOLOGY_REFINEMENT.md). Next: empirical and scenario sensitivity calibration; landscape elevation/catchment discharge and water quality, realistic seasonal terrestrial cohort demography and nutritional variety; validated knowledge/time-driven fishing and farming; storage and multiple settlements with spatially distinct resource access; real browser profiling. The 25 kg single-camp stash and one access point are experimental bottlenecks, not demographic caps. Conflict, societal transitions and far-future migration remain deferred.

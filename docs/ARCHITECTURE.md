@@ -82,3 +82,6 @@ The historical one-/two-hex baseline above remains available via core fixtures, 
 ## v0.4.0 — regional runtime and schema v7
 
 [ECOLOGY_IMPLEMENTATION.md](ECOLOGY_IMPLEMENTATION.md) is the implemented contract for canonical patch quantities, detailed projections, day-boundary ecology and subsistence, mass/energy/nutrient ledgers, population/retention and farm trials. E0 and legacy minute fixtures remain supported. Full 3D traversability, hydrology/fish, calibrated ecology and compact scale remain future scope.
+
+## v0.4.1 refined mode
+Schema v8 adds optional hydrology and refined soil/observation fields to canonical regional state. See [ECOLOGY_REFINEMENT.md](ECOLOGY_REFINEMENT.md) for single stock ownership, daily order, water and nitrogen boundaries, proportional camp allocation, paid observations, transient movement broad phase and atomic chunked save contract. Existing v7 saves set hydrology to null and keep their original dynamics.

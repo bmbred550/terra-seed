@@ -10,7 +10,9 @@ import {initialEcology,validEcology,projectEcology,advanceEnvironment,ecologyDeb
 import {initialSubsistence,validSubsistence,dailySubsistence} from './subsistence.mjs';
 import {initialPopulation,initialDemography,validPopulation,recordDeath,compactHistory,updateDemography,liveSpatialIndex} from './population.mjs';
 import {initialAgriculture,validAgriculture,updateAgriculture,enableMethod} from './agriculture.mjs';
-export const SCHEMA_VERSION = 7;
+import {motionIndex} from './motion-index.mjs';
+import {configureChannelCell,isStreamCoordinate,isChannelCell} from './hydrology.mjs';
+export const SCHEMA_VERSION = 8;
 export const TICK_SECONDS = 0.25;
 export const ECOLOGY_INTERVAL = 240; // one simulated minute
 export const HUMAN_RADIUS_M = 0.135; // symbolic marker, not anatomical scale
@@ -60,14 +62,15 @@ export function createEcologyTestWorld({seed=20261230}={}){
   return world;
 }
 /** Opt-in v7 regional ecology scenario. Legacy and E0 constructors retain fixture semantics. */
-export function createLivingWorld({seed=20261230,lifeEvents=true,reproduction=false,agricultureExperiment=false}={}){
-  if([lifeEvents,reproduction,agricultureExperiment].some(v=>typeof v!=='boolean'))throw new RangeError('Invalid scenario options');
+export function createLivingWorld({seed=20261230,lifeEvents=true,reproduction=false,agricultureExperiment=false,refined=false}={}){
+  if([lifeEvents,reproduction,agricultureExperiment,refined].some(v=>typeof v!=='boolean'))throw new RangeError('Invalid scenario options');
   const world=createEcologyTestWorld({seed});
   world.lifeEvents=lifeEvents;
   world.climate.rainMmPerHour=.10;
   // No hidden starter food: this new scenario uses explicit regional plant pools.
   for(const c of world.cells){c.supplies.foodKg=0;if(!c.river)c.supplies.drinkingWaterL=0;}
-  world.ecology=initialEcology(world);
+  if(refined)for(const c of world.cells){const {q,r}=coordinate(c);if(isStreamCoordinate(q,r))configureChannelCell(c);}
+  world.ecology=initialEcology(world,{refined});
   world.population=initialPopulation(world);
   world.population.enabledReproduction=reproduction;
   world.agriculture=initialAgriculture();
@@ -80,12 +83,12 @@ export function createLivingWorld({seed=20261230,lifeEvents=true,reproduction=fa
   projectEcology(world);
   return world;
 }
-function clear(s,h,p){return s.humans.every(other=>other.id===h.id||!isAlive(other)||distance(other.position,p)>=h.radiusM+other.radiusM-EPS);}
+function clear(s,h,p,index=null){return (index?index.candidates(p,p,h.radiusM):s.humans).every(other=>other.id===h.id||!isAlive(other)||distance(other.position,p)>=h.radiusM+other.radiusM-EPS);}
 // Linear continuous movement: do not tunnel through occupied space.
-function clearPath(s,h,p){
+function clearPath(s,h,p,index=null){
   if(!clearTerrainPath(s,h.position,p,h.radiusM))return false;
   const a=h.position,dx=p.x-a.x,dz=p.z-a.z,den=dx*dx+dz*dz;
-  return s.humans.every(o=>{
+  return (index?index.candidates(a,p,h.radiusM):s.humans).every(o=>{
     if(o.id===h.id||!isAlive(o))return true;
     const t=den?clamp(((o.position.x-a.x)*dx+(o.position.z-a.z)*dz)/den,0,1):0;
     return distance(o.position,point(a.x+t*dx,a.z+t*dz))>=h.radiusM+o.radiusM-EPS;
@@ -97,8 +100,9 @@ export function validateMove(state,id,target){
   if(!isAlive(h))return {ok:false,reason:'Unknown or deceased human.'};
   if(movementCapacity(h)<=0)return {ok:false,reason:'Too exhausted to move.'};
   if(!validCenter(state,target,h.radiusM)) return {ok:false,reason:'Target outside grassland or too close to its edge.'};
-  if(!clear(state,h,target)) return {ok:false,reason:'Target occupied by another human.'};
-  if(!clearPath(state,h,target)) return {ok:false,reason:'Path obstructed. Choose a waypoint.'};
+  const index=state.ecology?.hydrology?motionIndex(state.humans):null;
+  if(!clear(state,h,target,index)) return {ok:false,reason:'Target occupied by another human.'};
+  if(!clearPath(state,h,target,index)) return {ok:false,reason:'Path obstructed. Choose a waypoint.'};
   return {ok:true,ability:movementCapacity(h)};
 }
 /** Trusted domain entry point, not a player command. */
@@ -130,14 +134,14 @@ export function dispatch(state,action){
     case 'land.water':{
       const c=state.cells.find(e=>e.id===action.id);
       if(!c||!finite(action.litres)||action.litres<=0||action.litres>250)return {ok:false,reason:'Invalid land or water amount.'};
-      if(state.ecology&&c.river)return {ok:false,reason:'River debug watering is not supported.'};
+      if(state.ecology&&isChannelCell(c))return {ok:false,reason:'River debug watering is not supported.'};
       const added=state.ecology?ecologyDebugWater(state,c,action.litres):Math.min(c.capacityL-c.waterL,action.litres); if(!state.ecology)c.waterL+=added;
       event(state,'land.watered',{cellId:c.id,addedL:added,overflowL:action.litres-added});return {ok:true,addedL:added};
     }
     case 'land.trim':{
       const c=state.cells.find(e=>e.id===action.id);
       if(!c||!inRange(action.fraction,0,1))return {ok:false,reason:'Invalid land or trim fraction.'};
-      if(state.ecology&&c.river)return {ok:false,reason:'River debug trimming is not supported.'};
+      if(state.ecology&&isChannelCell(c))return {ok:false,reason:'River debug trimming is not supported.'};
       const removed=state.ecology?ecologyDebugTrim(state,c,action.fraction):c.grassKgM2*action.fraction;if(!state.ecology)c.grassKgM2-=removed;
       event(state,'land.trimmed',{cellId:c.id,removedKg:removed});return {ok:true,removedKg:removed};
     }
@@ -147,6 +151,7 @@ export function dispatch(state,action){
 /** Fixed-step runner. The caller chooses how many ticks, the renderer never changes state. */
 export function step(state,count=1){
   if(!integer(count)||count<0||count>100000||!integer(state.tick+count))throw new RangeError('Invalid tick count');
+  if(state.ecology?.hydrology)return stepRefined(state,count);
   for(let n=0;n<count;n++){
     if(state.ecology&&!state.humans.some(h=>isAlive(h)&&h.target)){
       // Exact jump over inactive motion ticks; the next daily boundary still runs
@@ -173,6 +178,37 @@ export function step(state,count=1){
     if(state.tick%ECOLOGY_INTERVAL===0)updateEcology(state);
     if(state.tick%SURVIVAL_INTERVAL===0){updateSurvival(state,event,dispatch,validateMove);updateBiology(state,event);}
     if(state.tick%DAY_TICKS===0)updateLifeEvents(state,event);
+  }
+  return state;
+}
+/** No inactive actor scans per motion tick; index rebuilt across day boundaries
+ * because death, birth and any future daily relocation may change membership. */
+function stepRefined(state,count){
+  let active=state.humans.filter(h=>isAlive(h)&&h.target);
+  let index=active.length?motionIndex(state.humans):null;
+  while(count>0){
+    if(!active.length){
+      const jump=Math.min(count,DAY_TICKS-state.tick%DAY_TICKS);
+      state.tick+=jump;count-=jump;
+    }else{
+      state.tick++;count--;
+      const next=[];
+      for(const h of active){
+        const capacity=movementCapacity(h);
+        if(capacity<=0){h.target=null;event(state,'human.blocked',{entityId:h.id,reason:'exhaustion'});continue;}
+        const old=h.position,d=distance(old,h.target),t=d===0?1:Math.min(1,SPEED_M_S*capacity*TICK_SECONDS/d);
+        const p=point(old.x+(h.target.x-old.x)*t,old.z+(h.target.z-old.z)*t);
+        if(!validCenter(state,p,h.radiusM)||!clearPath(state,h,p,index)){h.target=null;event(state,'human.blocked',{entityId:h.id});continue;}
+        h.position=p;index.relocate(h,old);
+        if(t===1){h.target=null;event(state,'human.arrived',{entityId:h.id});}else next.push(h);
+      }
+      active=next;
+    }
+    if(state.tick%DAY_TICKS===0){
+      livingDay(state);
+      active=state.humans.filter(h=>isAlive(h)&&h.target);
+      index=active.length?motionIndex(state.humans):null;
+    }
   }
   return state;
 }
@@ -212,7 +248,9 @@ export function expandWorld(s,columns,rows){
   if(columns===g.columns&&rows===g.rows)return s;
   const old=new Map(s.cells.map(c=>[c.id,c]));
   s.cells=[];
-  for(let r=0;r<rows;r++)for(let q=0;q<columns;q++)s.cells.push(old.get(tileId(g.kind,q,r))??makeCell(q,r,g.kind,s.seed));
+  for(let r=0;r<rows;r++)for(let q=0;q<columns;q++){const existing=old.get(tileId(g.kind,q,r)),c=existing??makeCell(q,r,g.kind,s.seed);
+    if(!existing&&s.ecology){c.supplies.foodKg=0;c.supplies.drinkingWaterL=0;if(s.ecology.hydrology&&isStreamCoordinate(q,r))configureChannelCell(c);}
+    s.cells.push(c);}
   g.columns=columns;g.rows=rows;s.dimensions=gridDimensions(g.kind,columns,rows);if(s.ecology)projectEcology(s);
   event(s,'world.expanded',{columns,rows});return s;
 }
@@ -247,6 +285,7 @@ export function deserialize(json){
   }
   if(s?.schemaVersion===5){s.territory=null;s.schemaVersion=6;}
   if(s?.schemaVersion===6){s.ecology=null;s.population=null;s.agriculture=null;s.schemaVersion=7;}
+  if(s?.schemaVersion===7){if(s.ecology)s.ecology.hydrology=null;s.schemaVersion=8;}
   if(!s||s.schemaVersion!==SCHEMA_VERSION||typeof s.lifeEvents!=='boolean'||!integer(s.rngState)||s.rngState<0||s.rngState>0xffffffff)throw new Error('Unsupported world schema');
   const d=s.dimensions,g=s.grid;
   if(!g||!['hex','square'].includes(g.kind)||!integer(g.columns)||!integer(g.rows)||g.columns<1||g.rows<1||g.columns*g.rows>MAX_DENSE_CELLS||g.tileAreaM2!==TILE_AREA_M2)throw new Error('Invalid grid');
@@ -261,7 +300,7 @@ export function deserialize(json){
     const {q,r}=coordinate(c);
     if(!integer(q)||!integer(r)||q<0||r<0||q>=g.columns||r>=g.rows||
       (g.kind==='hex'?(!integer(c.q)||!integer(c.r)||c.x!==undefined||c.z!==undefined):(!integer(c.x)||!integer(c.z)||c.q!==undefined||c.r!==undefined))||
-      c.id!==tileId(g.kind,q,r)||unique.has(c.id)||c.surfaceY!==0||c.soilDepthM!==1||!validGeography(c.geography)||!finite(c.capacityL)||c.capacityL<=0||!inRange(c.waterL,0,c.capacityL)||!inRange(c.grassKgM2,0,.35)||!finite(c.organicKgM2)||c.organicKgM2<0||!validSupplies(c.supplies)||!validRiver(c))throw new Error('Invalid land cell');unique.add(c.id);
+      c.id!==tileId(g.kind,q,r)||unique.has(c.id)||c.surfaceY!==0||c.soilDepthM!==1||!validGeography(c.geography)||!finite(c.capacityL)||c.capacityL<=0||!inRange(c.waterL,0,c.capacityL)||!inRange(c.grassKgM2,0,.35)||!finite(c.organicKgM2)||c.organicKgM2<0||!validSupplies(c.supplies)||!validRiver(c)||(s.ecology?.hydrology?isChannelCell(c)!==isStreamCoordinate(q,r)||isChannelCell(c)&&(c.waterL!==0||c.grassKgM2!==0||c.organicKgM2!==0):c.geography.surfaceWater==='stream'))throw new Error('Invalid land cell');unique.add(c.id);
   }
   if(s.cells.filter(c=>c.river).length>1)throw new Error('Multiple river sources not supported');
   if(!Array.isArray(s.clans)||!Array.isArray(s.humans)||!Array.isArray(s.events)||s.events.length>200)throw new Error('Invalid entities or events');

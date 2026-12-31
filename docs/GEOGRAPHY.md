@@ -70,3 +70,6 @@ The original topology stays canonical. The ecology test scenario reserves 1000 Ã
 ## v0.4.0 simulation resolution
 
 The new regional scenario simulates all 100 accounting patches, distinct from old E0 reserved geometry. Local metre-scale physical geometry and stable IDs are preserved; grass/moisture/organic values are projections of regional patch stocks, with no second owner. Reserved geometry cannot be directly traversed, but camp excursions resolve via finite travel time. See [ECOLOGY_IMPLEMENTATION.md](ECOLOGY_IMPLEMENTATION.md).
+
+## Refined watershed geography (v0.4.1)
+The new scenario reserves the q=1 axial corridor in the existing basin (1,000 tiles, 1,000 mÂ²), not extra terrain. Ten 100-tile reaches own water and aquatic stocks; channel geography is deterministic even in reserved coordinates. The first cell remains the sole camp access point; other channel cells have no terrestrial food/soil/grass stock. Detailed geometry remains flat and does not yet simulate flooded banks, swimming or elevation-driven navigation. See [ECOLOGY_REFINEMENT.md](ECOLOGY_REFINEMENT.md).

@@ -1,3 +1,4 @@
+import {isStreamCoordinate} from './hydrology.mjs';
 import {getTile} from './grid.mjs';
 import {geographyFor} from './geography.mjs';
 /** E0 scenario metadata. A region reserves coordinates, not simulated food or biomass. */
@@ -51,5 +52,7 @@ export function territoryGeographyAt(world,q,r){
   const t=world.territory;
   if(!t||!Number.isInteger(q)||!Number.isInteger(r)||q<0||r<0||q>=t.columns||r>=t.rows)return null;
   const cell=getTile(world,q,r);
-  return {q,r,materialized:!!cell,geography:{...(cell?.geography??geographyFor(world.seed,q,r).geography)}};
+  const geography={...(cell?.geography??geographyFor(world.seed,q,r).geography)};
+  if(!cell&&world.ecology?.hydrology&&isStreamCoordinate(q,r))Object.assign(geography,{landform:'stream-channel',surfaceWater:'stream'});
+  return {q,r,materialized:!!cell,geography};
 }

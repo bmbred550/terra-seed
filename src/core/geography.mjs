@@ -17,7 +17,7 @@ export function geographyFor(seed,q,r,{legacy=false}={}){
 }
 export function validGeography(g){
   const p=profiles[g?.profileId];
-  return !!p&&Object.hasOwn(profiles,g.profileId)&&g.biome==='temperate-grassland'&&(g.landform==='plain'&&g.surfaceWater==='none'||g.landform==='riverbank'&&g.surfaceWater==='river')&&g.elevationM===0&&g.slopeDeg===0&&
+  return !!p&&Object.hasOwn(profiles,g.profileId)&&g.biome==='temperate-grassland'&&(g.landform==='plain'&&g.surfaceWater==='none'||g.landform==='riverbank'&&g.surfaceWater==='river'||g.landform==='stream-channel'&&g.surfaceWater==='stream')&&g.elevationM===0&&g.slopeDeg===0&&
     g.soilTexture===p.soilTexture&&g.drainage===p.drainage&&g.fertilityIndex===p.fertilityIndex&&
     g.climateZone==='temperate'&&g.bedrock==='unassessed'&&g.resourceSurvey==='unassessed';
 }
