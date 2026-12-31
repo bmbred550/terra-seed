@@ -1,5 +1,6 @@
 /** E10 explicitly enabled method experiments; no calendar unlock or automatic
  * crop/animal spawning. Wild seed and live animals are debited on establishment. */
+import {landEfficiency,recordLandPractice} from './adaptation.mjs';
 import {isAlive} from './biology.mjs';
 import {workCapacity} from './subsistence.mjs';
 import {tileAtPoint} from './grid.mjs';
@@ -25,13 +26,26 @@ function worker(world,id,method,hours){
   if(!a.knownMethods.includes(method)||!isAlive(h)||!h.subsistence||h.needs.intent!=='auto'||h.subsistence.workHours+h.subsistence.travelHours+hours>workCapacity(world,h))return null;
   return h;
 }
+/** Today's physical, time and inventory constrained potential new sowing area.
+ * No technique discovery and no claim that fertility index is an area fraction. */
+export function cultivationAccess(world,h){
+  const workerActor=h&&world.agriculture&&worker(world,h.id,'cultivation',0);
+  const p=workerActor&&localPatch(world,workerActor);
+  if(!p)return {accessibleM2:0,freeLandM2:0,seedLimitedM2:0,laborLimitedM2:0,hoursPerM2:.02};
+  const freeLandM2=Math.max(0,p.landM2-p.farmM2-p.pastureM2),seedLimitedM2=world.ecology.store.seed/.004;
+  const hoursPerM2=.02/landEfficiency(world,workerActor,p);
+  const laborLimitedM2=Math.max(0,workCapacity(world,workerActor)-workerActor.subsistence.workHours-workerActor.subsistence.travelHours)/hoursPerM2;
+  return {accessibleM2:Math.min(freeLandM2,seedLimitedM2,laborLimitedM2),freeLandM2,seedLimitedM2,laborLimitedM2,hoursPerM2};
+}
 export function sow(world,id,areaM2){
   if(!world.agriculture||!Number.isFinite(areaM2)||areaM2<=0)return {ok:false};
-  const hours=areaM2*.02,h=worker(world,id,'cultivation',hours);
+  const actor=world.humans.find(h=>h.id===id),quote=world.regionalAdaptation?cultivationAccess(world,actor):null;
+  if(quote&&areaM2>quote.accessibleM2)return {ok:false};
+  const hours=areaM2*(quote?.hoursPerM2??.02),h=worker(world,id,'cultivation',hours);
   if(!h)return {ok:false};
   const p=localPatch(world,h),seed=areaM2*.004,e=world.ecology;
   if(!p||areaM2+p.farmM2+p.pastureM2>p.landM2||e.store.seed<seed)return {ok:false};
-  e.store.seed-=seed;p.cropKg+=seed;p.farmM2+=areaM2;h.subsistence.workHours+=hours;return {ok:true};
+  e.store.seed-=seed;p.cropKg+=seed;p.farmM2+=areaM2;h.subsistence.workHours+=hours;recordLandPractice(world,h,p,hours);return {ok:true};
 }
 export function capture(world,id,count){
   if(!world.agriculture||!Number.isSafeInteger(count)||count<=0)return {ok:false};
@@ -54,9 +68,9 @@ export function updateAgriculture(world){
       if(p.farmM2===0)sow(world,h.id,50);
       else if(p.cropKg>p.farmM2*.04&&p.cropFoodKg>.02){
         const mass=Math.min(p.cropFoodKg*.35,.8,storeRoom(e));p.cropFoodKg-=mass;e.store.crop+=mass;e.ledger.harvestedKg+=mass;e.metrics.harvestKg+=mass;
-        a.harvestedKg+=mass;h.subsistence.workHours++;
+        a.harvestedKg+=mass;h.subsistence.workHours++;recordLandPractice(world,h,p,1);
       }else if(p.cropKg===0&&e.store.seed>=p.farmM2*.004){
-        const seed=p.farmM2*.004;e.store.seed-=seed;p.cropKg+=seed;h.subsistence.workHours++;
+        const seed=p.farmM2*.004;e.store.seed-=seed;p.cropKg+=seed;h.subsistence.workHours++;recordLandPractice(world,h,p,1);
       }
     }
   }

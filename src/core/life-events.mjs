@@ -1,5 +1,6 @@
 /** Illustrative daily risks; not epidemiological or life-expectancy estimates. */
 import {isAlive,damageHealth,resolveExternalHazard,nutritionCapacity} from './biology.mjs';
+import {seasonalIllnessMultiplier} from './adaptation.mjs';
 export const DAY_TICKS=240*60*24;
 export const YEAR_TICKS=DAY_TICKS*365;
 export function ageYears(h,tick){
@@ -11,10 +12,10 @@ export function ageingRisk(age){return Math.max(0,Math.min(1,(age-65)/35))*.003;
 /** Provisional annual game-event probabilities; convert to the daily scheduler.
  * Not a real-world disease incidence or actuarial mortality model. */
 export const dailyFromAnnual=p=>-Math.expm1(Math.log1p(-p)/365);
-export function regionalLifeRisks(age,h){
+export function regionalLifeRisks(age,h,weather=null){
   const ageFactor=Math.max(0,Math.min(1,(age-40)/60));
   return {
-    illness:dailyFromAnnual(Math.min(.95,.40+.40*ageFactor+.15*(1-nutritionCapacity(h)))),
+    illness:dailyFromAnnual(Math.min(.95,(.40+.40*ageFactor+.15*(1-nutritionCapacity(h)))*seasonalIllnessMultiplier(h,weather))),
     ageing:dailyFromAnnual(Math.min(.85,.65*Math.pow(Math.max(0,age-60)/50,2))),
     accident:dailyFromAnnual(.04)
   };
@@ -24,11 +25,11 @@ export function nextRandom(world){
   world.rngState=(Math.imul(world.rngState,1664525)+1013904223)>>>0;
   return world.rngState/4294967296;
 }
-export function updateLifeEvents(world,emit){
+export function updateLifeEvents(world,emit,weather=null){
   if(!world.lifeEvents)return;
   for(const h of world.humans.filter(isAlive).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)){
     const b=h.biology,age=ageYears(h,world.tick)??30;
-    const risks=world.regionalBiology?regionalLifeRisks(age,h):{illness:diseaseRisk(age),ageing:ageingRisk(age),accident:.003};
+    const risks=world.regionalBiology?regionalLifeRisks(age,h,world.regionalAdaptation?weather:null):{illness:diseaseRisk(age),ageing:ageingRisk(age),accident:.003};
     if(b.disease){
       damageHealth(world,h,world.regionalBiology?8:20,'disease',emit);
       if(!isAlive(h))continue;

@@ -73,3 +73,7 @@ The new regional scenario simulates all 100 accounting patches, distinct from ol
 
 ## Refined watershed geography (v0.4.1)
 The new scenario reserves the q=1 axial corridor in the existing basin (1,000 tiles, 1,000 m²), not extra terrain. Ten 100-tile reaches own water and aquatic stocks; channel geography is deterministic even in reserved coordinates. The first cell remains the sole camp access point; other channel cells have no terrestrial food/soil/grass stock. Detailed geometry remains flat and does not yet simulate flooded banks, swimming or elevation-driven navigation. See [ECOLOGY_REFINEMENT.md](ECOLOGY_REFINEMENT.md).
+
+## Geography and adaptation (v0.4.3)
+
+Phase C uses the watershed's existing deterministic daily weather and the existing stratified soil sample coordinates. Soil familiarity is weighted by actual sampled land profiles, not generated from a new biome or from a tile ID; seasonal context is common within this temperate region. Crossing a seam does not confer instant experience or increase generic illness risk. Independent durable individual practice and temporary seasonal exposure are documented in [PHASE_C_ADAPTATION.md](PHASE_C_ADAPTATION.md). New climate and biomes require their own validated physical simulation/profile contracts.

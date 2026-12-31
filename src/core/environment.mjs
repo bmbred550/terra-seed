@@ -14,11 +14,18 @@ export function unit(seed,a,b=0,c=0){
 }
 /** Stratified jittered sample prevents the old 20-coordinate low-bit alias.
  * 25 strata; sample offsets are stable by seed and patch, not event RNG. */
+export function soilSampleCoordinates(seed,p){
+  const samples=[];
+  for(let y=0;y<5;y++)for(let x=0;x<5;x++){
+    const i=y*5+x,q=p.q+Math.floor((x+unit(seed,p.q,p.r,i))*p.columns/5),
+      r=p.r+Math.floor((y+unit(seed^0x5bd1e995,p.q,p.r,i))*p.rows/5);
+    samples.push({q,r});
+  }
+  return samples;
+}
 export function sampledSoil(world,p){
   const totals={capacity:0,field:0,wilt:0,drain:0,fertility:0,grass:0};
-  for(let y=0;y<5;y++)for(let x=0;x<5;x++){
-    const i=y*5+x,q=p.q+Math.floor((x+unit(world.seed,p.q,p.r,i))*p.columns/5),
-      r=p.r+Math.floor((y+unit(world.seed^0x5bd1e995,p.q,p.r,i))*p.rows/5);
+  for(const {q,r} of soilSampleCoordinates(world.seed,p)){
     const g=geographyFor(world.seed,q,r),s=SOIL[g.geography.profileId];
     totals.capacity+=s.sat;totals.field+=s.field;totals.wilt+=s.wilt;totals.drain+=s.drain;
     totals.fertility+=g.geography.fertilityIndex;totals.grass+=g.grassKgM2;

@@ -46,3 +46,7 @@ Implemented [ECOLOGY_REFINEMENT.md](ECOLOGY_REFINEMENT.md). Next: empirical and 
 ## v0.4.2 — Phase B regional biology refinement
 
 [PHASE_B_REGIONAL_BIOLOGY.md](PHASE_B_REGIONAL_BIOLOGY.md) connects the daily watershed food and water ledger to accumulated deficits, ability, recovery and mortality. The next scoped C/D work is geography-specific adaptation and exposure/condition mechanisms, not a new phase numbering. Before broader demographic plans, investigate the measured long-term dependent-care and finite labor/food bottleneck under existing reproduction; retain voluntary decisions, finite resources, exact population accounting and natural failure. No arbitrary population cap, combat, social institutions, psychology or interstellar migration implemented.
+
+## v0.4.3 — Phase C implemented (supported geography only)
+
+[PHASE_C_ADAPTATION.md](PHASE_C_ADAPTATION.md) connects shared regional weather and substrate samples to bounded individual thermal acclimatization, paid local land practice, and actual labor-limited land access. Proceed to Phase D for separable pathogen/exposure and condition mechanisms, not generalized immunity. Preserve gradual time- and practice-dependent adaptation; future climates/biomes need physical support and explicit new profile state, not arbitrary penalties from crossing hexes. Retain the long-run care/food bottleneck as a separate demographic problem; future knowledge/skills must avoid double-counting contextual familiarity.
