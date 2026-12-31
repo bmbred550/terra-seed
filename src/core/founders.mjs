@@ -5,6 +5,7 @@
 import {hypot} from './dmath.mjs';
 import {initialPopulation,initialDemography} from './population.mjs';
 import {initialOutlook} from './household.mjs';
+import {initialAdvice} from './advice.mjs';
 import {validCenter} from './grid.mjs';
 export const COMMUNITY_AGES=Object.freeze([19,22,24,27,30,33]);
 /** Adds unrelated adults to a world that has not started yet, women and men in
@@ -23,6 +24,7 @@ export function addFounders(w,ages=COMMUNITY_AGES){
     Object.assign(h,{id,name:'Human '+String(n).padStart(2,'0'),position:{...places[i]},demography:initialDemography(i%2?'sperm':'gestational',true)});
     h.biology.ageAtStartYears=age;
     if(h.outlook)h.outlook=initialOutlook(w.seed,id,w.regionalLearning);
+    if(h.advice)h.advice=initialAdvice(w.seed,id);
     w.humans.push(h);
   });
   const enabled=w.population.enabledReproduction;w.population=initialPopulation(w);w.population.enabledReproduction=enabled;

@@ -9,6 +9,7 @@ import {isAlive} from './biology.mjs';
 import {ageYears} from './life-events.mjs';
 import {unit} from './environment.mjs';
 import {EXPERIMENTS,beliefIn,changeBelief} from './knowledge-state.mjs';
+import {ADVICE_RULES,hearOfAdvice,madePeace,peaceWith} from './advice.mjs';
 import {change,feel,temperament,tieTo} from './mind.mjs';
 
 /** Four everyday questions people take sides on, from -1 to 1. Zero is no view.
@@ -110,6 +111,7 @@ function listen(world,b,a){
     const v=beliefIn(world,a,id);if(Math.abs(v)>C.speakAbove){const by=(v-beliefIn(world,b,id))*C.methodTalk*weight;if(Math.abs(by)>.001)changeBelief(world,b,id,by);}
   }
   if(chance(world,a,b,800000)<C.gossipShare)gossip(world,a,b,weight);
+  hearOfAdvice(world,b,a,weight);
 }
 export function talk(world,a,b){if(on(world)){listen(world,a,b);listen(world,b,a);}}
 
@@ -124,11 +126,12 @@ const mediator=(world,a,b,present)=>{
 /** One person may try to end one quarrel a day. The other decides for themselves. */
 export function tryToMakeUp(world,a,present){
   if(!on(world))return null;
-  let id=null,top=-Infinity;
-  for(const [k,t] of Object.entries(a.mind.ties)){if(t.row===null||t.row>=day(world)||!present.has(k))continue;const v=t.attachment+t.trust;if(v>top){top=v;id=k;}}
+  const advised=peaceWith(world,a);let id=null,top=-Infinity;
+  for(const [k,t] of Object.entries(a.mind.ties)){if(t.row===null||t.row>=day(world)||!present.has(k))continue;const v=t.attachment+t.trust+(k===advised?10:0);if(v>top){top=v;id=k;}}
   if(!id)return null;
-  const b=present.get(id);if(chance(world,a,b,900000)>=C.offerShare*readiness(world,a,id))return null;
+  const b=present.get(id);if(chance(world,a,b,900000)>=(id===advised?ADVICE_RULES.peaceOffer:C.offerShare*readiness(world,a,id)))return null;
   const helper=mediator(world,a,b,present),yes=chance(world,b,a,1000000)<readiness(world,b,a.id)+(helper?C.mediatorHelp:0);
+  if(id===advised)madePeace(world,a,yes);
   if(!yes){world.culture.rebuffed++;change(world,a,id,{resentment:.05});feel(world,a,'sadness',.05,'rebuffed',id);return {with:id,yes};}
   world.culture.madeUp++;if(helper)world.culture.mediated++;
   for(const [x,y] of [[a,b],[b,a]]){

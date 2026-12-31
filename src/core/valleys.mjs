@@ -24,6 +24,7 @@ import {childOutlook,householdCensus,householdProjection} from './household.mjs'
 import {workCapacity,travelToCamp} from './subsistence.mjs';
 import {kin} from './population.mjs';
 import {visited} from './culture.mjs';
+import {adviceMargin,moveFloor,planOf,looked} from './advice.mjs';
 import {liking,exchangeNews,inclination,noteMove,meet,misses,pullToStay} from './mind.mjs';
 
 export const VALLEY_RULES=Object.freeze({
@@ -97,7 +98,9 @@ function reach(world,n,scout){
 const livingAt=(world,n)=>(world.valleys.entered?.humans??world.humans).filter(h=>h.valley===n&&isAlive(h));
 
 const spare=(world,h)=>workCapacity(world,h)-h.subsistence.workHours-h.subsistence.travelHours-2*travelToCamp(world,h);
-const canGo=(world,h)=>isAlive(h)&&!h.target&&h.needs.intent==='auto'&&age(world,h)>=18&&h.biology.health>=R.minHealth&&!isSymptomatic(h)&&!(h.demography.pregnancy&&h.demography.pregnancy.dueDay-world.ecology.day<R.dueSoonDays);
+/** Grown, well and not close to giving birth: could make the trip some day soon. */
+export const fitToTravel=(world,h)=>isAlive(h)&&age(world,h)>=18&&h.biology.health>=R.minHealth&&!isSymptomatic(h)&&!(h.demography.pregnancy&&h.demography.pregnancy.dueDay-world.ecology.day<R.dueSoonDays);
+const canGo=(world,h)=>!h.target&&h.needs.intent==='auto'&&fitToTravel(world,h);
 const hasTime=(world,h)=>spare(world,h)>=tripHours+R.lookHours;
 /** One paid day trip. The visitor walks a few places near the stream and brings
  * back an estimate and a head count, which the whole camp then talks about. */
@@ -136,16 +139,22 @@ export function considerValleys(world){
   const e=world.ecology,here=s.here,day=e.day,sides=[here-1,here+1],news=s.news[here]??{};
   const usual=e.lastDay&&e.lastDay.energyDemandKcal>0;if(!usual)return;
   const adults=world.humans.filter(h=>canGo(world,h)).sort(byId);
+  let doubters=[];
+  // Phase I: someone who took the assistant's advice to look goes when they have a free day.
+  if(world.regionalAdvice)for(const h of adults){const p=planOf(world,h,'scout');if(p&&sides.includes(p.to)&&hasTime(world,h)&&visitValley(world,h,p.to))looked(world,h,prospect(world,p.to)>1);}
   // Nobody looks past the valley's edge while there is still ground here unseen.
   if(day%R.considerEveryDays===0&&adults.length&&e.knownPatches.length===e.patches.length){
     const census=householdCensus(world),projections=new Map(),view=h=>{if(!projections.has(h.clanId))projections.set(h.clanId,householdProjection(world,h.clanId,census));return childOutlook(world,h,projections.get(h.clanId));};
     // Only people who have seen a whole year here and doubt that this land can carry them look elsewhere.
-    const doubters=adults.filter(h=>{const o=view(h);return h.outlook.land.last!==null&&o.landSecurity!==null&&o.landSecurity<o.needed;}).sort((a,b)=>a.outlook.caution-b.outlook.caution||byId(a,b));
+    doubters=adults.filter(h=>{const o=view(h);return h.outlook.land.last!==null&&o.landSecurity!==null&&o.landSecurity<o.needed;}).sort((a,b)=>a.outlook.caution-b.outlook.caution||byId(a,b));
     if(doubters.length){
       const unseen=sides.filter(n=>!news[n]||day-news[n].day>=R.staleDays).sort((a,b)=>(news[a]?.day??-1)-(news[b]?.day??-1)||Math.abs(a)-Math.abs(b)||b-a)[0];
       if(unseen!==undefined){const scout=doubters.find(h=>hasTime(world,h));if(scout)visitValley(world,scout,unseen);}
       if(day%365>=R.setOutFirst&&day%365<=R.setOutLast)chooseToMove(world,doubters);
     }
+  }
+  if(world.regionalAdvice&&day%R.considerEveryDays===0&&day%365>=R.setOutFirst&&day%365<=R.setOutLast)for(const n of sides){
+    const movers=adults.filter(h=>planOf(world,h,'move')?.to===n);if(movers.length)chooseToMove(world,[...new Set([...movers,...doubters])],n);
   }
   // The last grown person in a camp goes to live with people they know next door.
   if(day%R.considerEveryDays===0&&adults.length===1&&world.humans.filter(h=>isAlive(h)&&age(world,h)>=18).length===1&&!s.moving.some(m=>m.from===here)){
@@ -177,13 +186,19 @@ function rememberedPlants(world){
   for(const p of e.patches){const seen=e.observed[p.id];if(seen&&seen.wildKg!==null){kg+=seen.wildKg;area+=p.landM2;}}
   return area?kg/area:0;
 }
+/** What moving next door would mean for one more person's share of the plants, against
+ * staying, as far as this camp knows; null if nobody has looked. */
+export function prospect(world,n){
+  const seen=world.valleys.news[world.valleys.here]?.[n],plants=rememberedPlants(world);if(!seen||!(plants>0))return null;
+  return seen.plantsM2/(seen.people+1)/(plants/Math.max(1,world.humans.filter(isAlive).length));
+}
 /** Every adult weighs their own likely share there against their share here, given
  * who has already said they will go. The first to go make staying better for the
  * rest, so a camp divides rather than emptying. Parents of a child under 18 go
  * together or not at all. */
-function chooseToMove(world,doubters){
+function chooseToMove(world,doubters,only=null){
   const s=world.valleys,here=s.here,day=world.ecology.day,news=s.news[here]??{},plantsHere=rememberedPlants(world),living=world.humans.filter(isAlive).length;
-  const choices=[here-1,here+1].filter(n=>news[n]&&day-news[n].day<=R.forgetDays).sort((a,b)=>news[b].plantsM2/(news[b].people+1)-news[a].plantsM2/(news[a].people+1)||b-a);
+  const choices=(only===null?[here-1,here+1]:[only]).filter(n=>news[n]&&day-news[n].day<=R.forgetDays).sort((a,b)=>news[b].plantsM2/(news[b].people+1)-news[a].plantsM2/(news[a].people+1)||b-a);
   if(!choices.length||!(plantsHere>0))return;
   const n=choices[0],there=news[n].plantsM2,going=leaving(world),party=new Set(),willing=new Set(doubters);
   let adults=0;
@@ -192,7 +207,7 @@ function chooseToMove(world,doubters){
     const unit=household(world,h),grown=unit.filter(x=>age(world,x)>=18);
     if(unit.some(x=>going.has(x.id)||party.has(x))||!grown.every(x=>willing.has(x)))continue;
     const share=there/(news[n].people+party.size+unit.length),now=plantsHere/Math.max(1,living-party.size);
-    if(!grown.every(x=>share>now*(1+Math.max(0,R.baseMargin+R.cautionMargin*x.outlook.caution+pullToStay(world,x,(id,t)=>t.at===n||going.has(id)||[...party,...unit].some(p=>p.id===id),news[n].people>0)))))continue;
+    if(!grown.every(x=>share>now*(1+Math.max(moveFloor(world,x,n),adviceMargin(world,x,n)+R.baseMargin+R.cautionMargin*x.outlook.caution+pullToStay(world,x,(id,t)=>t.at===n||going.has(id)||[...party,...unit].some(p=>p.id===id),news[n].people>0)))))continue;
     for(const x of unit)party.add(x);adults+=grown.length;
   }
   if(adults>=(news[n].people>0?1:R.minPioneers))s.moving.push({from:here,to:n,ids:[...party].sort(byId).map(h=>h.id)});

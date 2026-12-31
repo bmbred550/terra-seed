@@ -19,12 +19,13 @@ import {initialAgriculture,validAgriculture,updateAgriculture,enableMethod} from
 import {initialOutlook,validOutlook} from './household.mjs';
 import {initialMind,initialMinds,validMind,validMinds,updateMinds,mourn} from './mind.mjs';
 import {initialCultureCounts,validCultureCounts} from './culture.mjs';
+import {initialAdvice,initialAdviceWorld,validAdvice,validAdviceWorld,updateAdvice,suggest} from './advice.mjs';
 import {motionIndex} from './motion-index.mjs';
 import {configureChannelCell,isStreamCoordinate,isChannelCell} from './hydrology.mjs';
 import {initialAdaptation,validAdaptation,updateThermalAdaptation} from './adaptation.mjs';
 import {initialImmuneHistory,validImmuneHistory} from './disease-state.mjs';
 import {initialEpidemiology,validEpidemiology,recordDiseaseDeath,seedContactOutbreak,updateDisease} from './disease.mjs';
-export const SCHEMA_VERSION = 20;
+export const SCHEMA_VERSION = 21;
 export const TICK_SECONDS = 0.25;
 export const ECOLOGY_INTERVAL = 240; // one simulated minute
 export const HUMAN_RADIUS_M = 0.135; // symbolic marker, not anatomical scale
@@ -63,7 +64,7 @@ export function createWorld({seed=20261230,width=1,length=1,topology='hex',river
   if(river)configureRiver(cells[1]);
   const grid={kind:topology,columns:width,rows:length,tileAreaM2:TILE_AREA_M2};
   const positions=topology==='hex'?[[river?.36:.32,.44],[.75,.44],[.54,.84]]:[[.22,.24],[.76,.24],[.48,.76]];
-  const s={schemaVersion:SCHEMA_VERSION, regionalBiology:false, regionalAdaptation:false, regionalDisease:false, regionalAgriculture:false, regionalKnowledge:false, regionalEcologyRefinement:false, regionalDemography:false, regionalLearning:false, regionalPsychology:false, regionalCulture:false, sensitivity:null, valleys:null, minds:null, culture:null, knowledge:null, epidemiology:null, territory:null, ecology:null, population:null, agriculture:null, seed, lifeEvents,rngState:seed, tick:0, nextEventId:1, grid, dimensions:gridDimensions(topology,width,length), climate:{temperatureC:18,rainMmPerHour:0,sunlight:0.75}, cells, humans:positions.map(([x,z],i)=>({id:'human:'+(i+1),name:'Human 0'+(i+1),clanId:'clan:1',position:point(x,z),radiusM:HUMAN_RADIUS_M,target:null})), clans:[{id:'clan:1',name:'First clan'}], events:[]};
+  const s={schemaVersion:SCHEMA_VERSION, regionalBiology:false, regionalAdaptation:false, regionalDisease:false, regionalAgriculture:false, regionalKnowledge:false, regionalEcologyRefinement:false, regionalDemography:false, regionalLearning:false, regionalPsychology:false, regionalCulture:false, regionalAdvice:false, sensitivity:null, valleys:null, minds:null, culture:null, advice:null, knowledge:null, epidemiology:null, territory:null, ecology:null, population:null, agriculture:null, seed, lifeEvents,rngState:seed, tick:0, nextEventId:1, grid, dimensions:gridDimensions(topology,width,length), climate:{temperatureC:18,rainMmPerHour:0,sunlight:0.75}, cells, humans:positions.map(([x,z],i)=>({id:'human:'+(i+1),name:'Human 0'+(i+1),clanId:'clan:1',position:point(x,z),radiusM:HUMAN_RADIUS_M,target:null})), clans:[{id:'clan:1',name:'First clan'}], events:[]};
   for(const h of s.humans){h.needs=initialNeeds(h.id);h.biology=initialBiology();if(lifeEvents){h.biology.ageAtStartYears=20+(Number(h.id.split(':')[1])-1)*15;h.biology.ageReferenceTick=0;}}
   event(s,'world.created',{seed}); return s;
 }
@@ -82,11 +83,11 @@ function validSensitivity(s,regionalLearning){
     (s.wildRegrowth===undefined||inRange(s.wildRegrowth,.1,4))&&(s.peakShare===undefined||inRange(s.peakShare,.05,1))&&(s.digLoss===undefined||inRange(s.digLoss,0,1))&&(s.reserve===undefined||inRange(s.reserve,0,20));
 }
 /** Opt-in regional ecology, biology, adaptation and disease modes; legacy/E0 fixtures retain their semantics. */
-export function createLivingWorld({seed=20261230,lifeEvents=true,reproduction=false,agricultureExperiment=false,refined=false,regionalBiology=false,regionalAdaptation=false,regionalDisease=false,regionalAgriculture=false,regionalKnowledge=false,regionalEcologyRefinement=false,regionalDemography=false,regionalLearning=false,regionalPsychology=false,regionalCulture=false,outbreakExperiment=false,community=false,sensitivity=null}={}){
-  if([lifeEvents,reproduction,agricultureExperiment,refined,regionalBiology,regionalAdaptation,regionalDisease,regionalAgriculture,regionalKnowledge,regionalEcologyRefinement,regionalDemography,regionalLearning,regionalPsychology,regionalCulture,outbreakExperiment,community].some(v=>typeof v!=='boolean')||regionalBiology&&!refined||regionalAdaptation&&!regionalBiology||regionalDisease&&!regionalAdaptation||regionalAgriculture&&!regionalDisease||regionalKnowledge&&!regionalAgriculture||regionalEcologyRefinement&&!regionalKnowledge||regionalDemography&&!regionalEcologyRefinement||regionalLearning&&!regionalDemography||regionalPsychology&&!regionalLearning||regionalCulture&&!regionalPsychology||regionalKnowledge&&agricultureExperiment||outbreakExperiment&&!regionalDisease||community&&!regionalDemography)throw new RangeError('Invalid scenario options');
+export function createLivingWorld({seed=20261230,lifeEvents=true,reproduction=false,agricultureExperiment=false,refined=false,regionalBiology=false,regionalAdaptation=false,regionalDisease=false,regionalAgriculture=false,regionalKnowledge=false,regionalEcologyRefinement=false,regionalDemography=false,regionalLearning=false,regionalPsychology=false,regionalCulture=false,regionalAdvice=false,outbreakExperiment=false,community=false,sensitivity=null}={}){
+  if([lifeEvents,reproduction,agricultureExperiment,refined,regionalBiology,regionalAdaptation,regionalDisease,regionalAgriculture,regionalKnowledge,regionalEcologyRefinement,regionalDemography,regionalLearning,regionalPsychology,regionalCulture,regionalAdvice,outbreakExperiment,community].some(v=>typeof v!=='boolean')||regionalAdvice&&!regionalCulture||regionalBiology&&!refined||regionalAdaptation&&!regionalBiology||regionalDisease&&!regionalAdaptation||regionalAgriculture&&!regionalDisease||regionalKnowledge&&!regionalAgriculture||regionalEcologyRefinement&&!regionalKnowledge||regionalDemography&&!regionalEcologyRefinement||regionalLearning&&!regionalDemography||regionalPsychology&&!regionalLearning||regionalCulture&&!regionalPsychology||regionalKnowledge&&agricultureExperiment||outbreakExperiment&&!regionalDisease||community&&!regionalDemography)throw new RangeError('Invalid scenario options');
   if(!validSensitivity(sensitivity,regionalLearning))throw new RangeError('Invalid sensitivity options');
   const world=createEcologyTestWorld({seed});world.sensitivity=sensitivity&&{...sensitivity};
-  world.lifeEvents=lifeEvents;world.regionalBiology=regionalBiology;world.regionalAdaptation=regionalAdaptation;world.regionalDisease=regionalDisease;world.regionalAgriculture=regionalAgriculture;world.regionalKnowledge=regionalKnowledge;world.regionalEcologyRefinement=regionalEcologyRefinement;world.regionalDemography=regionalDemography;world.regionalLearning=regionalLearning;world.regionalPsychology=regionalPsychology;world.minds=regionalPsychology?initialMinds():null;world.regionalCulture=regionalCulture;world.culture=regionalCulture?initialCultureCounts():null;world.knowledge=regionalKnowledge?initialKnowledge(regionalLearning):null;
+  world.lifeEvents=lifeEvents;world.regionalBiology=regionalBiology;world.regionalAdaptation=regionalAdaptation;world.regionalDisease=regionalDisease;world.regionalAgriculture=regionalAgriculture;world.regionalKnowledge=regionalKnowledge;world.regionalEcologyRefinement=regionalEcologyRefinement;world.regionalDemography=regionalDemography;world.regionalLearning=regionalLearning;world.regionalPsychology=regionalPsychology;world.minds=regionalPsychology?initialMinds():null;world.regionalCulture=regionalCulture;world.culture=regionalCulture?initialCultureCounts():null;world.regionalAdvice=regionalAdvice;world.advice=regionalAdvice?initialAdviceWorld():null;world.knowledge=regionalKnowledge?initialKnowledge(regionalLearning):null;
   world.climate.rainMmPerHour=.10;
   // No hidden starter food: this new scenario uses explicit regional plant pools.
   for(const c of world.cells){c.supplies.foodKg=0;if(!c.river)c.supplies.drinkingWaterL=0;}
@@ -106,6 +107,7 @@ export function createLivingWorld({seed=20261230,lifeEvents=true,reproduction=fa
     if(regionalDemography)h.outlook=initialOutlook(seed,h.id,regionalLearning);
     if(regionalLearning)h.valley=0;
     if(regionalPsychology)h.mind=initialMind(regionalCulture);
+    if(regionalAdvice)h.advice=initialAdvice(seed,h.id);
     // Only NEW scenario founders receive explicit demographic roles/preferences.
     h.demography=initialDemography(i===0?'gestational':'sperm',i<2);
   }
@@ -148,16 +150,26 @@ export function dispatch(state,action){
   if(!action||typeof action!=='object')return {ok:false,reason:'Invalid action.'};
   if(!state.valleys?.list.length)return dispatchHere(state,action);
   // People act among those in their own valley; land is named with its valley.
-  const n=action.type==='world.expand'?0:String(action.type).startsWith('human.')?state.humans.find(h=>h.id===action.id)?.valley??0:action.valley??0;
+  const n=action.type==='world.expand'?0:String(action.type).startsWith('human.')||action.type==='advice.suggest'&&action.id!=null?state.humans.find(h=>h.id===action.id)?.valley??0:action.valley??0;
   if(n!==0&&!state.valleys.list.some(v=>v.n===n))return {ok:false,reason:'Unknown valley.'};
   return withValley(state,n,()=>dispatchHere(state,action));
 }
+// With an assistant, people decide where they walk and what they do, and nobody waters the land by hand.
+const ORDERS=new Set(['human.move','human.intent','human.stop','land.water','land.trim']);
 function dispatchHere(state,action){
+  if(state.regionalAdvice&&ORDERS.has(action.type))return {ok:false,reason:'You can only suggest. People decide for themselves.'};
   switch(action.type){
     case 'world.expand':{
       const {columns,rows}=action;
       if(!integer(columns)||!integer(rows)||columns<state.grid.columns||rows<state.grid.rows||columns*rows>MAX_DENSE_CELLS)return {ok:false,reason:'Invalid grid expansion.'};
       expandWorld(state,columns,rows);return {ok:true};
+    }
+    case 'advice.suggest':{
+      const {id=null,topic,side=null,about=null,method=null,target}=action;
+      if(topic==='walk'){const v=validateMove(state,id,target);if(!v.ok)return v;}
+      const said=suggest(state,{id,topic,side,about,method});if(!said.ok)return said;
+      if(topic==='walk'&&said.yes)state.humans.find(h=>h.id===id).target=point(target.x,target.z);
+      event(state,'advice.given',{topic,...(id?{entityId:id}:{}),yes:said.yes,no:said.no+said.cannot});return said;
     }
     case 'human.move': {
       const h=state.humans.find(e=>e.id===action.id);
@@ -266,6 +278,7 @@ function dayHere(s){
   updateLifeEvents(s,event,weather);
   updateThermalAdaptation(s,weather);
   updateMinds(s);
+  updateAdvice(s);
   updateDemography(s,event);
 }
 function livingDay(s){
@@ -386,7 +399,9 @@ export function deserialize(json){
   if(s?.schemaVersion===18){s.regionalPsychology=false;s.minds=null;s.schemaVersion=19;}
   // v0.6.0: making up, hearsay and shared beliefs.
   if(s?.schemaVersion===19){s.regionalCulture=false;s.culture=null;s.schemaVersion=20;}
-  if(!s||s.schemaVersion!==SCHEMA_VERSION||!validSensitivity(s.sensitivity,s.regionalLearning)||typeof s.regionalCulture!=='boolean'||s.regionalCulture&&!s.regionalPsychology||typeof s.regionalPsychology!=='boolean'||s.regionalPsychology&&!s.regionalLearning||typeof s.regionalLearning!=='boolean'||s.regionalLearning&&!s.regionalDemography||typeof s.regionalDemography!=='boolean'||s.regionalDemography&&!s.regionalEcologyRefinement||typeof s.regionalEcologyRefinement!=='boolean'||s.regionalEcologyRefinement&&!s.regionalKnowledge||typeof s.regionalKnowledge!=='boolean'||s.regionalKnowledge&&!s.regionalAgriculture||typeof s.regionalAgriculture!=='boolean'||s.regionalAgriculture&&!s.regionalDisease||typeof s.regionalDisease!=='boolean'||s.regionalDisease&&!s.regionalAdaptation||typeof s.regionalAdaptation!=='boolean'||s.regionalAdaptation&&!s.regionalBiology||typeof s.regionalBiology!=='boolean'||s.regionalBiology&&!s.ecology?.hydrology||typeof s.lifeEvents!=='boolean'||!integer(s.rngState)||s.rngState<0||s.rngState>0xffffffff)throw new Error('Unsupported world schema');
+  // v0.7.0: the player as an assistant whose suggestions people weigh.
+  if(s?.schemaVersion===20){s.regionalAdvice=false;s.advice=null;s.schemaVersion=21;}
+  if(!s||s.schemaVersion!==SCHEMA_VERSION||typeof s.regionalAdvice!=='boolean'||s.regionalAdvice&&!s.regionalCulture||!validSensitivity(s.sensitivity,s.regionalLearning)||typeof s.regionalCulture!=='boolean'||s.regionalCulture&&!s.regionalPsychology||typeof s.regionalPsychology!=='boolean'||s.regionalPsychology&&!s.regionalLearning||typeof s.regionalLearning!=='boolean'||s.regionalLearning&&!s.regionalDemography||typeof s.regionalDemography!=='boolean'||s.regionalDemography&&!s.regionalEcologyRefinement||typeof s.regionalEcologyRefinement!=='boolean'||s.regionalEcologyRefinement&&!s.regionalKnowledge||typeof s.regionalKnowledge!=='boolean'||s.regionalKnowledge&&!s.regionalAgriculture||typeof s.regionalAgriculture!=='boolean'||s.regionalAgriculture&&!s.regionalDisease||typeof s.regionalDisease!=='boolean'||s.regionalDisease&&!s.regionalAdaptation||typeof s.regionalAdaptation!=='boolean'||s.regionalAdaptation&&!s.regionalBiology||typeof s.regionalBiology!=='boolean'||s.regionalBiology&&!s.ecology?.hydrology||typeof s.lifeEvents!=='boolean'||!integer(s.rngState)||s.rngState<0||s.rngState>0xffffffff)throw new Error('Unsupported world schema');
   const d=s.dimensions,g=s.grid;
   if(!g||!['hex','square'].includes(g.kind)||!integer(g.columns)||!integer(g.rows)||g.columns<1||g.rows<1||g.columns*g.rows>MAX_DENSE_CELLS||g.tileAreaM2!==TILE_AREA_M2)throw new Error('Invalid grid');
   if(!validTerritory(s.territory,g))throw new Error('Invalid territory');
@@ -406,7 +421,7 @@ export function deserialize(json){
   if(!Array.isArray(s.clans)||!Array.isArray(s.humans)||!Array.isArray(s.events)||s.events.length>200)throw new Error('Invalid entities or events');
   const clanIds=new Set();for(const c of s.clans){if(!c||typeof c.id!=='string'||!c.id||typeof c.name!=='string'||clanIds.has(c.id))throw new Error('Invalid clan');clanIds.add(c.id);}
   const humanIds=new Set();for(const h of s.humans){if(!h||typeof h.id!=='string'||!h.id||typeof h.name!=='string'||humanIds.has(h.id)||!clanIds.has(h.clanId)||!inRange(h.radiusM,.01,d.skyHeightM/2)||!validNeeds(h.needs)||!validBiology(h.biology,s.tick,s.regionalBiology,s.regionalDisease)||(s.regionalDisease?!validImmuneHistory(h.immuneHistory,s.ecology?.day):h.immuneHistory!==undefined)||(s.regionalAdaptation?(!validAdaptation(h.adaptation,s.ecology?.day,h.subsistence?.workHours)||isAlive(h)&&h.adaptation.thermal.day!==s.ecology.day):h.adaptation!==undefined)||(!isAlive(h)&&h.target!==null)||!validCenter(s,h.position,h.radiusM)||(h.target!==null&&!validCenter(s,h.target,h.radiusM)))throw new Error('Invalid human');humanIds.add(h.id);}
-  if(!validValleys(s)||!validPopulation(s)||!validEpidemiology(s)||s.ecology&&!s.humans.every(h=>validSubsistence(h.subsistence,s.regionalAgriculture))||!s.humans.every(h=>validLearning(h,s))||!s.humans.every(h=>validOutlook(h,s))||!s.humans.every(h=>validMind(h,s))||!validMinds(s)||!validCultureCounts(s))throw new Error('Invalid regional simulation');
+  if(!validValleys(s)||!validPopulation(s)||!validEpidemiology(s)||s.ecology&&!s.humans.every(h=>validSubsistence(h.subsistence,s.regionalAgriculture))||!s.humans.every(h=>validLearning(h,s))||!s.humans.every(h=>validOutlook(h,s))||!s.humans.every(h=>validMind(h,s))||!validMinds(s)||!validCultureCounts(s)||!s.humans.every(h=>validAdvice(h,s))||!validAdviceWorld(s))throw new Error('Invalid regional simulation');
   const placeValid=()=>{
     if(!validEcology(s)||!validAgriculture(s)||!validKnowledge(s))throw new Error('Invalid regional simulation');
     if(s.ecology){
