@@ -1,3 +1,4 @@
+import {initialLearning} from './knowledge-state.mjs';
 /** E8 exact person accounting and bounded historical retention; E9 conditional,
  * abstract, voluntary reproduction. No player command to force interactions. */
 import {initialImmuneHistory} from './disease-state.mjs';
@@ -114,7 +115,7 @@ export function updateDemography(world,emit){
     const position=birthPosition(world,h,.08);if(!position)continue;
     const id='human:'+p.nextHumanId++,role=nextRandom(world)<.5?'gestational':'sperm';
     const child={id,name:'Human '+id.split(':')[1],clanId:h.clanId,position,radiusM:.08,target:null,needs:initialNeeds(id),
-      biology:{...initialBiology(),ageAtStartYears:0,ageReferenceTick:world.tick,...(world.regionalBiology?{nutrition:initialNutrition()}:{})},subsistence:initialSubsistence(world.regionalAgriculture),...(world.regionalAdaptation?{adaptation:initialAdaptation(day)}:{}),...(world.regionalDisease?{immuneHistory:initialImmuneHistory()}:{}),
+      biology:{...initialBiology(),ageAtStartYears:0,ageReferenceTick:world.tick,...(world.regionalBiology?{nutrition:initialNutrition()}:{})},subsistence:initialSubsistence(world.regionalAgriculture),...(world.regionalAdaptation?{adaptation:initialAdaptation(day)}:{}),...(world.regionalDisease?{immuneHistory:initialImmuneHistory()}:{}),...(world.regionalKnowledge?{learning:initialLearning(day)}:{}),
       demography:{...initialDemography(role,false,[h.id,g.partnerId]),preferenceSet:false}};
     world.humans.push(child);p.births++;h.demography.pregnancy=null;h.demography.lastBirthDay=day;
     emit(world,'human.born',{entityId:id});

@@ -60,3 +60,7 @@ Implemented [ECOLOGY_REFINEMENT.md](ECOLOGY_REFINEMENT.md). Next: empirical and 
 ## v0.4.5 — Phase E scoped implementation, Founding Community gate open
 
 [PHASE_E_AGRICULTURE.md](PHASE_E_AGRICULTURE.md) implements seasonal land/seed/crop transactions, paid dry-grain storage and pooled care/production time; old scenarios stay compatible. Two of three ten-year farm controls survive, including original seed 20261230 with zero modeled shortfalls; its extended trial still collapses. Next prioritize a narrow Phase G capability/learning and transfer seam for production and validated material tools, and Phase F care/demographic refinement as prerequisites warrant. Do not confuse scoped Phase E completion with multi-generation sustainability.
+
+## v0.4.6 — G1 discovery and transmission implemented
+
+[PHASE_G1_KNOWLEDGE.md](PHASE_G1_KNOWLEDGE.md) implements authentic seed/fiber experiments, individual knowledge, paid teaching and slow practical proficiency for the two currently supported methods; G1 ordinary worlds receive no experimental grant. E agriculture can now emerge and survive original inventor death through taught successors. The ten-year trial improvements are real but extended starvation shows the Founding Community gate remains open. Next scoped priority: E/F labor and sustainable production/care/demography refinement with genuine material tool access and appropriate voluntary willingness seams; further G belief and knowledge categories only where mechanics warrant.

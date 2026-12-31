@@ -1,3 +1,4 @@
+import {recordPlantStudy} from './knowledge-state.mjs';
 /** E4 daily camp excursion, finite production transaction and nutrition.
  * Times and nutrient targets are game hypotheses; not dietary recommendations. */
 import {allocateCare} from './care.mjs';
@@ -72,7 +73,7 @@ export function gather(world,h,p,kind,hours,{reserveCount=0}={}){
     if(!p.herbivores){p.detritusKg+=p.herbivoreRecruitment*.8;p.herbivoreRecruitment=0;}
   }else{got=Math.min(p[key],hours*rate,storeRoom(e));p[key]-=got;}
   h.subsistence.workHours+=hours;h.subsistence.travelHours+=travelToPatch(world,h,p);h.subsistence.lastPatchId=p.id;
-  if(kind!=='meat')recordLandPractice(world,h,p,hours);
+  if(kind!=='meat'){recordLandPractice(world,h,p,hours);recordPlantStudy(world,h,kind,hours,got);}
   e.store[kind]+=got;e.ledger.harvestedKg+=got;e.metrics.harvestKg+=got;observed(e,p);
   return {ok:true,harvestedKg:got};
 }

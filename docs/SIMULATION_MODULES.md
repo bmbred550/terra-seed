@@ -105,3 +105,6 @@ Phases B–D now have scoped regional implementations in [PHASE_B_REGIONAL_BIOLO
 
 
 Phase E now has a scoped implementation: [PHASE_E_AGRICULTURE.md](PHASE_E_AGRICULTURE.md) covers seasonal fields, finite cultivation and paid storage, protected planting inputs and exact pooled care time. Ordinary discovery and tool infrastructure require a dedicated Phase G slice; the Founding Community viability gate remains open.
+
+
+G1 is implemented in v0.4.6: [PHASE_G1_KNOWLEDGE.md](PHASE_G1_KNOWLEDGE.md). Distinct individual method, skill, observations, physical inputs and contextual adaptation replace experimental grants for two methods in the new mode. Beliefs and complex tool chains remain unimplemented; no change to earlier reproductive or psychological policy. The first viable-community gate remains open.

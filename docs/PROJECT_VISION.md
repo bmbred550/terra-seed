@@ -1,6 +1,6 @@
 # Terra Seed — project vision, delivery plan and agent handover
 
-**Current release:** 2026-12-31, v0.4.5 / schema v12 / [main](https://github.com/bmbred550/terra-seed/tree/main). This is a strategic overview and entry point for developers, not a second competing implementation roadmap. [ROADMAP.md](ROADMAP.md) owns the detailed delivery history and next scoped milestones; [PROJECT_STATUS.md](PROJECT_STATUS.md) owns release evidence. Update the baseline, status and next priorities in this document when a milestone changes. Detailed contracts and owner decisions take precedence over this summary. Proposed future scopes and numerical targets require review; this document does not authorize implementing them all.
+**Current release:** 2026-12-31, v0.4.6 / schema v13 / [main](https://github.com/bmbred550/terra-seed/tree/main). This is a strategic overview and entry point for developers, not a second competing implementation roadmap. [ROADMAP.md](ROADMAP.md) owns the detailed delivery history and next scoped milestones; [PROJECT_STATUS.md](PROJECT_STATUS.md) owns release evidence. Update the baseline, status and next priorities in this document when a milestone changes. Detailed contracts and owner decisions take precedence over this summary. Proposed future scopes and numerical targets require review; this document does not authorize implementing them all.
 
 ## 1. Vision
 
@@ -21,7 +21,7 @@ Development stages are not in-game historical ages. Agriculture, culture, techno
 
 Causal loop: canonical geography/weather → finite ecological stocks and opportunities → observation and local familiarity → needs, health, ability and willingness → validated action and paid time/input use → actual production or interaction → consumption, experience, relationships and demographic feedback. Preserve the present daily scheduler unless a separately approved and tested change modifies it. See [ARCHITECTURE.md](ARCHITECTURE.md), [HUMAN_SIMULATION.md](HUMAN_SIMULATION.md) and [SIMULATION_MODULES.md](SIMULATION_MODULES.md).
 
-## 3. What is implemented at the v0.4.5 baseline
+## 3. What is implemented at the v0.4.6 baseline
 
 | Domain | Status | Evidence / remaining boundary |
 |---|---|---|
@@ -33,14 +33,14 @@ Causal loop: canonical geography/weather → finite ecological stocks and opport
 | Phase D: disease/age | Completed scoped disease milestone v0.4.4 | Fictional environmental and source-dependent contact illness, incubation/symptoms, susceptibility, gradual progression, temporary condition-specific protection, work/motion/fertility effects, exact case ledger. No real pathogen, treatment, full age/medical model or spontaneous epidemic. [Phase D](PHASE_D_DISEASE.md) |
 | Phase E: agriculture | Scoped implementation v0.4.5 | Seasonal hand crop, distinct natural/accessible/used land, paid storage bins, protected/emergency seed reserve and paid care/allocation. Explicit method grant only. 2/3 ten-year farm trials survive; multi-generation gate open. [Phase E](PHASE_E_AGRICULTURE.md) |
 | Phase F: reproduction and population | Experimental | Mutually willing eligible adult conception, gestation and new identity, dependent work cost, exact population ledger and selective retention. Care/food feedback needs refinement, migration and full social/demographic mechanics absent. |
-| Phase G: knowledge, skills, beliefs, technology | Design | Local observation and contextual adaptation are precursors, not a general discovery/teaching/skill/belief engine. |
+| Phase G: knowledge, skills, beliefs, technology | G1 scoped implementation v0.4.6 | Individual evidence-based cultivation and woven-storage discovery, paid teaching and slow distinct proficiency. No global grant, copied newborn knowledge or general beliefs/tool economy. [Phase G1](PHASE_G1_KNOWLEDGE.md) |
 | Phase H: psychology and relationships | Design | Distinct emotions, satisfaction, sparse directed attachment/trust and consent; no runtime psychology yet. [Psychology](PSYCHOLOGY_RELATIONSHIPS.md) |
 | Phase I: leadership and institutions | Design / deferred | No functioning economy, government, law, polity, diplomacy or rival-community simulation yet. |
-| Persistence / performance / UI | Working foundation, constrained | Explicit migrations through schema v12, chunked atomic IndexedDB adapter, transient local indexes, deterministic headless tests; browser/WebGL/mobile performance not verified. Human spheres are placeholders. |
+| Persistence / performance / UI | Working foundation, constrained | Explicit migrations through schema v13, chunked atomic IndexedDB adapter, transient local indexes, deterministic headless tests; browser/WebGL/mobile performance not verified. Human spheres are placeholders. |
 
 Reported release verification (not a new rerun for this documentation change): **124 passing Node tests**, 12 Phase D trials completed and validated after save/load, older B/C/refined ecology trial outputs exactly preserved. Three 10-year supplied controls maintained three founders with no modeled calorie/protein/fat/water shortfall person-days (births/life events disabled). Three 3-year birth/life-event trials had five living people each (two births, no deaths); environmental illness recovered. Contact controls distinguish source-dependent acquisition from isolated sources. The previous 30-year fixed-population refinement test is not a claim of multi-generational viability.
 
-## 4. Primary difficulty and Phase E delivery evidence
+## 4. Primary difficulty and Phase E/G1 delivery evidence
 
 The ten-year Phase D growing-population trial (seed 20261230) starts with three founders, records five births and eight starvation deaths, ends with zero living people, and has 280 calorie, 103 protein, 95 fat and zero water shortfall person-days. All 24 environmental cases recovered; zero disease deaths. Phase B/C extended controls also failed through food/labor pressure. This is a provisional model failure mode worth investigating, not evidence that humans, this geography or all real communities cannot survive.
 
@@ -57,7 +57,7 @@ Phase E now implements the bounded improvement described in [PHASE_E_AGRICULTURE
 | E-A5: G integration seam | Define stable IDs and pure capability queries for a small number of known methods, skills, tools and observations; retain genuine prerequisites, avoid a giant taxonomy or technology tree. Implement minimal Phase G slice if required for E, or retain clearly labeled experimental grants until approved. |
 | E-A6: acceptance | Run fixed-population controls, larger/longer growing-population and adverse-weather cases with/without method availability. Report age structure, care, labor, resource/nutrient balances, births/deaths, failures and save/replay. Demonstrate that a small community under explicitly feasible conditions can sustain itself for multiple generations, without requiring a particular growth curve. If still failing, report cause rather than forcing success. |
 
-The baseline was reproduced and the bounded E-A1–E-A6 trial delivered; E-A3 contains paid woven storage but not a generalized tool material system, E-A4 contains simplified paid care, and E-A5 retains experimental method grants. The E-A6 multi-generation gate remains unmet. Keep earlier scenarios selectable and their persisted behavior unchanged. If a required G or F/H capability is genuinely blocking E, build a narrow approved prerequisite instead of completing an entire phase unnecessarily.
+The baseline was reproduced and the bounded E-A1–E-A6 trial delivered; E-A3 contains paid woven storage but not a generalized tool material system, E-A4 contains simplified paid care, and E-A5 retains experimental method grants. The E-A6 multi-generation gate remains unmet. G1 now removes the experimental capability dependency for hand cultivation and woven storage: in two of three growing ten-year tests, 3 founders grow to 10 people without nutrient or water shortfalls and without a grant (706.6 / 735.0 kg crop harvest). In the original-seed 30-year extension all ten still starve by year 11. Taught successors continue producing after inventor death; 144 tests pass and 11 G1 trials complete. See [Phase G1 results](PHASE_G1_KNOWLEDGE.md). Keep earlier scenarios selectable and their persisted behavior unchanged. If a required G or F/H capability is genuinely blocking E, build a narrow approved prerequisite instead of completing an entire phase unnecessarily.
 
 ## 5. Long-term implementation map
 
@@ -97,4 +97,4 @@ The current stage is still the physical/living-human foundation. The next meanin
 5. Run `npm run check` and relevant scripted trials: `npm run ecology:refined-trials`, `npm run biology:trials`, `npm run adaptation:trials`, `npm run disease:trials`; benchmark with `npm run ecology:scale -- --disease` as applicable. Preserve old deterministic outputs where behavior is intentionally unchanged. Run real browser tests when available and state if unavailable. Avoid exposing debug grants as normal gameplay.
 6. Record measured results and any failing scenarios with reproduction commands, seed, duration, state and known limits. Update the detailed domain document, project status, roadmap and this overview's baseline/next step as appropriate. Commit cohesive scoped work, not unrelated features.
 
-For future agents: the owner wants the foundation correct before adding breadth. The most useful next task is a bounded Phase G method/skill/learning and transfer seam that allows ordinary production to emerge and persist, and Phase F/H care/willingness refinement driven by the remaining food/labor bottleneck. Preserve prior mechanisms and failure controls.
+For future agents: the owner wants the foundation correct before adding breadth. G1 has delivered the first emergence/transfer seam. Next address Phase E/F sustainable production, actual tools and age/labor/care feedback, with narrow G/H expansion as required by validated prerequisites. Preserve prior mechanisms and failure controls.

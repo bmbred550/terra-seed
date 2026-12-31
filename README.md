@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.4.5 — Phase E seasonal agriculture and care.**
+**Version 0.4.6 — Phase G1 individual discovery, skill and teaching.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
@@ -87,6 +87,11 @@ Select **Phase C (v0.4.3 rules)** to reproduce that milestone. Core opt-in: `cre
 Select **Phase D (v0.4.4 rules)** for the prior scenario. Select **Contact illness trial** to introduce one fictional incubating case; ordinary worlds have no fabricated contact infections. The human inspector shows condition, stage, severity, remaining days and condition-specific temporary protection. Thermal/land adaptation retains its previous slow pace. Use `npm run disease:trials` and `npm run ecology:scale -- --disease`. Schema v11 preserves previous saves and their rules. See [Phase D disease](docs/PHASE_D_DISEASE.md) for precise rules, results and limitations. No real pathogen, medical calibration or treatment mechanics.
 
 
-## Phase E seasonal agriculture and care v0.4.5 (current)
+## Phase E seasonal agriculture and care v0.4.5
 
-New worlds default to **Watershed ecology + Phase E** without automatic cultivation knowledge. Select **Growing agricultural clan (method grant)** for the explicit farm + birth + life-event trial, or **Agriculture trial (method grant)** to isolate agriculture. Inspect a human's care and sowable area; inspect the home patch for natural arable land, actual planting, seed reserve, bins and cumulative harvest. Grain is grown and stored through finite seasonal transactions, and earlier adaptation pace is unchanged. Run `npm run agriculture:trials` and `npm run ecology:scale -- --agriculture`. See [Phase E](docs/PHASE_E_AGRICULTURE.md)—two ten-year farm seeds survive, but the extended trial collapses. No claim of multi-generation viability or actual browser validation.
+Select **Phase E (v0.4.5 rules)** for the earlier no-grant subsistence control. Select **Growing agricultural clan (method grant)** for the explicit farm + birth + life-event trial, or **Agriculture trial (method grant)** to isolate agriculture. Inspect a human's care and sowable area; inspect the home patch for natural arable land, actual planting, seed reserve, bins and cumulative harvest. Grain is grown and stored through finite seasonal transactions, and earlier adaptation pace is unchanged. Run `npm run agriculture:trials` and `npm run ecology:scale -- --agriculture`. See [Phase E](docs/PHASE_E_AGRICULTURE.md)—two ten-year farm seeds survive, but the extended trial collapses. No claim of multi-generation viability or actual browser validation.
+
+
+## Phase G1 knowledge and skill v0.4.6 (current)
+
+New worlds default to **Emergent community + Phase G1** without starting method grants. Select **Knowledge trial (fixed population)** to isolate learning from births and random life events. Inspect learning progress, method provenance and distinct proficiency on the human, and field/bin state at the home patch. Cultivation requires genuine planted/observed/harvested evidence; woven storage requires real material construction; transfer requires paid co-present teaching. Phase E and historical method-grant farm cases remain selectable. Run `npm run knowledge:trials` and `npm run ecology:scale -- --knowledge`. [G1 contract and observed results](docs/PHASE_G1_KNOWLEDGE.md). No general beliefs, full tool economy or multigenerational viability claim.
