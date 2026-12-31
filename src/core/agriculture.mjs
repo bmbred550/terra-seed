@@ -9,6 +9,7 @@ import {landEfficiency,landFamiliarity,recordLandPractice,substrateWeights} from
 import {isAlive} from './biology.mjs';
 import {isMember} from './members.mjs';
 import {recordReturn} from './household.mjs';
+import {discovered} from './mind.mjs';
 import {workCapacity,travelToCamp,travelToPatch,needsFor} from './subsistence.mjs';
 import {tileAtPoint} from './grid.mjs';
 import {FOOD_TYPES,patchForCell,storeRoom,SMALL_ANIMAL_BODY_DRY_KG,SMALL_ANIMAL_EDIBLE_DRY_KG} from './ecology.mjs';
@@ -251,7 +252,7 @@ export function localExperimenter(world,h){
   return !!h&&isAlive(h)&&h.needs.intent==='auto'&&!h.target&&workCapacity(world,h)>0&&localPatch(world,h)===home(world)&&world.ecology.knownPatches.includes(home(world).id);
 }
 export const actualLearningActor=isMember;
-const grant=(world,h,id)=>{const m=h.learning.methods[id];m.learnedDay=world.ecology.day;m.source='experiment';world.knowledge.discoveries[id]++;return true;};
+const grant=(world,h,id)=>{const m=h.learning.methods[id];m.learnedDay=world.ecology.day;m.source='experiment';world.knowledge.discoveries[id]++;discovered(world,h);return true;};
 /** Grants nothing on request: the claim is checked against the experiment on
  * record, its own experimenter, today's paid work and what that person saw. Woven
  * storage has no record to point at, so only the weaving itself can grant it. */

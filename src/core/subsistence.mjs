@@ -4,6 +4,7 @@ import {recordPlantStudy} from './knowledge-state.mjs';
  * Times and nutrient targets are game hypotheses; not dietary recommendations. */
 import {allocateCare} from './care.mjs';
 import {productiveFraction,recordReturn,updateOutlooks,mealShares,reserveDays,huntsReserve} from './household.mjs';
+import {byReadiness,withdrawn} from './mind.mjs';
 import {releasePlantingSeed,plannedCropKg} from './farm-state.mjs';
 import {patchImpression,lookSpread,OBSERVATION_RULES} from './observation.mjs';
 import {diseaseWorkFactor} from './disease-state.mjs';
@@ -250,8 +251,8 @@ function sharedRequirements(people,requirements){
   for(const h of people){const r=requirements.get(h.id);energy+=r.energyKcal;proteinRatio=Math.max(proteinRatio,r.proteinKg/r.energyKcal);fatRatio=Math.max(fatRatio,r.fatKg/r.energyKcal);}
   return {energy,protein:energy*proteinRatio,fat:energy*fatRatio};
 }
-function refinedGathering(world,people,requirements){
-  const e=world.ecology,req=sharedRequirements(people,requirements);
+function refinedGathering(world,everyone,requirements){
+  const e=world.ecology,req=sharedRequirements(everyone,requirements),people=world.regionalPsychology?byReadiness(world,everyone):everyone;
   if(!req.energy)return;
   const days=world.regionalDemography?reserveDays(world,people):e.farming.bins?7:3;
   for(const h of people){
@@ -264,6 +265,7 @@ function refinedGathering(world,people,requirements){
       const meal=world.regionalLearning?mealToday(e,req):null,today=meal??nutrientStock(e.store,plannedCropKg(e));
       const urgent=today.energy<req.energy-1e-7||today.protein<req.protein-1e-7||today.fat<req.fat-1e-7;
       const crisis=urgent&&huntsReserve(world,h),tryPlan=emergency=>mixedPlan(world,h,req,1,emergency,crisis,meal);
+      if(!urgent&&withdrawn(world,h))break;
       let plan=urgent?tryPlan(false):mixedPlan(world,h,req,days);
       if(!plan&&urgent)plan=tryPlan(true);
       // G2 memories are rough, so a place already worked can seem to hold a last

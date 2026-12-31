@@ -10,6 +10,7 @@ import {dailyCareDemand} from './care.mjs';
 import {FOOD_TYPES} from './ecology.mjs';
 import {needsFor,knownWildFood} from './subsistence.mjs';
 import {unit} from './environment.mjs';
+import {cared,judgeDay,childMargins,closestTo} from './mind.mjs';
 
 export const HOUSEHOLD_RULES=Object.freeze({
   workStartAge:10,adultAge:18,declineAge:60,frailAge:85,frailFraction:.3,
@@ -93,7 +94,7 @@ export function updateOutlooks(world,people){
   const wild=knownWildFood(world);
   for(const h of people){
     const o=h.outlook,s=h.subsistence,req=needsFor(h,world.tick),power=powerIn(world),keep=fade(R.returnMemoryDays,power);
-    if(world.regionalLearning)rememberWork(world,h,power);
+    judgeDay(world,h);if(world.regionalLearning)rememberWork(world,h,power);
     o.returnKcal=o.returnKcal*keep+o.todayKcal;o.returnHours=o.returnHours*keep+s.workHours+s.travelHours;o.todayKcal=0;
     const meal=Math.min(1,s.energyKcal/req.energyKcal,s.proteinKg/req.proteinKg,s.fatKg/req.fatKg);
     o.shortage*=fade(R.shortageMemoryDays,power);
@@ -128,21 +129,23 @@ export function allocateHouseholdCare(world,people,budget,work,travelToCamp){
   // Lowest food-work capacity first; stable identity resolves ties.
   for(const g of groups.values()){const cost=new Map(g.map(h=>[h.id,work(h)]));g.sort((a,b)=>cost.get(a.id)-cost.get(b.id)||byId(a,b));}
   let demand=0,provided=0;
-  const give=(h,want)=>{
+  const give=(h,want,whom)=>{
     if(!h||!left.has(h.id)||want<=1e-12)return 0;
     const paid=Math.min(want,left.get(h.id),youth.get(h.id)??Infinity);
     left.set(h.id,left.get(h.id)-paid);if(youth.has(h.id))youth.set(h.id,youth.get(h.id)-paid);
-    h.subsistence.careHours+=paid;provided+=paid;return paid;
+    h.subsistence.careHours+=paid;provided+=paid;cared(world,h,whom,paid);return paid;
   };
   const adult=h=>!youth.has(h.id);
   // Helpers wait in one ordered line per clan. Nobody regains time during a day,
   // so whoever reaches the front with none left is passed over from then on.
   const spent=h=>left.get(h.id)===0||youth.get(h.id)===0,lines=new Map();
-  const ask=(clanId,adultsOnly,rest,fits)=>{
+  const ask=(clanId,adultsOnly,rest,fits,whom)=>{
+    // Phase H: whoever they are closest to steps in first.
+    if(world.regionalPsychology&&rest>1e-9)for(const id of closestTo(world,whom)){const h=members.get(id);if(rest>1e-9&&h&&h.clanId===clanId&&(!adultsOnly||adult(h))&&fits(h))rest-=give(h,rest,whom);}
     const key=(adultsOnly?'a':'e')+clanId;let line=lines.get(key);
     if(!line)lines.set(key,line={at:0,people:(groups.get(clanId)??[]).filter(h=>!adultsOnly||adult(h))});
     while(line.at<line.people.length&&spent(line.people[line.at]))line.at++;
-    for(let i=line.at;i<line.people.length&&rest>1e-9;i++)if(fits(line.people[i]))rest-=give(line.people[i],rest);
+    for(let i=line.at;i<line.people.length&&rest>1e-9;i++)if(fits(line.people[i]))rest-=give(line.people[i],rest,whom);
     return rest;
   };
   const needs=[];
@@ -157,10 +160,10 @@ export function allocateHouseholdCare(world,people,budget,work,travelToCamp){
     let rest=hours;
     const parents=c.demography.parentIds.map(id=>members.get(id)).filter(h=>h&&h.clanId===c.clanId&&left.has(h.id)&&adult(h));
     const share=infant?1:R.parentShare;
-    for(const h of parents)rest-=give(h,hours*share/parents.length);
-    if(infant)for(const h of parents)rest-=give(h,rest);
-    rest=ask(c.clanId,infant,rest,h=>h!==c&&!parents.includes(h));
-    for(const h of parents)rest-=give(h,rest);
+    for(const h of parents)rest-=give(h,hours*share/parents.length,c);
+    if(infant)for(const h of parents)rest-=give(h,rest,c);
+    rest=ask(c.clanId,infant,rest,h=>h!==c&&!parents.includes(h),c);
+    for(const h of parents)rest-=give(h,rest,c);
   }
   // Cover for illness: adults may nurse a seriously ill person of any age.
   for(const c of people){
@@ -168,7 +171,7 @@ export function allocateHouseholdCare(world,people,budget,work,travelToCamp){
     if(!hours)continue;
     demand+=hours;if(c.target||travelToCamp(world,c)>.02)continue;
     let rest=hours;
-    rest=ask(c.clanId,true,rest,h=>h!==c&&!isSymptomatic(h));
+    rest=ask(c.clanId,true,rest,h=>h!==c&&!isSymptomatic(h),c);
     c.outlook.nursed=Math.min(1,Math.max(0,1-rest/hours));
   }
   const unmet=Math.max(0,demand-provided);
@@ -281,7 +284,7 @@ function sharedChildOutlook(world,h,projection){
   const o=h.outlook,p=projection.pooled,age=ageOf(h,world.tick),youngest=projection.youngestDays.get(h.id)??Infinity;
   const spacingDays=o.spacingDays*(1+Math.min(1,o.shortage*4)+o.careStrain);
   const margins={caution:o.caution,hunger:Math.min(1,o.shortage*4)*.5,care:o.careStrain,
-    load:R.loadMargin*Math.max(0,o.load-R.easyLoad),health:R.healthMargin*(1-h.biology.health/100),doubt:R.doubtMargin*Math.max(0,1-p.hours/R.surePooledHours)};
+    load:R.loadMargin*Math.max(0,o.load-R.easyLoad),health:R.healthMargin*(1-h.biology.health/100),doubt:R.doubtMargin*Math.max(0,1-p.hours/R.surePooledHours),...childMargins(world,h)};
   const needed=1+Object.values(margins).reduce((a,b)=>a+b,0);
   const result={spacingDays,youngestDays:youngest===Infinity?null:youngest,kcalPerHour:p.rate,needed,margins,workSecurity:null,leanSecurity:null,landSecurity:null,security:null,illnessCover:null};
   if(p.rate===null)return {...result,ready:false,reason:'Not enough experience of living here yet'};

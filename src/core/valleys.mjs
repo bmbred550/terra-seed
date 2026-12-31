@@ -23,6 +23,7 @@ import {fieldMemory,patchImpression,lookSpread} from './observation.mjs';
 import {childOutlook,householdCensus,householdProjection} from './household.mjs';
 import {workCapacity,travelToCamp} from './subsistence.mjs';
 import {kin} from './population.mjs';
+import {exchangeNews,inclination,noteMove,meet,misses,pullToStay} from './mind.mjs';
 
 export const VALLEY_RULES=Object.freeze({
   widthM:VALLEY_SPAN*HEX_WIDTH_M,walkMetresHour:1400,lookHours:2,lookPatches:3,
@@ -106,7 +107,14 @@ export function visitValley(world,h,n){
   const e=n===0?s.entered?.ecology??world.ecology:reach(world,n,h).ecology,day=world.ecology.day;
   let plants=0,area=0;
   for(const [i,p] of e.patches.slice(0,R.lookPatches).entries()){plants+=patchImpression(world.seed,h.id,day,p,500+i,lookSpread(R.lookHours/R.lookPatches)).wildKg;area+=p.landM2;}
-  const met=livingAt(world,n),seen={day,plantsM2:plants/area,people:met.length};
+  const met=livingAt(world,n);
+  if(world.regionalPsychology){
+    exchangeNews(world,here,n,s.entered?.humans??world.humans);
+    const close=o=>h.mind.ties[o.id]?.attachment??0;for(const o of [...met].sort((a,b)=>close(b)-close(a)||byId(a,b)).slice(0,3))meet(world,h,o);
+    for(const o of met)if(h.mind.ties[o.id])h.mind.ties[o.id].at=n;
+    for(const o of met)if(o.mind.ties[h.id])o.mind.ties[h.id].at=here;
+  }
+  const seen={day,plantsM2:plants/area,people:met.length};
   (s.news[here]??={})[n]=seen;return {...seen,met};
 }
 /** A person with the children who depend on them and whoever shares those children. */
@@ -143,6 +151,10 @@ export function considerValleys(world){
     const n=sides.filter(n=>news[n]?.people>0).sort((a,b)=>news[b].people-news[a].people||b-a)[0],h=adults[0];
     if(n!==undefined&&visitValley(world,h,n)?.met.length)s.moving.push({from:here,to:n,ids:household(world,h).map(x=>x.id)});
   }
+  // Phase H: someone lonely goes to see the person they miss, and may stay with them.
+  if(world.regionalPsychology)for(const h of adults)if(day%R.partnerEveryDays===Number(h.id.split(':')[1])%R.partnerEveryDays&&!leaving(world).has(h.id)&&household(world,h).length===1){
+    const who=misses(world,h);if(who&&visitValley(world,h,who.at)?.met.some(o=>o.id===who.id)){s.moving.push({from:here,to:who.at,ids:[h.id]});world.minds.reunions++;}
+  }
   if(!world.population.enabledReproduction)return;
   const going=leaving(world);
   for(const h of adults)if(day%R.partnerEveryDays===Number(h.id.split(':')[1])%R.partnerEveryDays&&!going.has(h.id)&&seeksPartner(world,h)){
@@ -153,7 +165,7 @@ export function considerValleys(world){
 }
 const couldPair=(world,a,b)=>{
   const ok=h=>{const y=age(world,h);return y>=18&&h.demography.wantsChild&&y<=(h.demography.role==='gestational'?45:65);};
-  return a!==b&&ok(a)&&ok(b)&&a.demography.role!==b.demography.role&&!kin(a,b);
+  return a!==b&&ok(a)&&ok(b)&&a.demography.role!==b.demography.role&&!kin(a,b)&&(!world.regionalPsychology||inclination(world,a,b)>0&&inclination(world,b,a)>0);
 };
 const seeksPartner=(world,h)=>h.demography.wantsChild&&age(world,h)<=(h.demography.role==='gestational'?45:65)&&!h.demography.pregnancy&&!world.humans.some(o=>isAlive(o)&&couldPair(world,h,o))&&household(world,h).length===1;
 /** Food plants per m² as this camp remembers its own valley. People judge land by
@@ -179,7 +191,7 @@ function chooseToMove(world,doubters){
     const unit=household(world,h),grown=unit.filter(x=>age(world,x)>=18);
     if(unit.some(x=>going.has(x.id)||party.has(x))||!grown.every(x=>willing.has(x)))continue;
     const share=there/(news[n].people+party.size+unit.length),now=plantsHere/Math.max(1,living-party.size);
-    if(!grown.every(x=>share>now*(1+R.baseMargin+R.cautionMargin*x.outlook.caution)))continue;
+    if(!grown.every(x=>share>now*(1+Math.max(0,R.baseMargin+R.cautionMargin*x.outlook.caution+pullToStay(world,x,(id,t)=>t.at===n||going.has(id)||[...party,...unit].some(p=>p.id===id))))))continue;
     for(const x of unit)party.add(x);adults+=grown.length;
   }
   if(adults>=(news[n].people>0?1:R.minPioneers))s.moving.push({from:here,to:n,ids:[...party].sort(byId).map(h=>h.id)});
@@ -220,6 +232,7 @@ export function setOut(world,emit){
       h.valley=m.to;h.position={...places[i]};h.target=null;h.subsistence.lastPatchId=null;
       h.outlook.land={elapsed:0,visits:0,sum:0,last:null,trend:null};h.outlook.crop={today:0,now:0,last:0,previous:0}; // the old field stays behind
     });
+    noteMove(world,party,m.from,m.to);
     const day=world.ecology.day,v=valleyRecord(world,m.to),plants=n=>withValley(world,n,()=>rememberedPlants(world));
     const founded=v&&v.foundedDay===null;if(founded)v.foundedDay=day;
     (s.news[m.to]??={})[m.from]={day,plantsM2:plants(m.from),people:people(world,m.from)};

@@ -82,3 +82,7 @@ New browser worlds start with nine unrelated adults (four women, five men), the 
 ## v0.4.12 — crisis hunting, checked plant growth and several camps
 
 Schema v18. Starving people may hunt the animals usually left to breed, and plan by what one meal can hold. Wild plant growth is set from field studies: opening a crowded stand adds about a third instead of doubling growth, and digging roots costs plants, so the gain v0.4.10 credited to tending is gone. Groups can settle neighbouring valleys. **217 tests pass**; older modes give the same results. Nine founders, 60 years, 13 seeds: median 13 living with grandchildren in 10 seeds, against 5 and 2 when nobody may leave the first valley. In severe droughts five of six groups survive with several valleys and none with one. Checked in Chromium at desktop and phone width. See [CAMPS.md](CAMPS.md) and [PLANT_REGROWTH.md](PLANT_REGROWTH.md).
+
+## v0.5.0 — Phase H, first part: feelings, contentment and relationships
+
+Schema v19, new mode `regionalPsychology`. Emotions that fade, contentment against personal expectations and one-sided ties that grow from shared work, talk, care and lessons now affect work order, care, teaching, moving and mutual consent. **231 tests pass**; older modes give the same results. Nine founders, 60 years, 13 seeds: median 11 living with grandchildren in 5 seeds, against 13 and 10 under the v0.4.12 rules. See [PHASE_H_MINDS.md](PHASE_H_MINDS.md).

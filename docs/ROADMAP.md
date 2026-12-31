@@ -89,3 +89,7 @@ The ordinary start now has nine unrelated founders, and gender is part of the ga
 ## v0.4.12 — crisis hunting, plant regrowth and several camps implemented
 
 The four steps agreed after G2 are done: people in a food crisis, plant growth against published data, unrelated founders and more than one camp. Next candidates, not started: the fat shortage rule from Phase B, which kills well-fed people too fast; food sharing or exchange between neighbouring camps; animals that spread back into emptied ground; and smaller saves for many camps. Phase H has not begun.
+
+## v0.5.0 — Phase H, first part implemented
+
+The owner chose to go on to Phase H and to rebalance later, once more of the main mechanisms exist. Done: emotions, contentment, directed ties, consent of both sides, and their effects on everyday choices. Not started: values and shared beliefs, reputation, making up after quarrels, customs. Collected for the later rebalance: the Phase B fat shortage rule, digging losses, no exchange between camps, animals that do not spread back, and birth rates under Phase H.

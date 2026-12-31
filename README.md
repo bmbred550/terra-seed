@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.4.12 — several camps, crisis hunting and checked plant growth.**
+**Version 0.5.0 — feelings, contentment and relationships.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
@@ -58,7 +58,7 @@ The tiny world is a technical test fixture, not a realistic habitat. Survival sc
 
 Select a human to inspect the most recent decision or a labeled preview before execution. See [Phase A decision documentation](docs/PHASE_A_DECISIONS.md).
 
-Phase B: see [PHASE_B_BIOLOGY.md](docs/PHASE_B_BIOLOGY.md). Use Step 1 hr to inspect prolonged survival. Psychology and relationships are design-only: [PSYCHOLOGY_RELATIONSHIPS.md](docs/PSYCHOLOGY_RELATIONSHIPS.md).
+Phase B: see [PHASE_B_BIOLOGY.md](docs/PHASE_B_BIOLOGY.md). Use Step 1 hr to inspect prolonged survival. Psychology and relationships: [PHASE_H_MINDS.md](docs/PHASE_H_MINDS.md).
 
 New browser worlds in v0.3.3 start with one grass hex plus one riverbank hex, test ages and seeded daily life events. Existing saves stay unchanged. See [river/life events](docs/RIVER_LIFE_EVENTS.md) and [population scaling](docs/POPULATION_SCALE.md).
 
@@ -96,7 +96,11 @@ Select **Phase E (v0.4.5 rules)** for the earlier no-grant subsistence control. 
 
 The historical **Phase G1 (v0.4.6 rules)** scenario remains selectable without starting method grants. Inspect learning progress, method provenance and distinct proficiency on the human, and field/bin state at the home patch. Cultivation requires genuine planted/observed/harvested evidence; woven storage requires real material construction; transfer requires paid co-present teaching. Phase E and historical method-grant farm cases remain selectable. Run `npm run knowledge:trials` and `npm run ecology:scale -- --knowledge`. [G1 contract and observed results](docs/PHASE_G1_KNOWLEDGE.md). No general beliefs, full tool economy or multigenerational viability claim.
 
-## Several camps v0.4.12 (current)
+## Feelings and relationships v0.5.0 (current)
+
+People feel joy, anger, fear and sadness, compare their life with what they expect, and form their own view of each person they know. This changes who works, helps, teaches, moves or has a child with whom, but never what anyone is able to do. Select a person to see **Feelings and relationships**. See [Phase H, first part](docs/PHASE_H_MINDS.md). Nine founders, 60 years, 13 seeds: median 11 living with grandchildren in 5 seeds, against 13 and 10 under the v0.4.12 rules. Choose **Several camps (v0.4.12 rules)** for the earlier behaviour.
+
+## Several camps v0.4.12
 
 Groups who expect too little from their valley can look next door, settle there and carry food along. Each valley has its own land, stream, stores and field; pick a camp in the **Camps** panel once a second one exists. Starving people may hunt the animals usually left to breed. Wild plant growth now follows [field studies](docs/PLANT_REGROWTH.md), which removes most of the benefit earlier versions gave to tending. Nine founders, 60 years, 13 seeds: median 13 living with grandchildren in 10 seeds, against 5 and 2 when nobody may leave the first valley. In severe droughts five of six groups survive with several valleys and none with one. See [camps](docs/CAMPS.md); run `npm run valley:scale` for cost.
 
