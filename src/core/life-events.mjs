@@ -1,5 +1,6 @@
 /** Illustrative daily risks; not epidemiological or life-expectancy estimates. */
 import {isAlive,damageHealth,resolveExternalHazard,nutritionCapacity} from './biology.mjs';
+import {isSymptomatic} from './disease-state.mjs';
 import {seasonalIllnessMultiplier} from './adaptation.mjs';
 export const DAY_TICKS=240*60*24;
 export const YEAR_TICKS=DAY_TICKS*365;
@@ -30,14 +31,16 @@ export function updateLifeEvents(world,emit,weather=null){
   for(const h of world.humans.filter(isAlive).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)){
     const b=h.biology,age=ageYears(h,world.tick)??30;
     const risks=world.regionalBiology?regionalLifeRisks(age,h,world.regionalAdaptation?weather:null):{illness:diseaseRisk(age),ageing:ageingRisk(age),accident:.003};
-    if(b.disease){
-      damageHealth(world,h,world.regionalBiology?8:20,'disease',emit);
-      if(!isAlive(h))continue;
-      b.disease.daysRemaining--;
-      if(b.disease.daysRemaining===0){b.disease=null;emit(world,'human.recovered',{entityId:h.id});}
-    }else if(nextRandom(world)<risks.illness){
-      b.disease={kind:'generic-illness',daysRemaining:3};
-      emit(world,'human.ill',{entityId:h.id});
+    if(!world.regionalDisease){
+      if(b.disease){
+        damageHealth(world,h,world.regionalBiology?8:20,'disease',emit);
+        if(!isAlive(h))continue;
+        b.disease.daysRemaining--;
+        if(b.disease.daysRemaining===0){b.disease=null;emit(world,'human.recovered',{entityId:h.id});}
+      }else if(nextRandom(world)<risks.illness){
+        b.disease={kind:'generic-illness',daysRemaining:3};
+        emit(world,'human.ill',{entityId:h.id});
+      }
     }
     if(!isAlive(h))continue;
     if(nextRandom(world)<risks.ageing){damageHealth(world,h,100,'ageing',emit);continue;}
@@ -45,4 +48,4 @@ export function updateLifeEvents(world,emit,weather=null){
   }
 }
 /** Future reproduction reads this modifier; it does not assert adult eligibility or fertility. */
-export function diseaseFertilityModifier(h){return !isAlive(h)||h.biology.disease?0:1;}
+export function diseaseFertilityModifier(h){return !isAlive(h)||isSymptomatic(h)?0:1;}

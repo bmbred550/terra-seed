@@ -100,3 +100,5 @@ Phase B is implemented; see [PHASE_B_BIOLOGY.md](PHASE_B_BIOLOGY.md) for actual 
 ## Population dynamics refinement
 
 [POPULATION_DYNAMICS.md](POPULATION_DYNAMICS.md) supersedes any assumption of permanently retained complete ancestry. Future population accounting must reconcile births/deaths/arrivals/departures; archive only required references and relevant history, with exact aggregate rollups. Model resource and voluntary demographic feedback before scaling reproduction. No runtime changes.
+
+Phases B–D now have scoped regional implementations in [PHASE_B_REGIONAL_BIOLOGY.md](PHASE_B_REGIONAL_BIOLOGY.md), [PHASE_C_ADAPTATION.md](PHASE_C_ADAPTATION.md) and [PHASE_D_DISEASE.md](PHASE_D_DISEASE.md). The earlier design table describes dependency gates, not a claim that the full wider systems are complete. E10 and the early reproduction slice already exist experimentally; Phase E should refine agriculture and address the measured growing-population labor/food bottleneck.

@@ -50,3 +50,7 @@ Implemented [ECOLOGY_REFINEMENT.md](ECOLOGY_REFINEMENT.md). Next: empirical and 
 ## v0.4.3 — Phase C implemented (supported geography only)
 
 [PHASE_C_ADAPTATION.md](PHASE_C_ADAPTATION.md) connects shared regional weather and substrate samples to bounded individual thermal acclimatization, paid local land practice, and actual labor-limited land access. Proceed to Phase D for separable pathogen/exposure and condition mechanisms, not generalized immunity. Preserve gradual time- and practice-dependent adaptation; future climates/biomes need physical support and explicit new profile state, not arbitrary penalties from crossing hexes. Retain the long-run care/food bottleneck as a separate demographic problem; future knowledge/skills must avoid double-counting contextual familiarity.
+
+## v0.4.4 — Phase D implemented (fictional game conditions)
+
+[PHASE_D_DISEASE.md](PHASE_D_DISEASE.md) provides the actual disease contract: explicit source, separate environmental exposure and contact acquisition, severity, gradual progression, distinct waning protection, work/fertility and exact terminal accounting. The prior climate adaptation pace is preserved. Next Phase E refines the existing narrow agriculture experiment and investigates care/food/labor constraints in growing settlements. Do not mask the recorded long-run starvation feedback with scripted population caps, automatic food or disease. No real pathogen model, treatment, spontaneous epidemic, or broad new geographical/medical mechanics.

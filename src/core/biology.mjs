@@ -1,3 +1,4 @@
+import {validDisease,isSymptomatic,diseaseMovementFactor} from './disease-state.mjs';
 /** Illustrative accelerated game mechanics, not human medical thresholds. */
 export const BIOLOGY_RULES=Object.freeze({
   food:Object.freeze({graceMinutes:240,damagePerMinute:1}),
@@ -9,14 +10,14 @@ const DEPRIVATION_CAUSES=Object.freeze({food:'starvation',water:'dehydration',en
 const causes=['disease','ageing','malnutrition',...Object.values(DEPRIVATION_CAUSES),...EXTERNAL_CAUSES.map(c=>'external:'+c)];
 export const initialBiology=()=>({health:100,status:'alive',deprivationMinutes:{food:0,water:0,energy:0},death:null,ageAtStartYears:null,ageReferenceTick:null,disease:null});
 export const isAlive=h=>h?.biology?.status==='alive';
-export function validBiology(b,tick,regionalBiology=false){
+export function validBiology(b,tick,regionalBiology=false,regionalDisease=false){
   if(!b||!Number.isInteger(b.health)||b.health<0||b.health>100||!b.deprivationMinutes)return false;
   for(const [key,rule] of Object.entries(BIOLOGY_RULES)){
     const n=b.deprivationMinutes[key];if(!Number.isInteger(n)||n<0||n>rule.graceMinutes)return false;
   }
   if(b.ageAtStartYears===null){if(b.ageReferenceTick!==null)return false;}
   else if(!Number.isFinite(b.ageAtStartYears)||b.ageAtStartYears<0||b.ageAtStartYears>150||!Number.isSafeInteger(b.ageReferenceTick)||b.ageReferenceTick<0||b.ageReferenceTick>tick)return false;
-  if(b.disease!==null&&(!b.disease||b.disease.kind!=='generic-illness'||!Number.isInteger(b.disease.daysRemaining)||b.disease.daysRemaining<1||b.disease.daysRemaining>3))return false;
+  if(!validDisease(b.disease,Math.floor(tick/(240*60*24)),regionalDisease,b.status==='alive'))return false;
   if(regionalBiology?!validNutrition(b.nutrition):b.nutrition!==undefined)return false;
   if(b.status==='alive')return b.health>0&&b.death===null;
   return b.status==='dead'&&b.health===0&&!!b.death&&Number.isSafeInteger(b.death.tick)&&b.death.tick>=0&&b.death.tick<=tick&&causes.includes(b.death.cause);
@@ -24,7 +25,7 @@ export function validBiology(b,tick,regionalBiology=false){
 /** Only motion is constrained here; resting, observing and local consumption remain possible. */
 export function movementCapacity(h){
   if(!isAlive(h)||h.needs.energy<=0)return 0;
-  return h.biology.health/100*Math.min(1,h.needs.energy/20)*(h.biology.disease?.kind==='generic-illness'?.65:1)*nutritionCapacity(h);
+  return h.biology.health/100*Math.min(1,h.needs.energy/20)*diseaseMovementFactor(h)*nutritionCapacity(h);
 }
 export function damageHealth(world,h,amount,cause,emit){
   if(!isAlive(h)||amount<=0)return false;
@@ -64,7 +65,7 @@ export function updateBiology(world,emit){
       // Aggregate once, assign primary cause by largest damage, tie order water/energy/food.
       const primary=[...contributions].sort((a,b)=>b.amount-a.amount)[0];
       damageHealth(world,h,contributions.reduce((sum,c)=>sum+c.amount,0),DEPRIVATION_CAUSES[primary.key],emit);
-    }else if(!b.disease&&n.hunger<60&&n.thirst<60&&n.energy>=40){b.health=Math.min(100,b.health+1);}
+    }else if(!isSymptomatic(h)&&n.hunger<60&&n.thirst<60&&n.energy>=40){b.health=Math.min(100,b.health+1);}
   }
 }
 
@@ -111,7 +112,7 @@ export function updateRegionalBiology(world,h,ratios,emit){
   if(sum){
     const primary=contributions.reduce((best,c)=>c[1]>best[1]?c:best);
     damageHealth(world,h,sum,primary[0],emit);
-  }else if(adequate&&!h.biology.disease&&Object.values(n).every(v=>v===0)){
+  }else if(adequate&&!isSymptomatic(h)&&Object.values(n).every(v=>v===0)){
     h.biology.health=Math.min(100,h.biology.health+1);
   }
 }

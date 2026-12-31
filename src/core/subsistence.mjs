@@ -1,5 +1,6 @@
 /** E4 daily camp excursion, finite production transaction and nutrition.
  * Times and nutrient targets are game hypotheses; not dietary recommendations. */
+import {diseaseWorkFactor} from './disease-state.mjs';
 import {landEfficiency,recordLandPractice} from './adaptation.mjs';
 import {waterAvailableAtCamp,drinkFromWatershed,refillCampBuffer} from './hydrology.mjs';
 import {isAlive,damageHealth,nutritionCapacity,updateRegionalBiology} from './biology.mjs';
@@ -38,10 +39,10 @@ function prepareDependants(world){
 }
 export function workCapacity(world,h){
   const age=ageYears(h,world.tick)??30;
-  if(!isAlive(h)||age<18||h.target||h.biology.disease)return 0;
+  if(!isAlive(h)||age<18||h.target)return 0;
   const cached=dependentCache.get(world);
   const dependants=cached?.day===world.ecology.day?(cached.counts.get(h.id)??0):world.humans.filter(c=>isAlive(c)&&ageYears(c,world.tick)<6&&c.demography?.parentIds.includes(h.id)).length;
-  return Math.max(0,WORK_H*h.biology.health/100*nutritionCapacity(h)-Math.min(4,dependants*1.5));
+  return Math.max(0,WORK_H*h.biology.health/100*nutritionCapacity(h)*diseaseWorkFactor(h)-Math.min(4,dependants*1.5));
 }
 function observed(e,p){e.observed[p.id]={seedKg:p.seedKg,rootKg:p.rootKg,herbivores:p.herbivores,...(e.hydrology?{day:e.day}:{})};}
 const baseGatherRate=kind=>kind==='seed'?.25:kind==='root'?.45:SMALL_ANIMAL_EDIBLE_DRY_KG/2;

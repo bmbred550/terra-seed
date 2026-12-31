@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.4.3 — Phase C geography-specific adaptation.**
+**Version 0.4.4 — Phase D disease and individual conditions.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
@@ -77,6 +77,11 @@ New browser worlds now run the refined scenario; schema v8 preserves old regiona
 The earlier Phase B browser scenario is still selectable; core callers opt in with `createLivingWorld({refined:true,regionalBiology:true})`. Select a human to see accumulated energy, water, protein and fat stress, the nutrition capacity factor, health and the existing daily consumption. Partial shortages persist and recovery takes adequately supplied time. Existing old scenarios and v8 saves retain the prior rules. Generic life-event risk is now expressed as provisional annual game probabilities in the new mode only. Run `npm run biology:trials` and `npm run ecology:scale -- --biology`. See [Phase B regional biology](docs/PHASE_B_REGIONAL_BIOLOGY.md) for numerical assumptions, actual controls and unresolved long-term care/food feedback. No clinical calibration or verified million-person scale.
 
 
-## Phase C geography-specific adaptation v0.4.3 (current)
+## Phase C geography-specific adaptation v0.4.3
 
-New browser worlds default to **Watershed ecology + Phase C**. Core opt-in: `createLivingWorld({refined:true,regionalBiology:true,regionalAdaptation:true})`. Select a human to inspect separate seasonal acclimatization, four soil-profile familiarities and relevant land-work efficiency. These grow slowly through actual elapsed simulated time or paid local practice and fade without exposure. Newborns begin at zero; no new technique or resources are granted. Existing Phase B and older saves retain their behavior. Run `npm run adaptation:trials` and `npm run ecology:scale -- --adaptation`. See [Phase C adaptation](docs/PHASE_C_ADAPTATION.md) for pace parameters, real simulated results and limitations.
+Select **Phase C (v0.4.3 rules)** to reproduce that milestone. Core opt-in: `createLivingWorld({refined:true,regionalBiology:true,regionalAdaptation:true})`. Select a human to inspect separate seasonal acclimatization, four soil-profile familiarities and relevant land-work efficiency. These grow slowly through actual elapsed simulated time or paid local practice and fade without exposure. Newborns begin at zero; no new technique or resources are granted. Existing Phase B and older saves retain their behavior. Run `npm run adaptation:trials` and `npm run ecology:scale -- --adaptation`. See [Phase C adaptation](docs/PHASE_C_ADAPTATION.md) for pace parameters, real simulated results and limitations.
+
+
+## Phase D disease and individual conditions v0.4.4 (current)
+
+New browser worlds default to **Watershed ecology + Phase D**. Select **Contact illness trial** to introduce one fictional incubating case; ordinary worlds have no fabricated contact infections. The human inspector shows condition, stage, severity, remaining days and condition-specific temporary protection. Thermal/land adaptation retains its previous slow pace. Use `npm run disease:trials` and `npm run ecology:scale -- --disease`. Schema v11 preserves previous saves and their rules. See [Phase D disease](docs/PHASE_D_DISEASE.md) for precise rules, results and limitations. No real pathogen, medical calibration or treatment mechanics.
