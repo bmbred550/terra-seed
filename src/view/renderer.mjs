@@ -1,3 +1,4 @@
+import {genderOf} from '../core/gender.mjs';
 import {reachForCell,streamDepthM} from '../core/hydrology.mjs';
 import {isAlive} from '../core/biology.mjs';
 import {coordinate,tileVertices,tileCenter,pointInTile,tileAtPoint,boundaryEdges} from '../core/grid.mjs';
@@ -117,6 +118,13 @@ function buildProgram(gl){
   const p=gl.createProgram(),v=compile(gl.VERTEX_SHADER,vs),f=compile(gl.FRAGMENT_SHADER,fs);gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));gl.deleteShader(v);gl.deleteShader(f);return p;
 }
 export const HUMAN_COLORS=['#e6bb65','#e6e3d8','#91b3c2'];
+// Women in warm shades, men in cool ones, so a crowd can be read at a glance.
+// The shade follows the person's own number, not their place in a list.
+const GENDER_COLORS={female:['#e6bb65','#dc9560','#ecd08f'],male:['#91b3c2','#6f9bc4','#b4cbd3']};
+export function humanColor(h){
+  const n=Number(h.id.split(':')[1])-1,shades=GENDER_COLORS[genderOf(h)]??HUMAN_COLORS;
+  return shades[n%shades.length];
+}
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 export class Renderer {
   constructor(canvas){
@@ -141,13 +149,13 @@ export class Renderer {
     const selectedKey=skyKey+selected;if(this.selectedKey!==selectedKey){this.deleteMesh(this.selectedOutline);this.selectedOutline=world.cells.some(c=>c.id===selected)?this.mesh(tileOutlineMesh(world,selected)):null;this.selectedKey=selectedKey;}
     const cam=this.camera(world);g.viewport(0,0,w,h);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.useProgram(this.program);g.uniformMatrix4fv(this.uniform.VP,false,multiply(projection(w/h),cam.m));g.uniform3fv(this.uniform.Eye,cam.eye);
     this.draw(this.terrain,[0,0,0],[1,1,1],[1,1,1],1);
-    for(const [i,human] of world.humans.entries()){
+    for(const human of world.humans){
       if(!isAlive(human))continue;
       const {x,z}=human.position,r=human.radiusM;
       // Compact contact shadows and selection markers deliberately differ from physical objects.
       this.draw(this.disc,[x,.002,z],[r*1.12,1,r*.97],[.12,.18,.10],0,1);
       if(human.id===selected)this.draw(this.ring,[x,.013,z],[r*1.48,1,r*1.48],[.94,.76,.39],0,1);
-      const s=[r,r,r];this.draw(this.sphere,[x,r,z],s,rgb(HUMAN_COLORS[i%HUMAN_COLORS.length]));
+      const s=[r,r,r];this.draw(this.sphere,[x,r,z],s,rgb(humanColor(human)));
       if(human.target&&human.id===selected)this.draw(this.ring,[human.target.x,.012,human.target.z],[r*.5,1,r*.5],[1,.85,.55],0,1);
     }
     this.draw(this.outlines,[0,0,0],[1,1,1],[.39,.48,.29],0,1,1,g.LINES);

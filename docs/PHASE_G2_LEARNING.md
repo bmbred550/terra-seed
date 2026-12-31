@@ -75,7 +75,9 @@ The reviewer's 60-year results differed slightly from the v0.4.9 report. Cause f
 
 The reviewer's runtime is not recorded, so this is the likely cause, not a confirmed one. G2 worlds now use portable arithmetic (`dmath.mjs`). A 60-year run of seed 1 ends in the same state on Node 22.24.0 and 26.15.1, and a regression test pins a recorded state that also passed on 20.0.0, 20.20.2, 24.24.0 and 25.9.0. All on Linux x64; browsers and ARM were not compared. Older modes keep `Math.pow`, so their results stay as recorded and may still differ between engines.
 
-## Results, 2026-12-31
+## Results, 2026-12-31 (v0.4.10 rules)
+
+> Superseded in part by v0.4.12. The plant growth behind these numbers was checked against field data and corrected, starving hunters may use the prey reserve, and groups can settle new valleys. Current results: [CAMPS.md](CAMPS.md) and [PLANT_REGROWTH.md](PLANT_REGROWTH.md).
 
 Node 22.24.0, V8 12.4.254.21, Linux x64. Nine unrelated founders (default three plus ages 19, 22, 24, 27, 30, 33), life events and births on, 60 years. Every run saved and reloaded yearly and reconciled dry mass, nitrogen and water.
 
@@ -150,7 +152,6 @@ Cost now grows in proportion to people. Teachers, carers and knowledge holders u
 - Observation error is random, not biased. People do not see what they hope to see, and do not mix up causes beyond weather and place.
 - What the camp remembers about patches is shared by everyone. Individual maps are not modelled.
 - The planner still knows its own gathering rates and food values exactly.
-- Starving hunters keep the prey reserve; see droughts above.
 - The default three founders cannot have grandchildren: all their children share one mother.
 - Not a claim of lasting survival. Most groups shrink after their peak.
 

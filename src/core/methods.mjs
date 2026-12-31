@@ -40,4 +40,11 @@ export const CRAFT_RULES=Object.freeze({
   practitionerHours:4,craftTeacherHours:16,
   interestThreshold:.35,safeHolders:3,holderAge:65,maxLessonGapDays:4
 });
+/** How wild food plants answer to crowding and digging in G2 worlds. Set from field
+ * studies, not from trial outcomes; see docs/PLANT_REGROWTH.md for the sources.
+ * peakShare caps growth per ground at this share of r × K (a plain logistic peaks
+ * at .25), so opening a crowded stand adds about a third, not double. digLoss is
+ * the share of plants lost when every root of an undug stand is dug once, and
+ * rootsPerPlant is the kg of roots such a stand holds per kg of plants. */
+export const WILD_PLANTS=Object.freeze({peakShare:.155,digLoss:.4,rootsPerPlant:.32});
 export const methodIds=expanded=>Object.keys(METHODS).filter(id=>expanded||!METHODS[id].expanded);

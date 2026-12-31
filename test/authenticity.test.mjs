@@ -12,7 +12,7 @@ import {ecologyBalance} from '../src/core/ecology.mjs';
 import {knowledgeCensus,methodsIn} from '../src/core/knowledge-state.mjs';
 import {addFounders} from '../scripts/founders-fixture.mjs';
 const options={refined:true,regionalBiology:true,regionalAdaptation:true,regionalDisease:true,regionalAgriculture:true,regionalKnowledge:true,regionalEcologyRefinement:true,regionalDemography:true,regionalLearning:true,lifeEvents:true,reproduction:true};
-const GOLDEN_MATH=3587500931,GOLDEN_WORLD='10af0e094c89';
+const GOLDEN_MATH=3587500931,GOLDEN_WORLD='cf416dc2f123';
 const digest=s=>createHash('sha1').update(s).digest('hex').slice(0,12);
 const grown=(days,extra={},ages=[19,22,24,27,30,33])=>{const w=createLivingWorld({...options,seed:1,...extra});addFounders(w,ages);while(w.ecology.day<days)advanceDays(w,Math.min(365,days-w.ecology.day));return w;};
 const base=serialize(grown(1200)),world=()=>deserialize(base);
@@ -59,7 +59,7 @@ test('household: workload, poor health, hunger and thin experience each ask for 
   const w=world(),views=w.humans.filter(isAlive).map(h=>childOutlook(w,h).needed);assert.ok(new Set(views).size>1);
 });
 test('v0.4.9 saves (schema v16) load: knowledge and goods carry over, unobserved tests are abandoned',()=>{
-  const w=world(),old=JSON.parse(base);old.schemaVersion=16;delete old.sensitivity;
+  const w=grown(1100,{sensitivity:{valleys:false}}),old=JSON.parse(serialize(w));old.schemaVersion=16;delete old.sensitivity;
   const k=old.knowledge;delete k.history;k.lastSowingFailDay=null;
   k.tendingTrial={actorId:old.humans.find(isAlive).id,patchId:old.ecology.knownPatches[1],controlId:old.ecology.knownPatches[2],startDay:1100,visits:1,lastVisitDay:1160,tendedKg:3,controlKg:2};
   for(const [id,key] of [['close-sowing','sowingTrial'],['root-pit','pitTrial'],['wild-tending','tendingTrial']]){if(id!=='wild-tending')k[key]=null;k.craftTrials[id]={started:k.discoveries[id]+(k[key]?1:0),failed:0};}

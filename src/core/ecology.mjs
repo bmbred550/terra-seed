@@ -3,7 +3,7 @@
  * model nutrient proxy with a shared fixed N:dry-mass ratio (not field data). */
 import {sin,hypot} from './dmath.mjs';
 import {FARM_RULES,storageCapacity,farmingDryKg,initialFarming,validFarming,seasonDay} from './farm-state.mjs';
-import {CRAFT_RULES as C} from './methods.mjs';
+import {CRAFT_RULES as C,WILD_PLANTS} from './methods.mjs';
 import {patchImpression,OBSERVATION_RULES} from './observation.mjs';
 import {territoryPatches} from './territory.mjs';
 import {geographyFor} from './geography.mjs';
@@ -70,8 +70,8 @@ export function initialEcology(world,{refined=false}={}){
   // is a tiny algal/invertebrate web, not a fishery or new water source.
   const e={day:0,patches,hydrology:refined?initialHydrology(world):null,aquatic:refined?null:{areaM2:.5,algaeKg:.012,detritusKg:.025,soilNkg:.002,consumers:12,recruitment:0},store:Object.fromEntries(FOOD_KEYS.map(k=>[k,0])),
     knownPatches:[patches[0].id],observed:{[patches[0].id]:{seedKg:patches[0].seedKg,rootKg:patches[0].rootKg,herbivores:patches[0].herbivores,...(refined?{day:0}:{}),...(world.regionalLearning?patchImpression(world.seed,world.humans[0].id,0,patches[0],0,OBSERVATION_RULES.spread):{})}},ledger:{initial:null,rainL:0,debugWaterL:0,evaporationL:0,transpirationL:0,drainageL:0,overflowL:0,
-      growthKg:0,respirationKg:0,consumedKg:0,debugTrimKg:0,leachedNkg:0,harvestedKg:0,spoiledKg:0,...(refined?{riverEvaporationL:0,riverDischargeL:0,drinkingL:0,riverNOutKg:0}:{})},
-    metrics:{energyDemandKcal:0,energyIntakeKcal:0,shortfallDays:0,proteinShortfallDays:0,fatShortfallDays:0,waterShortfallDays:0,personDays:0,harvestKg:0,travelHours:0,labourHours:0},
+      growthKg:0,respirationKg:0,consumedKg:0,debugTrimKg:0,leachedNkg:0,harvestedKg:0,spoiledKg:0,...(world.regionalLearning?{arrivedKg:0,departedKg:0}:{}),...(refined?{riverEvaporationL:0,riverDischargeL:0,drinkingL:0,riverNOutKg:0}:{})},
+    metrics:{energyDemandKcal:0,energyIntakeKcal:0,shortfallDays:0,proteinShortfallDays:0,fatShortfallDays:0,waterShortfallDays:0,personDays:0,harvestKg:0,travelHours:0,labourHours:0,...(world.regionalLearning?{reserveHunted:0}:{})},
     lastDay:null};
   // Explicit initial predator population in one suitable habitat patch; not a spawn during simulation.
   patches[Math.min(11,patches.length-1)].predators=1;
@@ -80,10 +80,10 @@ export function initialEcology(world,{refined=false}={}){
   return e;
 }
 export function ecologyBalance(e){
-  const t=ecologyTotals(e),l=e.ledger,i=l.initial;
-  return {dryKg:t.dryKg-(i.dryKg+l.growthKg-l.respirationKg-l.consumedKg-l.debugTrimKg),
+  const t=ecologyTotals(e),l=e.ledger,i=l.initial,carried=(l.arrivedKg??0)-(l.departedKg??0); // food people carried between valleys
+  return {dryKg:t.dryKg-(i.dryKg+carried+l.growthKg-l.respirationKg-l.consumedKg-l.debugTrimKg),
     waterL:t.waterL-(i.waterL+l.rainL+l.debugWaterL-l.evaporationL-l.transpirationL-l.drainageL-l.overflowL-(l.riverEvaporationL??0)-(l.riverDischargeL??0)-(l.drinkingL??0)),
-    nitrogenKg:t.nitrogenKg-(i.nitrogenKg-l.consumedKg*N_PER_KG-l.debugTrimKg*N_PER_KG-l.leachedNkg-(l.riverNOutKg??0))};
+    nitrogenKg:t.nitrogenKg-(i.nitrogenKg+carried*N_PER_KG-l.consumedKg*N_PER_KG-l.debugTrimKg*N_PER_KG-l.leachedNkg-(l.riverNOutKg??0))};
 }
 export function validEcology(world){
   const e=world.ecology;if(e===null)return true;
@@ -105,8 +105,9 @@ export function validEcology(world){
   if(new Set(e.knownPatches).size!==e.knownPatches.length||!e.knownPatches.includes(layout[0].id)||!e.knownPatches.every(id=>layout.some(p=>p.id===id)))return false;
   const keys=['rainL','debugWaterL','evaporationL','transpirationL','drainageL','overflowL','growthKg','respirationKg','consumedKg','debugTrimKg','leachedNkg','harvestedKg','spoiledKg'];
   if(e.hydrology)keys.push('riverEvaporationL','riverDischargeL','drinkingL','riverNOutKg');
+  if(world.regionalLearning)keys.push('arrivedKg','departedKg');
   if(!e.ledger.initial||!['dryKg','waterL','nitrogenKg'].every(k=>finite(e.ledger.initial[k]))||!keys.every(k=>finite(e.ledger[k]))||
-     !['energyDemandKcal','energyIntakeKcal','shortfallDays','proteinShortfallDays','fatShortfallDays','waterShortfallDays','personDays','harvestKg','travelHours','labourHours'].every(k=>finite(e.metrics[k])))return false;
+     !['energyDemandKcal','energyIntakeKcal','shortfallDays','proteinShortfallDays','fatShortfallDays','waterShortfallDays','personDays','harvestKg','travelHours','labourHours'].every(k=>finite(e.metrics[k]))||(world.regionalLearning?!int(e.metrics.reserveHunted):e.metrics.reserveHunted!==undefined))return false;
   if(e.day===0?e.lastDay!==null:(!e.lastDay||!['energyDemandKcal','energyIntakeKcal','shortfalls'].every(k=>finite(e.lastDay[k]))))return false;
   if(!validFarming(world))return false;
   // Daily rounding adds up in long worlds (about 0.02 L of 224 million L after 44
@@ -132,9 +133,9 @@ export function weatherFor(day,climate){
 }
 function loss(p,key,amount){const removed=Math.min(p[key],Math.max(0,amount));p[key]-=removed;return removed;}
 function detritus(p,key,rate){p.detritusKg+=loss(p,key,p[key]*rate);}
-function grow(e,p,key,K,r,factor,allocations=null){
+function grow(e,p,key,K,r,factor,allocations=null,peakShare=Infinity){
   if(K<=0||p[key]<=0)return;
-  const potential=Math.max(0,r*p[key]*(1-p[key]/K)*factor);
+  const potential=Math.max(0,Math.min(r*p[key]*(1-p[key]/K),peakShare*r*K)*factor);
   const waterCost=e.hydrology?200:20;
   const added=Math.min(potential,Math.max(0,K-p[key]),p.soilNkg/N_PER_KG,Math.max(0,p.waterL-(p.wiltL??0))/waterCost);
   p.soilNkg-=added*N_PER_KG;p.waterL-=added*waterCost;
@@ -159,7 +160,7 @@ function cohort(e,p,key,recruitKey,bodyKg,foodKg,capacity,deathRate){
   if(!p[key]&&p[recruitKey]){p.detritusKg+=p[recruitKey]*bodyKg;p[recruitKey]=0;}
   const waste=eaten*.35;p.detritusKg+=waste;respire(e,p,eaten-waste);
 }
-export function updatePatchDay(e,p,weather,day,regenerative=false,wildRegrowth=1){
+export function updatePatchDay(e,p,weather,day,regenerative=false,wildRegrowth=1,peakShare=Infinity){
   const l=e.ledger,area=p.landM2,rain=weather.rainMm*area;
   p.waterL+=rain;l.rainL+=rain;
   const overflow=Math.max(0,p.waterL-p.capacityL);p.waterL-=overflow;if(!e.hydrology)l.overflowL+=overflow;
@@ -178,7 +179,7 @@ export function updatePatchDay(e,p,weather,day,regenerative=false,wildRegrowth=1
   }
   grow(e,p,'grassKg',.30*freeArea,.012,f);
   const seedSeason=day%365>=110&&day%365<270;
-  grow(e,p,'wildKg',.027*freeArea,.012*wildRegrowth,f,[['seedKg',seedSeason?.28:.025],['rootKg',.32]]);
+  grow(e,p,'wildKg',.027*freeArea,.012*wildRegrowth,f,[['seedKg',seedSeason?.28:.025],['rootKg',.32]],peakShare);
   if(!e.farming)grow(e,p,'cropKg',.16*p.farmM2,.035,f,[['cropFoodKg',.40]]);
   else if(e.farming.sownDay!==null&&seasonDay(day)<FARM_RULES.harvestStart)grow(e,p,'cropKg',.16*p.farmM2,.055,f,[['cropFoodKg',.45]]);
   detritus(p,'grassKg',.0007+(moisture<.15?.005:0));
@@ -230,7 +231,7 @@ export function advanceEnvironment(world){
   if(test){test.tendedTraceKg*=1-C.traceFade;test.controlTraceKg*=1-C.traceFade;}
   for(const p of e.patches){
     const before=p.seedKg+p.rootKg;
-    updatePatchDay(e,p,weather,e.day,world.regionalEcologyRefinement,world.sensitivity?.wildRegrowth);
+    updatePatchDay(e,p,weather,e.day,world.regionalEcologyRefinement,world.sensitivity?.wildRegrowth,world.regionalLearning?world.sensitivity?.peakShare??WILD_PLANTS.peakShare:Infinity);
     if(test&&(p.id===test.patchId||p.id===test.controlId))test[p.id===test.patchId?'tendedTraceKg':'controlTraceKg']+=Math.max(0,p.seedKg+p.rootKg-before);
   }
   if(e.hydrology)advanceRiver(e,weather);else updateAquaticDay(e,weather,world.cells.some(c=>c.river?.inflowLPerMinute>0));
@@ -280,6 +281,13 @@ function wearFiberGoods(e){
     const lost=Math.min(excess,f.seedReserveKg),keep=f.seedReserveKg>0?1-lost/f.seedReserveKg:0;
     f.seedReserveKg-=lost;f.wildSeedKg*=keep;f.seedSpoiledKg+=lost;litter.detritusKg+=lost;e.ledger.spoiledKg+=lost;
   }
+}
+/** Digging roots takes plants with it, by the kilogram dug rather than by the share of
+ * whatever is left, so returning to a thin stand does not kill it over and over.
+ * Called after a real harvest; the lost plants become litter on the same ground. */
+export function loseDugPlants(world,p,takenKg){
+  if(!world.regionalLearning||!(takenKg>0))return;
+  p.detritusKg+=loss(p,'wildKg',takenKg/WILD_PLANTS.rootsPerPlant*(world.sensitivity?.digLoss??WILD_PLANTS.digLoss));
 }
 export function ecologyDebugWater(world,c,litres){
   const p=patchForCell(world,c),added=Math.min(litres,p.capacityL-p.waterL);

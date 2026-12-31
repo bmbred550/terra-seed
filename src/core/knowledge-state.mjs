@@ -172,17 +172,24 @@ export function validLearning(h,world){
 }
 export function validKnowledge(world){
   const k=world.knowledge;if(!world.regionalKnowledge)return k===null;
-  const methods=methodsIn(world),credit=world.regionalLearning?CLARITY_MAX:1;
+  const methods=methodsIn(world),credit=world.regionalLearning?CLARITY_MAX:1,apart=!!world.valleys?.list.length;
   const day=world.ecology.day,integer=x=>Number.isSafeInteger(x)&&x>=0;
   if(!k||k.day!==day||!integer(k.trialsStarted)||!integer(k.trialsFailed)||!nonneg(k.instructionHours)||!['discoveries','transmissions'].every(p=>k[p]&&Object.keys(k[p]).length===methods.length&&methods.every(id=>integer(k[p][id]))))return false;
   const t=k.trial,p=world.ecology.patches[0];
-  if(k.trialsStarted!==k.trialsFailed+k.discoveries.cultivation+(t?1:0)||!world.regionalLearning&&k.discoveries['woven-storage']>world.ecology.farming.bins||methods.reduce((n,id)=>n+k.transmissions[id],0)*R.requiredInstructionHours>k.instructionHours*credit+1e-8)return false;
+  if(k.trialsStarted!==k.trialsFailed+k.discoveries.cultivation+(t?1:0)||!world.regionalLearning&&k.discoveries['woven-storage']>world.ecology.farming.bins||!apart&&methods.reduce((n,id)=>n+k.transmissions[id],0)*R.requiredInstructionHours>k.instructionHours*credit+1e-8)return false;
   if(world.regionalLearning?!validCraftTrials(world):['sowingTrial','pitTrial','tendingTrial','tended','craftTrials','history'].some(p=>k[p]!==undefined))return false;
   if(t&&(!(t.actorId===null||world.humans.some(h=>h.id===t.actorId&&h.biology.status==='alive'&&h.learning.methods.cultivation.learnedDay===null))||!dayValid(t.sownDay,day)||t.sownDay!==world.ecology.farming.sownDay||Math.abs(p.farmM2-R.trialAreaM2)>1e-8||!nonneg(t.plantedKg)||t.plantedKg!==R.trialAreaM2*.004||!nonneg(t.harvestedKg)||!integer(t.observations)||t.observations>R.trialObservations||!(t.lastObservedDay===null||dayValid(t.lastObservedDay,day)&&t.lastObservedDay>=t.sownDay)||!nonneg(t.maxBiomassKg)||t.maxBiomassKg<t.plantedKg||t.harvestedKg>world.agriculture.harvestedKg+1e-8||(t.observations===0)!==(t.lastObservedDay===null)||t.observations>0&&t.lastObservedDay<t.sownDay+t.observations*R.trialObservationInterval))return false;
+  return apart||validLearningTotals(world,[k]);
+}
+/** Nobody knows more than was discovered or taught somewhere. People carry what they
+ * know between camps, so with several camps this holds for all of them together. */
+export function validLearningTotals(world,camps){
+  const methods=methodsIn(world),credit=world.regionalLearning?CLARITY_MAX:1,total=f=>camps.reduce((n,k)=>n+f(k),0),taught=total(k=>k.instructionHours);
+  if(methods.reduce((n,id)=>n+total(k=>k.transmissions[id]),0)*R.requiredInstructionHours>taught*credit+1e-8)return false;
   const counts=Object.fromEntries(methods.map(id=>[id,{experiment:0,instruction:0}]));
   let hours=0;
   for(const h of world.humans)for(const id of methods){const m=h.learning.methods[id];if(m.source)counts[id][m.source]++;hours+=m.instructionHours;}
-  return methods.every(id=>counts[id].experiment<=k.discoveries[id]&&counts[id].instruction<=k.transmissions[id])&&hours<=k.instructionHours+1e-8;
+  return methods.every(id=>counts[id].experiment<=total(k=>k.discoveries[id])&&counts[id].instruction<=total(k=>k.transmissions[id]))&&hours<=taught+1e-8;
 }
 const VERDICTS=['worked','no-benefit','inconclusive','abandoned'];
 function validCraftTrials(world){

@@ -1,7 +1,7 @@
 /** Phase C: contextual familiarity, not genetics, skill mastery or clinical acclimatization. */
 import {powerIn} from './dmath.mjs';
 import {isAlive} from './biology.mjs';
-import {geographyFor} from './geography.mjs';
+import {geographyFor,landOffset} from './geography.mjs';
 import {soilSampleCoordinates} from './environment.mjs';
 import {isStreamCoordinate} from './hydrology.mjs';
 
@@ -60,9 +60,9 @@ export function substrateWeights(world,p){
   const cached=weightsCache.get(p);
   if(cached?.seed===world.seed)return cached.weights;
   const counts=zero();
-  for(const {q,r} of soilSampleCoordinates(world.seed,p)){
+  for(const {q,r} of soilSampleCoordinates(world.seed,p,landOffset(world))){
     if(isStreamCoordinate(q,r))continue;
-    counts[geographyFor(world.seed,q,r).geography.profileId]++;
+    counts[geographyFor(world.seed,q+landOffset(world),r).geography.profileId]++;
   }
   const total=sum(counts);
   // All current 100x100 terrestrial patches have valid samples. Never invent

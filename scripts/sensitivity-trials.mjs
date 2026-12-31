@@ -8,6 +8,7 @@ import {ecologyBalance} from '../src/core/ecology.mjs';
 import {methodOverview} from '../src/core/knowledge-state.mjs';
 import {isAlive} from '../src/core/biology.mjs';
 import {ageYears} from '../src/core/life-events.mjs';
+import {campOverview} from '../src/core/valleys.mjs';
 import {addFounders} from './founders-fixture.mjs';
 const options={refined:true,regionalBiology:true,regionalAdaptation:true,regionalDisease:true,regionalAgriculture:true,regionalKnowledge:true,regionalEcologyRefinement:true,regionalDemography:true,lifeEvents:true,reproduction:true};
 const NINE=[19,22,24,27,30,33];
@@ -28,13 +29,16 @@ export function run(label,seed,years,{founders=NINE,sensitivity=null,learning=tr
     living.push(w.humans.filter(isAlive).length);
     if(!living.at(-1)){extinct=y;break;}
   }
-  const e=w.ecology,m=e.metrics,p=w.population,balance=ecologyBalance(e);
-  if(Math.abs(balance.dryKg)>.005||Math.abs(balance.nitrogenKg)>.005||Math.abs(balance.waterL)>.05)throw Error('Conservation residual '+JSON.stringify(balance));
+  // Shortages, hunting and the mass balance cover every valley; field, stock and
+  // knowledge columns describe the founding one.
+  const e=w.ecology,p=w.population,balance=ecologyBalance(e),places=[e,...w.valleys?.list.map(v=>v.ecology)??[]],m={};
+  for(const x of places){for(const [k,v] of Object.entries(x.metrics))m[k]=(m[k]??0)+v;const b=ecologyBalance(x);if(Math.abs(b.dryKg)>.005||Math.abs(b.nitrogenKg)>.005||Math.abs(b.waterL)>.05)throw Error('Conservation residual '+JSON.stringify(b));}
   const round=(v,d=2)=>+v.toFixed(d),ages=w.humans.filter(isAlive).map(h=>Math.round(ageYears(h,w.tick))).sort((a,b)=>a-b);
   const out={label,seed,years,learning,founders:first.size,sensitivity,dry,climate:Object.keys(climate).length?climate:undefined,extinct,living:living.at(-1),peak:Math.max(...living),every10:living.filter((_,i)=>i%10===9),births:p.births,grandchildren:third.size,deaths:p.deathsByCause,ages,
-    shortDays:{food:m.shortfallDays,protein:m.proteinShortfallDays,fat:m.fatShortfallDays,water:m.waterShortfallDays,persons:m.personDays},
+    shortDays:{food:m.shortfallDays,protein:m.proteinShortfallDays,fat:m.fatShortfallDays,water:m.waterShortfallDays,persons:m.personDays},reserveHunted:m.reserveHunted,
     cropKgHa:e.farming.completedAreaM2?Math.round(e.farming.completedHarvestKg/e.farming.completedAreaM2*1e4):null,spoiledShare:round(e.ledger.spoiledKg/Math.max(1,e.ledger.harvestedKg),3),
     stockVsStart:Object.fromEntries(Object.entries(startStock).map(([k,v])=>[k,round(e.patches.reduce((n,p)=>n+p[k],0)/v)])),leanestKnownSeedGm2:round(lowSeed*1000,3),
+    camps:campOverview(w).map(c=>[c.n,c.people]),visits:w.valleys?.visits,moved:w.valleys?.moves,
     methods:Object.fromEntries(methodOverview(w).map(r=>[r.id,[r.holders,r.practitioners,r.teachers]])),tests:w.knowledge.craftTrials,history:w.knowledge.history,balance};
   console.log(JSON.stringify(out));return out;
 }
@@ -43,7 +47,12 @@ const GROUPS={
   regrowth:(s,y)=>{for(const wildRegrowth of [.5,.75,1.5])run('wild regrowth x'+wildRegrowth,s,y,{sensitivity:{wildRegrowth}});},
   'regrowth-untended':(s,y)=>{for(const wildRegrowth of [.5,.75,1.5])run('wild regrowth x'+wildRegrowth+', no tending',s,y,{sensitivity:{wildRegrowth,tending:false}});},
   harvest:(s,y)=>{for(const reserve of [0,3,6])run('leaves '+reserve+'x the usual food standing',s,y,{sensitivity:{reserve}});},
-  drought:(s,y)=>{run('three years at half rain from year 10',s,y,{dry:[10,3,.5]});run('two years at a quarter of the rain from year 10',s,y,{dry:[10,2,.25]});},
+  valleys:(s,y)=>{for(const valleys of [true,false])run(valleys?'neighbouring valleys':'one valley only',s,y,{sensitivity:{valleys}});},
+  crowding:(s,y)=>{for(const peakShare of [.13,.18,.25])run('peak growth share '+peakShare,s,y,{sensitivity:{peakShare}});},
+  digging:(s,y)=>{for(const digLoss of [0,.7])run('digging loses '+digLoss+' of the plants',s,y,{sensitivity:{digLoss}});},
+  drought:(s,y)=>{for(const crisisHunting of [true,false]){const o={sensitivity:{crisisHunting}},end=crisisHunting?'':', reserve never hunted';
+    run('three years at half rain from year 10'+end,s,y,{...o,dry:[10,3,.5]});run('two years at a quarter of the rain from year 10'+end,s,y,{...o,dry:[10,2,.25]});}},
+  'drought-one-valley':(s,y)=>{run('three years at half rain from year 10, one valley only',s,y,{sensitivity:{valleys:false},dry:[10,3,.5]});run('two years at a quarter of the rain from year 10, one valley only',s,y,{sensitivity:{valleys:false},dry:[10,2,.25]});},
   climate:(s,y)=>{run('always 30% drier',s,y,{climate:{rainMmPerHour:.07}});run('4 C colder',s,y,{climate:{temperatureC:14}});run('4 C warmer',s,y,{climate:{temperatureC:22}});},
   cohorts:(s,y)=>{run('six founders',s,y,{founders:[21,24,27]});run('fifteen founders',s,y,{founders:[18,19,20,22,23,24,26,27,29,30,32,34]});run('nine older founders',s,y,{founders:[34,37,40,42,44,46]});run('nine young founders',s,y,{founders:[18,18,19,19,20,20]});},
   phasef:(s,y)=>run('Phase F rules',s,y,{learning:false}),

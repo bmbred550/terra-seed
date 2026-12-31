@@ -81,3 +81,11 @@ Implemented [ECOLOGY_REFINEMENT.md](ECOLOGY_REFINEMENT.md). Next: empirical and 
 ## v0.4.10 — Phase G2 refinement implemented
 
 [PHASE_G2_LEARNING.md](PHASE_G2_LEARNING.md): genuine experiments, personal observation, honest pace, household view of shared work, sensitivity trials and benchmarks. Open before any wider claim: the uncalibrated plant growth behind tending, hunters who keep the prey reserve while starving in a drought, an ordinary start with unrelated founders, and more than one camp. Phase H has not begun.
+
+## v0.4.11 — unrelated founders and gender implemented
+
+The ordinary start now has nine unrelated founders, and gender is part of the game. Still open: hunters who keep the prey reserve while starving, the uncalibrated plant growth behind tending, and more than one camp. Social roles, relationships and customs around gender belong to Phase H and have not begun.
+
+## v0.4.12 — crisis hunting, plant regrowth and several camps implemented
+
+The four steps agreed after G2 are done: people in a food crisis, plant growth against published data, unrelated founders and more than one camp. Next candidates, not started: the fat shortage rule from Phase B, which kills well-fed people too fast; food sharing or exchange between neighbouring camps; animals that spread back into emptied ground; and smaller saves for many camps. Phase H has not begun.

@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.4.10 — Phase G2 skills and knowledge, refined.**
+**Version 0.4.12 — several camps, crisis hunting and checked plant growth.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
@@ -14,7 +14,7 @@ npm start
 npm test
 ```
 
-The initial world is paused. Drag the 3D view to orbit; scroll or use +/− to zoom. Select one of three spherical human markers and move it using the X/Z controls or click **Move on terrain**, then click an empty location on the grass. Run time, step one fixed tick, or use **Step day** / **Step week** to advance the new regional ecology, subsistence and demographic systems. Legacy fixture survival decisions still resolve each minute. Select a human to inspect needs, local observations and activity, or choose a manual survival intent. Select a hex tile to inspect geography, soil, supplies and adjacent tiles. Use **Expand grid** to add one axial row and column; **Focus** centers the selected human/tile and **Reset view** shows the detailed grid. Water or trim the selected tile. Save and load use atomic chunked IndexedDB snapshots, with the previous localStorage save readable as a fallback. A new world clears only the working state; the saved state is retained.
+The initial world is paused. Drag the 3D view to orbit; scroll or use +/− to zoom. Select one of the spherical human markers and move it using the X/Z controls or click **Move on terrain**, then click an empty location on the grass. Run time, step one fixed tick, or use **Step day** / **Step week** to advance the new regional ecology, subsistence and demographic systems. Legacy fixture survival decisions still resolve each minute. Select a human to inspect needs, local observations and activity, or choose a manual survival intent. Select a hex tile to inspect geography, soil, supplies and adjacent tiles. Use **Expand grid** to add one axial row and column; **Focus** centers the selected human/tile and **Reset view** shows the detailed grid. Water or trim the selected tile. Save and load use atomic chunked IndexedDB snapshots, with the previous localStorage save readable as a fallback. A new world clears only the working state; the saved state is retained.
 
 ## Current scope
 
@@ -96,9 +96,17 @@ Select **Phase E (v0.4.5 rules)** for the earlier no-grant subsistence control. 
 
 The historical **Phase G1 (v0.4.6 rules)** scenario remains selectable without starting method grants. Inspect learning progress, method provenance and distinct proficiency on the human, and field/bin state at the home patch. Cultivation requires genuine planted/observed/harvested evidence; woven storage requires real material construction; transfer requires paid co-present teaching. Phase E and historical method-grant farm cases remain selectable. Run `npm run knowledge:trials` and `npm run ecology:scale -- --knowledge`. [G1 contract and observed results](docs/PHASE_G1_KNOWLEDGE.md). No general beliefs, full tool economy or multigenerational viability claim.
 
-## Skills and knowledge v0.4.10 (current)
+## Several camps v0.4.12 (current)
 
-Five learnable methods with real experiments, wearing storage goods, personal interest, lessons and a shared knowledge panel. Since schema v17 people learn only from paid, uncertain looks of their own, experiments can end unclear or mislead, and G2 worlds give the same results on every Node version tested. In 60-year trials nine unrelated founders reach grandchildren in 6 of 13 seeds, and long droughts or a colder climate end the group. See [Phase G2](docs/PHASE_G2_LEARNING.md); run `npm run learning:trials`, `npm run sensitivity:trials` and `npm run learning:scale`.
+Groups who expect too little from their valley can look next door, settle there and carry food along. Each valley has its own land, stream, stores and field; pick a camp in the **Camps** panel once a second one exists. Starving people may hunt the animals usually left to breed. Wild plant growth now follows [field studies](docs/PLANT_REGROWTH.md), which removes most of the benefit earlier versions gave to tending. Nine founders, 60 years, 13 seeds: median 13 living with grandchildren in 10 seeds, against 5 and 2 when nobody may leave the first valley. In severe droughts five of six groups survive with several valleys and none with one. See [camps](docs/CAMPS.md); run `npm run valley:scale` for cost.
+
+## Founders and gender v0.4.11
+
+A normal new world starts with nine unrelated adults, four women and five men aged 19 to 50. Choose **Small test world · three founders** for the earlier start, whose children all share one mother and so cannot have children together. People are shown as women, men, girls and boys with their age, parents and children; women have warm marker colors and men cool ones. Gender decides who can carry or father a child and nothing else: not strength, skill, knowledge or teaching. Trials with this group are in [Phase G2](docs/PHASE_G2_LEARNING.md).
+
+## Skills and knowledge v0.4.10
+
+Five learnable methods with real experiments, wearing storage goods, personal interest, lessons and a shared knowledge panel. Since schema v17 people learn only from paid, uncertain looks of their own, experiments can end unclear or mislead, and G2 worlds give the same results on every Node version tested. The v0.4.10 60-year results relied on plant growth that v0.4.12 corrected. See [Phase G2](docs/PHASE_G2_LEARNING.md); run `npm run learning:trials`, `npm run sensitivity:trials` and `npm run learning:scale`.
 
 ## Household demography v0.4.8
 

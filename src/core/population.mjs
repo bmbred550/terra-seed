@@ -84,7 +84,7 @@ export function compactHistory(world,retentionDays=30){
   return old-world.humans.length;
 }
 const healthy=h=>isAlive(h)&&h.biology.health>=75&&diseaseFertilityModifier(h)>0&&h.subsistence.deficitDays===0&&h.subsistence.waterDeficitDays===0;
-const kin=(a,b)=>a.demography.parentIds.includes(b.id)||b.demography.parentIds.includes(a.id)||a.demography.parentIds.some(id=>b.demography.parentIds.includes(id));
+export const kin=(a,b)=>a.demography.parentIds.includes(b.id)||b.demography.parentIds.includes(a.id)||a.demography.parentIds.some(id=>b.demography.parentIds.includes(id));
 export function reproductiveAbility(world,a,b){
   if(!a||!b||a===b||!healthy(a)||!healthy(b)||a.demography.role!=='gestational'||b.demography.role!=='sperm'||a.demography.pregnancy||kin(a,b))return false;
   const ageA=ageYears(a,world.tick),ageB=ageYears(b,world.tick);
@@ -123,7 +123,7 @@ export function updateDemography(world,emit){
     if(h.biology.health<25){h.demography.pregnancy=null;p.pregnancyLosses++;emit(world,'population.pregnancy-loss',{entityId:h.id});continue;}
     const position=birthPosition(world,h,.08);if(!position)continue;
     const id='human:'+p.nextHumanId++,role=nextRandom(world)<.5?'gestational':'sperm';
-    const child={id,name:'Human '+id.split(':')[1],clanId:h.clanId,position,radiusM:.08,target:null,needs:initialNeeds(id),
+    const child={id,name:'Human '+id.split(':')[1],clanId:h.clanId,...(world.valleys?{valley:h.valley}:{}),position,radiusM:.08,target:null,needs:initialNeeds(id),
       biology:{...initialBiology(),ageAtStartYears:0,ageReferenceTick:world.tick,...(world.regionalBiology?{nutrition:initialNutrition()}:{})},subsistence:initialSubsistence(world.regionalAgriculture),...(world.regionalAdaptation?{adaptation:initialAdaptation(day)}:{}),...(world.regionalDisease?{immuneHistory:initialImmuneHistory()}:{}),...(world.regionalKnowledge?{learning:initialLearning(day,world.regionalLearning)}:{}),...(world.regionalDemography?{outlook:initialOutlook(world.seed,id,world.regionalLearning)}:{}),
       demography:{...initialDemography(role,false,[h.id,g.partnerId]),preferenceSet:false}};
     world.humans.push(child);p.births++;h.demography.pregnancy=null;h.demography.lastBirthDay=day;
