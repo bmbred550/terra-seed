@@ -1,6 +1,7 @@
 /** Phase D day-level abstract epidemic system. NOT a real pathogen model. */
 import {isAlive,damageHealth,nutritionCapacity} from './biology.mjs';
 import {ageYears,regionalLifeRisks} from './life-events.mjs';
+import {nursedDamage} from './household.mjs';
 import {CONDITION_RULES,SYMPTOM_RULES,contactProtection} from './disease-state.mjs';
 
 const KINDS=['contact','environmental'];
@@ -106,7 +107,7 @@ export function updateDisease(world,emit,weather){
           emit(world,'disease.symptoms',{entityId:h.id,condition:d.kind,severity:d.severity});
         }
       }else{
-        damageHealth(world,h,SYMPTOM_RULES[d.severity].damage,'disease',emit);
+        damageHealth(world,h,nursedDamage(world,h,SYMPTOM_RULES[d.severity].damage),'disease',emit);
         if(!isAlive(h))continue;
         if(--d.daysRemaining===0){
           h.biology.disease=null;e.recovered[r.ledger]++;

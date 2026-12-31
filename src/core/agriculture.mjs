@@ -5,6 +5,7 @@ import {FARM_RULES as R,sowSeason,harvestSeason,storageCapacity} from './farm-st
 import {availableMoisture} from './environment.mjs';
 import {landEfficiency,recordLandPractice,substrateWeights} from './adaptation.mjs';
 import {isAlive} from './biology.mjs';
+import {recordReturn} from './household.mjs';
 import {workCapacity,travelToCamp,travelToPatch,needsFor} from './subsistence.mjs';
 import {tileAtPoint} from './grid.mjs';
 import {FOOD_TYPES,patchForCell,storeRoom,SMALL_ANIMAL_BODY_DRY_KG,SMALL_ANIMAL_EDIBLE_DRY_KG} from './ecology.mjs';
@@ -136,7 +137,7 @@ export function harvestSeasonal(world,id,kg,seedKg=0){
   const h=world.humans.find(h=>h.id===id),e=world.ecology,p=home(world),travel=h?travelToPatch(world,h,p):0,hours=kg/(R.harvestKgHour*(h?landEfficiency(world,h,p)*skillFactor(world,h,'cultivation'):1));
   if(!localFarmer(world,h)||!harvestSeason(e.day)||e.farming.sownDay===null||kg>p.cropFoodKg||kg>storeRoom(e)||hours>remainingHours(world,h,travel))return {ok:false};
   p.cropFoodKg-=kg;e.store.crop+=kg-seedKg;e.farming.seedReserveKg+=seedKg;e.farming.seedRecoveredKg+=seedKg;
-  e.ledger.harvestedKg+=kg;e.metrics.harvestKg+=kg;world.agriculture.harvestedKg+=kg;if(world.regionalEcologyRefinement)e.farming.seasonHarvestKg+=kg;charge(world,h,hours,travel,true,'cultivation');return {ok:true};
+  e.ledger.harvestedKg+=kg;e.metrics.harvestKg+=kg;world.agriculture.harvestedKg+=kg;if(world.regionalEcologyRefinement)e.farming.seasonHarvestKg+=kg;recordReturn(world,h,'crop',kg);charge(world,h,hours,travel,true,'cultivation');return {ok:true};
 }
 function updateSeasonalFarm(world){
   if(world.regionalEcologyRefinement)return updateRefinedFarm(world);
@@ -262,7 +263,7 @@ export function harvestCultivationTrial(world,h){
   if(kg<=1e-8)return false;
   const seed=Math.min(kg,Math.max(0,t.plantedKg-e.farming.seedReserveKg));
   p.cropFoodKg-=kg;e.store.crop+=kg-seed;e.farming.seedReserveKg+=seed;e.farming.seedRecoveredKg+=seed;
-  e.ledger.harvestedKg+=kg;e.metrics.harvestKg+=kg;world.agriculture.harvestedKg+=kg;if(world.regionalEcologyRefinement)e.farming.seasonHarvestKg+=kg;t.harvestedKg+=kg;
+  e.ledger.harvestedKg+=kg;e.metrics.harvestKg+=kg;world.agriculture.harvestedKg+=kg;if(world.regionalEcologyRefinement)e.farming.seasonHarvestKg+=kg;t.harvestedKg+=kg;recordReturn(world,h,'crop',kg);
   charge(world,h,kg/rate,travel,true,'cultivation');
   if(t.observations>=K.trialObservations&&t.harvestedKg>=t.plantedKg*K.trialYieldRatio&&learnFromCompletedExperiment(world,h,'cultivation'))world.knowledge.trial=null;
   return true;

@@ -2,9 +2,11 @@
  * adult auto-intent actors. Not a social relationship, health or child development model. */
 import {isAlive} from './biology.mjs';
 import {ageYears} from './life-events.mjs';
+import {allocateHouseholdCare} from './household.mjs';
 export const dailyCareDemand=age=>age>=0&&age<6?3*(1-age/6):0;
-export function allocateCare(world,people,capacity,travelToCamp){
+export function allocateCare(world,people,capacity,travelToCamp,work=capacity){
   if(!world.regionalAgriculture)return;
+  if(world.regionalDemography)return allocateHouseholdCare(world,people,capacity,work,travelToCamp);
   const f=world.ecology.farming,byId=new Map(people.map(h=>[h.id,h])),groups=new Map();
   const remaining=new Map();
   for(const h of people){
