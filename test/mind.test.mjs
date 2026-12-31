@@ -94,5 +94,5 @@ test('mind: saves are checked, older worlds stay without minds, and halfway save
   for(const spoil of [h=>h.mind.emotions.joy=2,h=>h.mind.ties['human:99']=h.mind.ties[Object.keys(h.mind.ties)[0]],h=>h.mind.satisfaction.needs.now=NaN,h=>delete h.mind,h=>{h.mind.causes.joy={why:'spell',id:null,day:0};}]){const x=world();spoil(x.humans[0]);assert.throws(()=>deserialize(serialize(x)));}
   const old=JSON.parse(serialize(createLivingWorld({...options,regionalPsychology:false})));old.schemaVersion=18;delete old.regionalPsychology;delete old.minds;const up=deserialize(JSON.stringify(old));assert.equal(up.schemaVersion,SCHEMA_VERSION);assert.equal(up.minds,null);assert.equal(up.humans[0].mind,undefined);advanceDays(up,3);
   assert.throws(()=>createLivingWorld({...options,regionalLearning:false}));
-  const a=createLivingWorld({...options,seed:3,lifeEvents:true});advanceDays(a,366);const b=deserialize(serialize(a));for(const x of [a,b])for(let y=0;y<3;y++)advanceDays(x,365);assert.equal(serialize(a),serialize(b));assert.equal(Object.keys(initialMind()).length,4);
+  const a=createLivingWorld({...options,seed:3,lifeEvents:true});advanceDays(a,366);const b=deserialize(serialize(a));for(const x of [a,b])for(let y=0;y<3;y++)advanceDays(x,365);assert.equal(serialize(a),serialize(b));assert.equal(Object.keys(initialMind()).length,5);
 });

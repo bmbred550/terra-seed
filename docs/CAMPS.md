@@ -1,5 +1,7 @@
 # More than one camp, and hunting in a crisis (v0.4.12)
 
+v0.7.1 consolidation: queued departures now revalidate adult eligibility and the full household in the source valley before loading food or moving people. Actual travel-hour accounting for relocation is still a future refinement. See [consolidation](V071_CONSOLIDATION.md).
+
 Schema v18, only in the current mode (`regionalLearning`). Older saves migrate; older modes keep one camp and their rules. All numbers are illustrative game parameters.
 
 ## Valleys

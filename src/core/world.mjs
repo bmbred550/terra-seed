@@ -25,7 +25,7 @@ import {configureChannelCell,isStreamCoordinate,isChannelCell} from './hydrology
 import {initialAdaptation,validAdaptation,updateThermalAdaptation} from './adaptation.mjs';
 import {initialImmuneHistory,validImmuneHistory} from './disease-state.mjs';
 import {initialEpidemiology,validEpidemiology,recordDiseaseDeath,seedContactOutbreak,updateDisease} from './disease.mjs';
-export const SCHEMA_VERSION = 21;
+export const SCHEMA_VERSION = 22;
 export const TICK_SECONDS = 0.25;
 export const ECOLOGY_INTERVAL = 240; // one simulated minute
 export const HUMAN_RADIUS_M = 0.135; // symbolic marker, not anatomical scale
@@ -148,10 +148,11 @@ export function applyExternalHazard(world,hazard){
 /** All user/system actions cross the same validation boundary. Rejection changes nothing. */
 export function dispatch(state,action){
   if(!action||typeof action!=='object')return {ok:false,reason:'Invalid action.'};
-  if(!state.valleys?.list.length)return dispatchHere(state,action);
+  if(!state.valleys)return dispatchHere(state,action);
   // People act among those in their own valley; land is named with its valley.
   const n=action.type==='world.expand'?0:String(action.type).startsWith('human.')||action.type==='advice.suggest'&&action.id!=null?state.humans.find(h=>h.id===action.id)?.valley??0:action.valley??0;
-  if(n!==0&&!state.valleys.list.some(v=>v.n===n))return {ok:false,reason:'Unknown valley.'};
+  if(!Number.isSafeInteger(n)||n!==0&&!state.valleys.list.some(v=>v.n===n))return {ok:false,reason:'Unknown valley.'};
+  if(!state.valleys.list.length)return dispatchHere(state,action);
   return withValley(state,n,()=>dispatchHere(state,action));
 }
 // With an assistant, people decide where they walk and what they do, and nobody waters the land by hand.
@@ -401,6 +402,18 @@ export function deserialize(json){
   if(s?.schemaVersion===19){s.regionalCulture=false;s.culture=null;s.schemaVersion=20;}
   // v0.7.0: the player as an assistant whose suggestions people weigh.
   if(s?.schemaVersion===20){s.regionalAdvice=false;s.advice=null;s.schemaVersion=21;}
+  // v0.7.1: retain known childhood/caregiving restrictions independently of
+  // the bounded emotional graph. Previously forgotten ties cannot be recovered.
+  if(s?.schemaVersion===21){
+    if(s.regionalPsychology){
+      if(!Array.isArray(s.humans))throw new Error('Invalid v21 save');
+      for(const h of s.humans){
+        if(!h.mind?.ties||Object.hasOwn(h.mind,'raisedWith'))throw new Error('Invalid v21 mind');
+        h.mind.raisedWith=Object.fromEntries(Object.entries(h.mind.ties).filter(([,t])=>t?.raised===true).map(([id])=>[id,true]));
+      }
+    }
+    s.schemaVersion=22;
+  }
   if(!s||s.schemaVersion!==SCHEMA_VERSION||typeof s.regionalAdvice!=='boolean'||s.regionalAdvice&&!s.regionalCulture||!validSensitivity(s.sensitivity,s.regionalLearning)||typeof s.regionalCulture!=='boolean'||s.regionalCulture&&!s.regionalPsychology||typeof s.regionalPsychology!=='boolean'||s.regionalPsychology&&!s.regionalLearning||typeof s.regionalLearning!=='boolean'||s.regionalLearning&&!s.regionalDemography||typeof s.regionalDemography!=='boolean'||s.regionalDemography&&!s.regionalEcologyRefinement||typeof s.regionalEcologyRefinement!=='boolean'||s.regionalEcologyRefinement&&!s.regionalKnowledge||typeof s.regionalKnowledge!=='boolean'||s.regionalKnowledge&&!s.regionalAgriculture||typeof s.regionalAgriculture!=='boolean'||s.regionalAgriculture&&!s.regionalDisease||typeof s.regionalDisease!=='boolean'||s.regionalDisease&&!s.regionalAdaptation||typeof s.regionalAdaptation!=='boolean'||s.regionalAdaptation&&!s.regionalBiology||typeof s.regionalBiology!=='boolean'||s.regionalBiology&&!s.ecology?.hydrology||typeof s.lifeEvents!=='boolean'||!integer(s.rngState)||s.rngState<0||s.rngState>0xffffffff)throw new Error('Unsupported world schema');
   const d=s.dimensions,g=s.grid;
   if(!g||!['hex','square'].includes(g.kind)||!integer(g.columns)||!integer(g.rows)||g.columns<1||g.rows<1||g.columns*g.rows>MAX_DENSE_CELLS||g.tileAreaM2!==TILE_AREA_M2)throw new Error('Invalid grid');

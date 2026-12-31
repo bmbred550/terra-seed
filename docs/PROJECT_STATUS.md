@@ -1,5 +1,9 @@
 # Current status
 
+## v0.7.1 — current maintenance release
+
+Schema v22. Confirmed advice, reconciliation, teaching and departure bugs fixed; caregiving exclusions survive tie eviction; camp-wide advice looks only at known ties. All 263 Node tests pass, including earlier deterministic replay checks. No balance rates changed. See [consolidation evidence and open limits](V071_CONSOLIDATION.md). Earlier entries below are historical.
+
 Version 0.3.0: founding terrain is one 1 m² regular hex, with 1 m soil below and 1 m sky above. Stable axial tile IDs, reciprocal neighbors, polygon-based picking, traversable shared edges, swept perimeter constraints, a geographic inspector, seeded flat grassland soil profiles and additive expansion. The UI can expand 1 → 4 → 9 tiles and inspect neighboring tiles.
 
 The survival mechanism remains: three independent spherical human markers with hunger, thirst, energy, local observations, deterministic autonomous choices and manual survival intents, plus finite shared starting resources. Tile observations now include detached geography metadata. No runtime LLM or external dependencies. V1/v2 saves migrate as square topology without losing positions, IDs, quantities or dimensions.

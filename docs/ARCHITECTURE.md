@@ -138,3 +138,8 @@ Schema v20. With `regionalCulture`, `mind` also has `heard` (person → view, su
 ## Advice — v0.7.0
 
 Schema v21. With `regionalAdvice` each person has `advice` (`trust`, `plans`, `last`, `refused`, `verdict`) and `world.advice` holds the days spoken, the last 12 suggestions, counters and the next answer number. `advice.mjs` is the only writer. The action `advice.suggest` goes through `dispatch`; `human.move`, `human.intent`, `human.stop`, `land.water` and `land.trim` are refused in this mode. Plans are read by `reserveDays` and `huntsReserve` (saving), `considerValleys` and `chooseToMove` (look, move, stay), `scheduleChosenLessons` (learn) and `tryToMakeUp` (peace). Answers use hashes of seed, person and answer number, never the event generator.
+
+
+## Consolidation — v0.7.1
+
+Schema v22 adds sparse per-person `mind.raisedWith` safeguarding facts in psychology-enabled worlds. These are independent of bounded, mutable emotional ties and are pruned when either endpoint is no longer alive during population compaction. The v21 migration recovers surviving raised flags only. Advice responses inspect known ties in the original answer order, preserving deterministic arithmetic. Departure revalidates the complete household and adult physical readiness in the source valley before changing stocks or positions. See [consolidation](V071_CONSOLIDATION.md).

@@ -1,5 +1,7 @@
 # Phase H, first part: feelings, contentment and relationships (v0.5.0)
 
+v0.7.1 (schema v22): known childhood and care exclusions are retained in a sparse `raisedWith` map independently of emotional ties. Compaction prunes nonliving links; older saves recover only flags still present. See [consolidation](V071_CONSOLIDATION.md).
+
 Status: implemented as its own mode, `regionalPsychology` (schema v19). It needs the G2 rules. Older worlds and modes keep the rules they began with. Follows the agreed design in [PSYCHOLOGY_RELATIONSHIPS.md](PSYCHOLOGY_RELATIONSHIPS.md). Code: `src/core/mind.mjs`. All numbers are game parameters, not measured psychology, except where a source is given.
 
 ## Three separate things

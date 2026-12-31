@@ -73,7 +73,7 @@ test('culture: worlds replay, save and load exactly, and damaged saves are refus
   for(const f of [w=>{w.humans[0].mind.values.work=2;},w=>{delete w.humans[0].mind.values.home;},w=>{w.humans[0].mind.heard={'human:999':{view:0,sure:.5,day:1,from:'human:2'}};},w=>{w.culture=null;},w=>{w.culture.told=-1;},w=>{w.regionalPsychology=false;}]){const j=JSON.parse(start);f(j);assert.throws(()=>deserialize(JSON.stringify(j)));}
 });
 test('culture: version 0.5.0 worlds load unchanged and never gain beliefs',()=>{
-  const w=createLivingWorld({...older,seed:3});advanceDays(w,60);const j=JSON.parse(serialize(w));assert.equal(j.culture,null);j.schemaVersion=19;delete j.regionalCulture;delete j.culture;
+  const w=createLivingWorld({...older,seed:3});advanceDays(w,60);const j=JSON.parse(serialize(w));assert.equal(j.culture,null);j.schemaVersion=19;for(const h of j.humans)delete h.mind.raisedWith;delete j.regionalCulture;delete j.culture;
   const v=deserialize(JSON.stringify(j));assert.equal(v.regionalCulture,false);advanceDays(v,30);advanceDays(w,30);assert.ok(isDeepStrictEqual(v,deserialize(serialize(w))));assert.ok(v.humans.every(h=>h.mind.values===undefined&&h.mind.heard===undefined));
 });
 test('learning totals of a very large world allow for rounding, but not for invented hours',()=>{

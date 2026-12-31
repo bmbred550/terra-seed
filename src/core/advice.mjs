@@ -56,7 +56,10 @@ function weigh(world,h,ask,answered){
   if(day(world)-(h.advice.refused[ask.topic]??-Infinity)<A.nagDays)add('nagging',-A.nagging);
   // What people they look up to have already said. Someone many respect sways many.
   let sum=0,all=0;
-  for(const [id,yes] of answered){const t=h.mind.ties[id]&&tieTo(world,h,id);if(!t)continue;const w=(.5*t.trust+.5*t.respect)*(1-t.resentment);sum+=yes?w:-w;all+=w;}
+  // Only inspect known ties (at most tieLimit), preserving original answer order
+  // for the floating-point sum and therefore deterministic outcomes.
+  const known=Object.keys(h.mind.ties).filter(id=>answered.has(id)).sort((a,b)=>answered.get(a).order-answered.get(b).order);
+  for(const id of known){const t=tieTo(world,h,id),w=(.5*t.trust+.5*t.respect)*(1-t.resentment);sum+=answered.get(id).yes?w:-w;all+=w;}
   if(all)add('others',A.swayWeight*sum/(.5+all));
   return out;
 }
@@ -101,11 +104,11 @@ export function suggest(world,{id=null,topic,side=null,about=null,method=null}){
     if(!world.humans.some(h=>h!==person&&isAlive(h)&&knowsMethod(world,h,method)))return no('Nobody here knows that, and you cannot teach it yourself.');ask.method=method;
   }
   if(voiceLeft(world)<=0)return no('People have heard enough from you for now. Wait some days.');
-  const w=world.advice,n=w.next++,row={n,day:day(world),valley:world.valleys.here,id,topic,to:ask.to??null,about:ask.id??null,method:ask.method??null,yes:0,no:0,cannot:0},answered=[],answers=[];
+  const w=world.advice,n=w.next++,row={n,day:day(world),valley:world.valleys.here,id,topic,to:ask.to??null,about:ask.id??null,method:ask.method??null,yes:0,no:0,cannot:0},answered=new Map(),answers=[];
   w.said=[...w.said.filter(d=>d>day(world)-A.voiceDays),day(world)];
   // Those who trust the assistant most speak first; the rest hear them.
   for(const h of [...adults].sort((a,b)=>b.advice.trust-a.advice.trust||num(a.id)-num(b.id))){
-    const a=answer(world,h,ask,n,answered);row[a]++;w.counts[a]++;answers.push({id:h.id,answer:a,why:h.advice.last.why});if(a!=='cannot')answered.push([h.id,a==='yes']);
+    const a=answer(world,h,ask,n,answered);row[a]++;w.counts[a]++;answers.push({id:h.id,answer:a,why:h.advice.last.why});if(a!=='cannot')answered.set(h.id,{yes:a==='yes',order:answered.size});
     if(topic==='scout'&&a==='yes')break; // one pair of eyes is enough
   }
   w.log.push(row);if(w.log.length>A.logLimit)w.log.shift();
@@ -134,9 +137,9 @@ export function hearOfAdvice(world,b,a,weight){
   b.advice.trust=round(b.advice.trust+(a.advice.trust-b.advice.trust)*A.passTrust*weight);
   if(!grown(world,b))return;
   for(const topic of ['store','stay','move']){
-    const p=a.advice.plans[topic];if(!p||b.advice.plans[topic]||p.at!==b.valley||day(world)-(b.advice.refused[topic]??-Infinity)<A.nagDays||b.advice.last?.topic===topic&&day(world)-b.advice.last.day<A.nagDays)continue;
+    const p=a.advice.plans[topic];if(!p||p.until<=day(world)||b.advice.plans[topic]||p.at!==b.valley||day(world)-(b.advice.refused[topic]??-Infinity)<A.nagDays||b.advice.last?.topic===topic&&day(world)-b.advice.last.day<A.nagDays)continue;
     if(unit(world.seed,num(a.id)*131+TOPIC_KEYS.indexOf(topic),num(b.id),1100000+day(world))>=A.passOn*weight)continue;
-    const got=answer(world,b,{topic,to:p.to,until:p.until},world.advice.next++,[[a.id,true]],a.id);world.advice.counts[got]++;world.advice.counts.passedOn++;
+    const got=answer(world,b,{topic,to:p.to,until:p.until},world.advice.next++,new Map([[a.id,{yes:true,order:0}]]),a.id);world.advice.counts[got]++;world.advice.counts.passedOn++;
   }
 }
 /** Once a day per camp. When a plan has run its course, people compare life now with

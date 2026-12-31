@@ -67,7 +67,7 @@ test('advice: people credit or blame the assistant for how life went, and blame 
 });
 test('advice: talk passes on trust and advice, and a listener still decides alone',()=>{
   const w=world(),[a,b]=w.humans;a.advice.trust=1;b.advice.trust=.2;a.advice.plans.store={day:60,until:240,base:.5,at:0,to:null,id:null,method:null};let yes=0,no=0;const d=w.ecology.day;
-  for(let i=0;i<3000;i++){w.ecology.day=d+i;b.advice.plans={};b.advice.refused={};b.advice.last=null;const n=w.advice.counts.passedOn;hearOfAdvice(w,b,a,1);if(w.advice.counts.passedOn>n){if(b.advice.plans.store){yes++;assert.equal(b.advice.last.from,a.id);assert.equal(b.advice.plans.store.until,240);}else no++;}}
+  for(let i=0;i<3000;i++){w.ecology.day=d+i;a.advice.plans.store.day=w.ecology.day;a.advice.plans.store.until=w.ecology.day+180;b.advice.plans={};b.advice.refused={};b.advice.last=null;const n=w.advice.counts.passedOn;hearOfAdvice(w,b,a,1);if(w.advice.counts.passedOn>n){if(b.advice.plans.store){yes++;assert.equal(b.advice.last.from,a.id);assert.equal(b.advice.plans.store.until,a.advice.plans.store.until);}else no++;}}
   assert.ok(yes>0&&no>0);assert.ok(b.advice.trust>.9);assert.equal(a.advice.trust,1);
 });
 test('advice: a learner still needs a teacher and paid lessons',()=>{
@@ -83,6 +83,6 @@ test('advice: worlds with advice replay and load exactly, damaged saves are refu
   const play=cut=>{let w=createLivingWorld({...options,seed:7});for(let m=0;m<10;m++){say(w,{topic:['scout','store','stay'][m%3],side:m%3?null:1});if(m%4===3)say(w,{topic:'move',side:1});advanceDays(w,30);if(cut)w=deserialize(serialize(w));}return serialize(w);};assert.equal(play(false),play(true));
   const w=world();say(w,{topic:'store'});const s=serialize(w);assert.deepEqual(deserialize(s),w);
   for(const f of [x=>{x.humans[0].advice.trust=2;},x=>{x.humans[0].advice.plans.fly={};},x=>{delete x.humans[0].advice;},x=>{x.advice=null;},x=>{x.advice.said=[1,2,3,4];},x=>{x.advice.log[0].yes=-1;},x=>{x.regionalCulture=false;}]){const j=JSON.parse(s);f(j);assert.throws(()=>deserialize(JSON.stringify(j)));}
-  const old=JSON.parse(serialize(createLivingWorld({...older,seed:3})));old.schemaVersion=20;delete old.regionalAdvice;delete old.advice;const v=deserialize(JSON.stringify(old));assert.equal(v.regionalAdvice,false);advanceDays(v,20);
+  const old=JSON.parse(serialize(createLivingWorld({...older,seed:3})));old.schemaVersion=20;for(const h of old.humans)delete h.mind.raisedWith;delete old.regionalAdvice;delete old.advice;const v=deserialize(JSON.stringify(old));assert.equal(v.regionalAdvice,false);advanceDays(v,20);
   assert.equal(dispatch(v,{type:'advice.suggest',topic:'store'}).ok,false);assert.equal(dispatch(v,{type:'human.stop',id:'human:1'}).ok,true);
 });
