@@ -135,7 +135,10 @@ export function tryToMakeUp(world,a,present){
   if(!yes){world.culture.rebuffed++;change(world,a,id,{resentment:.05});feel(world,a,'sadness',.05,'rebuffed',id);return {with:id,yes};}
   world.culture.madeUp++;if(helper)world.culture.mediated++;
   for(const [x,y] of [[a,b],[b,a]]){
-    change(world,x,y.id,{resentment:-.6,fear:-.4,trust:.04,attachment:.01});x.mind.ties[y.id].row=null;feel(world,x,'joy',.15,'made-up',y.id);
+    change(world,x,y.id,{resentment:-.6,fear:-.4,trust:.04,attachment:.01});
+    // A newly formed or weakened tie can be evicted immediately by the memory limit.
+    if(x.mind.ties[y.id])x.mind.ties[y.id].row=null;
+    feel(world,x,'joy',.15,'made-up',y.id);
     if(helper)change(world,x,helper.id,{respect:.02});
   }
   return {with:id,yes};

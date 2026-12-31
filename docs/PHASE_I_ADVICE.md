@@ -1,5 +1,7 @@
 # Phase I, first part: the player as an assistant (v0.7.0)
 
+v0.7.1 consolidation: expired plans are no longer passed on, advice to an invalid valley is refused, and lesson execution recognizes a willing learner who accepted advice (not a learner with unmet prerequisites, doubts or a refusal). Known-tie lookups preserve answer order. See [consolidation](V071_CONSOLIDATION.md).
+
 Status: implemented as its own mode, `regionalAdvice` (schema v21). It needs `regionalCulture`, the [second part of Phase H](PHASE_H_CULTURE.md). Older worlds and modes keep their rules, including the orders they allowed. Code: `src/core/advice.mjs`. All numbers are game parameters, not measured psychology.
 
 ## Agreed direction for Phase I

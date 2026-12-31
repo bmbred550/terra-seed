@@ -16,6 +16,7 @@ const local=(world,h)=>localExperimenter(world,h)&&travelToCamp(world,h)<=.02;
 /** Could this person give a lesson today: here, well, willing to work, and either
  * already teaching today or with an hour left. Says nothing about being qualified. */
 export const freeToTeach=(world,h)=>local(world,h)&&!isSymptomatic(h)&&(h.learning.lastLessonDay===world.ecology.day||free(world,h)>=R.lessonHours+travelToCamp(world,h));
+const willingForLesson=(world,h,id,view=learningView(world,h,id))=>view.willing||wantsToLearn(world,h,id)&&view.reason==='Leaves it to others';
 /** Both parties independently auto-intent, present, able, in same clan and
  * have time; no same-day lesson chain or instant technical proficiency. */
 export function teachMethod(world,teacher,learner,id){
@@ -25,7 +26,7 @@ export function teachMethod(world,teacher,learner,id){
   const day=world.ecology.day;
   if(teacher.learning.lastLessonDay===day||learner.learning.lastLessonDay===day)return false;
   const t=travelToCamp(world,teacher),l=travelToCamp(world,learner),m=learner.learning.methods[id];
-  if(world.regionalLearning&&!learningView(world,learner,id).willing||refuses(world,teacher,learner)||refuses(world,learner,teacher))return false;
+  if(world.regionalLearning&&!willingForLesson(world,learner,id)||refuses(world,teacher,learner)||refuses(world,learner,teacher))return false;
   // G2: some people explain better, and teaching itself has to be learned. The
   // hours paid and what they were worth are kept apart.
   const g2=!!world.regionalLearning,clarity=g2?teachingClarity(world,teacher):1,done=g2?m.lessonProgress:m.instructionHours,hours=Math.min(R.lessonHours,(R.requiredInstructionHours-done)/clarity);
@@ -75,7 +76,7 @@ function scheduleChosenLessons(world,people,census){
       for(const o of options){
         const {id,holders}=o;
         const view=learningView(world,h,id,holders),last=h.learning.lastLessonDay,advised=wantsToLearn(world,h,id);
-        if(!view.willing&&!(advised&&view.reason==='Leaves it to others')||!advised&&last!==null&&day-last<lessonGapDays(view.interest)||studying(world,h,id))continue;
+        if(!willingForLesson(world,h,id,view)||!advised&&last!==null&&day-last<lessonGapDays(view.interest)||studying(world,h,id))continue;
         wishes.push({h,id,option:o,holders,advised,started:h.learning.methods[id].instructionHours>0,interest:view.interest});
       }
     }

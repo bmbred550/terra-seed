@@ -21,7 +21,7 @@ import {abandonKnowledgeTrial} from './knowledge.mjs';
 import {initialAgriculture} from './agriculture.mjs';
 import {fieldMemory,patchImpression,lookSpread} from './observation.mjs';
 import {childOutlook,householdCensus,householdProjection} from './household.mjs';
-import {workCapacity,travelToCamp} from './subsistence.mjs';
+import {workCapacity,physicalWorkCapacity,travelToCamp} from './subsistence.mjs';
 import {kin} from './population.mjs';
 import {visited} from './culture.mjs';
 import {adviceMargin,moveFloor,planOf,looked} from './advice.mjs';
@@ -239,7 +239,17 @@ export function setOut(world,emit){
     const party=m.ids.map(id=>world.humans.find(h=>h.id===id)).filter(h=>h&&isAlive(h)&&h.valley===m.from),adults=party.filter(h=>age(world,h)>=18);
     if(!adults.length||!m.ids.every(id=>party.some(h=>h.id===id)))continue; // someone died overnight: they stay and think again
     const to=valleyRecord(world,m.to)?.ecology??(m.to===0?world.ecology:null),from=valleyRecord(world,m.from)?.ecology??world.ecology;if(!to)continue;
-    const left=residents(world,m.from).filter(isAlive),there=residents(world,m.to),places=placesFor(world,there,party.length);if(!places)continue;
+    // Eligibility may have changed since yesterday's choice (illness, a birth,
+    // another commitment). Do not take food or move anyone until the whole party
+    // and household are revalidated in their source valley.
+    const ids=new Set(m.ids),left=residents(world,m.from).filter(isAlive),there=residents(world,m.to);
+    const ready=withValley(world,m.from,()=>{
+      if(!adults.every(h=>canGo(world,h)&&physicalWorkCapacity(world,h)>=tripHours/2))return false;
+      const required=new Set(adults.flatMap(h=>household(world,h).map(x=>x.id)));
+      return required.size===party.length&&[...required].every(id=>ids.has(id));
+    });
+    if(!ready)continue;
+    const places=placesFor(world,there,party.length);if(!places)continue;
     withValley(world,m.from,()=>{for(const h of party){abandonKnowledgeTrial(world,h);const f=h.learning.field;h.learning.field=f.sownDay===null||f.sownDay===world.ecology.farming.sownDay?{...f,sownDay:null,close:false,seen:null}:fieldMemory(world,h);}});
     if(!there.some(isAlive))forgetPlace(world,m.to,adults[0]);
     const stock=Object.values(from.store).reduce((a,b)=>a+b,0),take=Math.min(R.carryKg*adults.length,stock*party.length/left.length,storeRoom(to));

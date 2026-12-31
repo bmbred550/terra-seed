@@ -101,3 +101,8 @@ Done: making up, reputation by talk, beliefs shared through experience and talk 
 ## v0.7.0 — Phase I, first part implemented
 
 Done: the player as an assistant ([PHASE_I_ADVICE.md](PHASE_I_ADVICE.md)). Next: how camps come to decide, or not, by custom: each alone, together, by elders or those who know, or by following someone. No leader and no agreement is required, and a camp's way can change. The rebalance still waits for the owner.
+
+
+## v0.7.1 — consolidation implemented
+
+[Consolidation notes](V071_CONSOLIDATION.md): confirmed edge cases, sparse caregiving safeguards, advice scaling and cross-agent handover. Next proposed gate: review demographic/ecological balance and explicit migration travel time before expanding Phase I collective decision-making. No numerical retuning or government feature is authorized by this patch.

@@ -80,6 +80,12 @@ export function compactHistory(world,retentionDays=30){
   if(world.regionalLearning)for(const h of world.humans)if(!isAlive(h)&&world.tick-h.biology.death.tick>=retentionDays*DAY){
     h.outlook=initialOutlook(world.seed,h.id,true);const fresh=initialLearning(world.ecology.day,true);h.learning.study=fresh.study;h.learning.field=fresh.field;h.learning.beliefs={};if(world.regionalPsychology)h.mind=initialMind(world.regionalCulture);if(world.regionalAdvice)h.advice=initialAdvice(world.seed,h.id);
   }
+  // A safeguarding link matters only while both people are alive; it never
+  // pins a deceased identity or forces its genealogy to be retained.
+  if(world.regionalPsychology){
+    const living=new Set(world.humans.filter(isAlive).map(h=>h.id));
+    for(const h of world.humans)for(const id of Object.keys(h.mind.raisedWith))if(!isAlive(h)||!living.has(id))delete h.mind.raisedWith[id];
+  }
   const retained=new Set(world.humans.map(h=>h.id));
   for(const h of world.humans)if(!isAlive(h))h.demography.parentIds=h.demography.parentIds.filter(id=>retained.has(id));
   p.archivedDeaths+=old-world.humans.length;
