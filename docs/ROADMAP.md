@@ -97,3 +97,7 @@ The owner chose to go on to Phase H and to rebalance later, once more of the mai
 ## v0.6.0 — Phase H, second part implemented
 
 Done: making up, reputation by talk, beliefs shared through experience and talk ([PHASE_H_CULTURE.md](PHASE_H_CULTURE.md)). Next candidate, not started: Phase I, perceived leadership and group decisions. The rebalance still waits for the owner.
+
+## v0.7.0 — Phase I, first part implemented
+
+Done: the player as an assistant ([PHASE_I_ADVICE.md](PHASE_I_ADVICE.md)). Next: how camps come to decide, or not, by custom: each alone, together, by elders or those who know, or by following someone. No leader and no agreement is required, and a camp's way can change. The rebalance still waits for the owner.

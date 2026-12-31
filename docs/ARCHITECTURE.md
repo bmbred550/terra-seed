@@ -134,3 +134,7 @@ Schema v19. Each person has `mind` (`emotions`, `causes`, `satisfaction`, `ties`
 ## Culture — v0.6.0
 
 Schema v20. With `regionalCulture`, `mind` also has `heard` (person → view, sureness, day, teller; at most 12) and `values` (four numbers from -1 to 1), and each tie has `row`, the day of an unsettled quarrel. `world.culture` holds four counters for trials. `culture.mjs` is the only writer of these; `mind.mjs` calls it from meetings, the daily update and moves. Choices use hashes of seed, people and day, never the event generator. `customs` and `standing` are read-only sums for the page. `household.mjs` reads thrift for the reserve and `valleys.mjs` reads place and welcome for moving.
+
+## Advice — v0.7.0
+
+Schema v21. With `regionalAdvice` each person has `advice` (`trust`, `plans`, `last`, `refused`, `verdict`) and `world.advice` holds the days spoken, the last 12 suggestions, counters and the next answer number. `advice.mjs` is the only writer. The action `advice.suggest` goes through `dispatch`; `human.move`, `human.intent`, `human.stop`, `land.water` and `land.trim` are refused in this mode. Plans are read by `reserveDays` and `huntsReserve` (saving), `considerValleys` and `chooseToMove` (look, move, stay), `scheduleChosenLessons` (learn) and `tryToMakeUp` (peace). Answers use hashes of seed, person and answer number, never the event generator.

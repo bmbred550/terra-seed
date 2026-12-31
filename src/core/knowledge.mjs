@@ -6,6 +6,7 @@ import {LEARNABLE_METHODS,LEARNING_RULES as R,EXPERIMENTS,runningExperiment,meth
 import {beginCultivationTrial,observeCultivationTrial,harvestCultivationTrial,weaveStorageTrial,localExperimenter,actualLearningActor} from './agriculture.mjs';
 import {workCapacity,travelToCamp,needsFor} from './subsistence.mjs';
 import {refuses,taught,withdrawn} from './mind.mjs';
+import {learnedAsAdvised,wantsToLearn} from './advice.mjs';
 import {isSymptomatic} from './disease-state.mjs';
 import {FOOD_TYPES} from './ecology.mjs';
 
@@ -40,7 +41,7 @@ export function teachMethod(world,teacher,learner,id){
     // Learners take on part of their teacher's opinion, good or bad.
     if(g2&&EXPERIMENTS[id])changeBelief(world,learner,id,C.beliefFromTeacher*(beliefIn(world,teacher,id)-beliefIn(world,learner,id)));
   }
-  taught(world,teacher,learner,m.learnedDay===day);
+  taught(world,teacher,learner,m.learnedDay===day);if(m.learnedDay===day)learnedAsAdvised(world,learner,id);
   return true;
 }
 function scheduleLessons(world,people){
@@ -73,12 +74,12 @@ function scheduleChosenLessons(world,people,census){
       if(!hasTime(h))continue;
       for(const o of options){
         const {id,holders}=o;
-        const view=learningView(world,h,id,holders),last=h.learning.lastLessonDay;
-        if(!view.willing||last!==null&&day-last<lessonGapDays(view.interest)||studying(world,h,id))continue;
-        wishes.push({h,id,option:o,holders,started:h.learning.methods[id].instructionHours>0,interest:view.interest});
+        const view=learningView(world,h,id,holders),last=h.learning.lastLessonDay,advised=wantsToLearn(world,h,id);
+        if(!view.willing&&!(advised&&view.reason==='Leaves it to others')||!advised&&last!==null&&day-last<lessonGapDays(view.interest)||studying(world,h,id))continue;
+        wishes.push({h,id,option:o,holders,advised,started:h.learning.methods[id].instructionHours>0,interest:view.interest});
       }
     }
-    wishes.sort((a,b)=>b.started-a.started||a.holders-b.holders||b.interest-a.interest||sortPeople(a.h,b.h));
+    wishes.sort((a,b)=>b.advised-a.advised||b.started-a.started||a.holders-b.holders||b.interest-a.interest||sortPeople(a.h,b.h));
     for(const {h,id,option:o} of wishes){
       while(o.next<o.teachers.length&&!hasTime(o.teachers[o.next]))o.next++;
       if(o.next>=o.teachers.length||!hasTime(h))continue;

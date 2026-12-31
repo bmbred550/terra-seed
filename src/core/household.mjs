@@ -11,6 +11,7 @@ import {FOOD_TYPES} from './ecology.mjs';
 import {needsFor,knownWildFood} from './subsistence.mjs';
 import {unit} from './environment.mjs';
 import {thriftDays,thriftPatience} from './culture.mjs';
+import {adviceDays,advicePatience} from './advice.mjs';
 import {cared,judgeDay,childMargins,closestTo} from './mind.mjs';
 
 export const HOUSEHOLD_RULES=Object.freeze({
@@ -112,7 +113,7 @@ export function updateOutlooks(world,people){
  * meal does not end the need, since the body recovers slowly. */
 export function huntsReserve(world,h){
   if(!world.regionalLearning||world.sensitivity?.crisisHunting===false)return false;
-  const n=h.biology.nutrition;return Math.max(...['energy','protein','fat'].map(k=>n[k]/NUTRITION_RULES[k].cap))>=R.huntPatience+R.huntPatienceRange*h.outlook.caution+thriftPatience(world,h);
+  const n=h.biology.nutrition;return Math.max(...['energy','protein','fat'].map(k=>n[k]/NUTRITION_RULES[k].cap))>=R.huntPatience+R.huntPatienceRange*h.outlook.caution+thriftPatience(world,h)+advicePatience(world,h);
 }
 
 /** Voluntary allocation. Parents carry infants and at least half of later care;
@@ -201,7 +202,7 @@ export function mealShares(world,people,requirements,fraction){
 export function reserveDays(world,people){
   if(!world.ecology.farming.bins)return 3; // open stash spoils and holds 25 kg
   const day=world.ecology.day%365,memory=people.length?people.reduce((n,h)=>n+h.outlook.shortage,0)/people.length:0;
-  return thriftDays(world,people,R.baseReserveDays+(day>=200&&day<330?R.autumnReserveDays:0)+R.memoryReserveDays*Math.min(1,memory*4));
+  return thriftDays(world,people,R.baseReserveDays+(day>=200&&day<330?R.autumnReserveDays:0)+R.memoryReserveDays*Math.min(1,memory*4))+adviceDays(world,people);
 }
 
 /** What anyone living in this camp can see: who is here, their ages, the food in

@@ -6,7 +6,7 @@ import {createLivingWorld,advanceDays,serialize,deserialize} from '../src/core/w
 import {isAlive} from '../src/core/biology.mjs';
 import {initialPopulation} from '../src/core/population.mjs';
 import {initialEpidemiology} from '../src/core/disease.mjs';
-const options={refined:true,regionalBiology:true,regionalAdaptation:true,regionalDisease:true,regionalAgriculture:true,regionalKnowledge:true,regionalEcologyRefinement:true,regionalDemography:true,regionalLearning:true,community:true,regionalPsychology:!process.argv.includes('--without-psychology'),regionalCulture:!process.argv.includes('--without-psychology')&&!process.argv.includes('--without-culture'),lifeEvents:false};
+const options={refined:true,regionalBiology:true,regionalAdaptation:true,regionalDisease:true,regionalAgriculture:true,regionalKnowledge:true,regionalEcologyRefinement:true,regionalDemography:true,regionalLearning:true,community:true,regionalPsychology:!process.argv.includes('--without-psychology'),regionalCulture:!process.argv.includes('--without-psychology')&&!process.argv.includes('--without-culture'),regionalAdvice:!process.argv.includes('--without-psychology')&&!process.argv.includes('--without-culture')&&!process.argv.includes('--without-advice'),lifeEvents:false};
 const base=createLivingWorld({...options,sensitivity:{valleys:false}});for(let y=0;y<4;y++)advanceDays(base,365);
 function spread(camps){
   const w=structuredClone(base),size=base.humans.length,day=w.ecology.day;w.sensitivity=null;w.population.enabledReproduction=true;

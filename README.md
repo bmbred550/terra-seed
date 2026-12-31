@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.6.0 — making up, reputation and shared beliefs.**
+**Version 0.7.0 — you are the assistant: you suggest, people decide.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
@@ -96,7 +96,11 @@ Select **Phase E (v0.4.5 rules)** for the earlier no-grant subsistence control. 
 
 The historical **Phase G1 (v0.4.6 rules)** scenario remains selectable without starting method grants. Inspect learning progress, method provenance and distinct proficiency on the human, and field/bin state at the home patch. Cultivation requires genuine planted/observed/harvested evidence; woven storage requires real material construction; transfer requires paid co-present teaching. Phase E and historical method-grant farm cases remain selectable. Run `npm run knowledge:trials` and `npm run ecology:scale -- --knowledge`. [G1 contract and observed results](docs/PHASE_G1_KNOWLEDGE.md). No general beliefs, full tool economy or multigenerational viability claim.
 
-## Making up, reputation and shared beliefs v0.6.0 (current)
+## You as the assistant v0.7.0 (current)
+
+In normal worlds you no longer give orders. Under **Your advice** you can suggest something to one person or a whole camp, three times in 30 days. Each adult decides, and the page says why. Trust in you grows or falls with how life goes afterwards. See [Phase I, first part](docs/PHASE_I_ADVICE.md).
+
+## Making up, reputation and shared beliefs v0.6.0
 
 People can end a quarrel if both want to, hear about each other through talk that can be wrong, and hold views on work, food, newcomers and place. **Shared beliefs** shows what most adults in a camp agree on. See [Phase H, second part](docs/PHASE_H_CULTURE.md). The page now also works better on phones, and Run can go at a day or a week per second.
 

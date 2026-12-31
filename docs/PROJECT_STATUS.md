@@ -90,3 +90,7 @@ Schema v19, new mode `regionalPsychology`. Emotions that fade, contentment again
 ## v0.6.0 — Phase H, second part: making up, reputation and shared beliefs
 
 Schema v20, new mode `regionalCulture`. Quarrels stay open until both agree to end them, people hear about each other through talk that can be wrong, and views on work, food, newcomers and place grow from experience and talk. **243 tests pass**; older modes give the same results. Nine founders, 60 years, 13 seeds: median 10 living with grandchildren in 5 seeds, against 11 and 5 in v0.5.0. The page was reworked for phones and checked in Chromium's phone emulation. See [PHASE_H_CULTURE.md](PHASE_H_CULTURE.md).
+
+## v0.7.0 — Phase I, first part: the player as an assistant
+
+Schema v21, new mode `regionalAdvice`. The player suggests, up to three times in 30 days; each adult decides from trust, respect for authority, beliefs, feelings and what people they respect answered. Orders and changing the land by hand are gone in this mode. **257 tests pass**; older modes give the same results, and a silent assistant changes nothing. In 16 worlds of 60 years, repeating the same advice every month mostly ended with fewer people than saying nothing. See [PHASE_I_ADVICE.md](PHASE_I_ADVICE.md).
