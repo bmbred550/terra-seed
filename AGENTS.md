@@ -1,6 +1,6 @@
 # Terra Seed — instructions for future development agents
 
-Read `README.md`, `docs/ARCHITECTURE.md`, `docs/GEOGRAPHY.md`, and `docs/ROADMAP.md`, `docs/HUMAN_SIMULATION.md`, `docs/SIMULATION_MODULES.md`, and `docs/PHASE_A_DECISIONS.md` before changing the project.
+Start with `docs/PROJECT_VISION.md` for the strategic vision, dated implementation baseline, open difficulties and proposed dependency order. Read `README.md`, `docs/ARCHITECTURE.md`, `docs/GEOGRAPHY.md`, and `docs/ROADMAP.md`, `docs/HUMAN_SIMULATION.md`, `docs/SIMULATION_MODULES.md`, and `docs/PHASE_A_DECISIONS.md` before changing the project.
 
 ## Non-negotiable direction
 

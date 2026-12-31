@@ -1,5 +1,7 @@
 # Roadmap — grow the world, not the feature list
 
+For the strategic vision, current milestone, known difficulties and cross-agent handover, see [PROJECT_VISION.md](PROJECT_VISION.md). This roadmap remains the detailed delivery history and dependency/gate reference.
+
 | Milestone | Scope | Gate before expansion |
 |---|---|---|
 | V0.1 Foundation | Original grass/soil foundation with three spherical clan markers (historical v1 interpretation) | Stable IDs, movement validation, deterministic ticks, save/load, rendering and expansion invariants |
