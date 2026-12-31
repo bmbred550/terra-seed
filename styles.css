@@ -13,3 +13,4 @@
 .decision-panel .muted{line-height:1.4}
 
 .human.deceased .orb{filter:grayscale(1);opacity:.45}.human.deceased .name{color:var(--muted)}
+.standing{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 2px}.standing div{min-width:0}.standing dt{color:var(--muted);font-size:11px;line-height:1.25}.standing dd{margin:0;font-variant-numeric:tabular-nums}

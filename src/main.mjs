@@ -1,5 +1,6 @@
-import {methodsIn,knowledgeReport,methodOverview,learningView,skillProficiency,knowsMethod} from './core/knowledge-state.mjs';
-import {METHODS} from './core/methods.mjs';
+import {EXPERIMENTS,beliefIn,methodsIn,knowledgeReport,methodOverview,learningView,skillProficiency,knowsMethod} from './core/knowledge-state.mjs';
+import {freeToTeach} from './core/knowledge.mjs';
+import {METHODS,CRAFT_RULES} from './core/methods.mjs';
 import {cultivationAccess,naturalArableArea,expectedCropYield} from './core/agriculture.mjs';
 import {storageCapacity} from './core/farm-state.mjs';
 import {diseaseReport} from './core/disease.mjs';
@@ -79,12 +80,22 @@ let knowledgeKey='';
 function updateKnowledgePanel(){
   const panel=$('knowledge-panel');panel.hidden=!state.regionalKnowledge;
   if(!state.regionalKnowledge)return;
-  const rows=methodOverview(state),key=JSON.stringify(rows);if(key===knowledgeKey)return;knowledgeKey=key;
+  const rows=methodOverview(state,h=>freeToTeach(state,h)),key=JSON.stringify(rows);if(key===knowledgeKey)return;knowledgeKey=key;
   const list=$('knowledge-list');list.replaceChildren();
   for(const r of rows){
     const people=n=>n+(n===1?' person':' people'),needs=r.requires.map(id=>METHODS[id].label.toLowerCase()).join(', ');
-    const standing=r.holders?'Known by '+people(r.holders)+' · '+(r.teachers?r.teachers+' could teach it':'no one practised enough to teach it'):r.known?'Lost: no one living knows it':'Not discovered'+(needs?' · builds on '+needs:'');
-    const row=el('li');row.append(el('strong','',r.label),el('div','muted',standing+(r.learners?' · '+r.learners+' learning':'')+(r.experiment?' · experiment under way':'')));list.append(row);
+    const row=el('li'),notes=[];row.append(el('strong','',r.label));
+    if(r.holders){
+      const counts=el('dl','standing');
+      for(const [term,n] of [['Know it',r.holders],['Practised',r.practitioners],['Can teach',r.teachers],['Free to teach today',r.availableTeachers]]){const d=el('div');d.append(el('dt','',term),el('dd','',String(n)));counts.append(d);}
+      row.append(counts);
+    }else notes.push(r.known?'Lost: no one living knows it'+(r.history?.lostDay?' since day '+r.history.lostDay:''):'Not discovered'+(needs?' · builds on '+needs:''));
+    if(r.learners)notes.push(people(r.learners)+' learning');
+    if(r.experiment)notes.push('experiment under way');
+    const last=r.trials?.last,unlucky=last&&last.verdict!=='worked'&&!r.experiment&&!r.holders;
+    if(unlucky)notes.push('last test: '+({'no-benefit':'seemed to bring nothing',inconclusive:'unclear',abandoned:'given up'})[last.verdict]);
+    if(notes.length)row.append(el('div','muted',notes.join(' · ')));
+    list.append(row);
   }
 }
 function updateUI(){
@@ -122,13 +133,14 @@ function updateUI(){
     if(state.regionalDemography&&isAlive(item)){
       const age=ageYears(item,state.tick),o=childOutlook(state,item),fmt=v=>v===null?'Not known yet':v.toFixed(2)+' × need';
       values.push(['Work ability for age',Math.round(100*productiveFraction(age))+'%'],['Remembered food shortage',Math.round(100*item.outlook.shortage)+'%']);
-      if(age>=18)values.push(['Expected food · hands',fmt(o.workSecurity)],['Expected food · land',fmt(o.landSecurity)],['Wants margin of',o.needed.toFixed(2)+' ×'],['Preferred birth spacing',(o.spacingDays/365).toFixed(1)+' years'],['View on another child',item.demography.wantsChild?o.reason:'Does not want children']);
+      if(age>=18)values.push(['Expected food · hands',fmt(o.workSecurity)],...(o.leanSecurity===undefined?[]:[['Expected food · lean season',fmt(o.leanSecurity)],['Days filled with work',Math.round(100*item.outlook.load)+'%']]),['Expected food · land',fmt(o.landSecurity)],['Wants margin of',o.needed.toFixed(2)+' ×'],['Preferred birth spacing',(o.spacingDays/365).toFixed(1)+' years'],['View on another child',item.demography.wantsChild?o.reason:'Does not want children']);
     }
     if(state.regionalKnowledge){
       for(const id of methodsIn(state)){const m=item.learning.methods[id],label=METHODS[id].label;
-        values.push([label+' method',m.learnedDay!==null?(knowsMethod(state,item,id)?'Known':'Learned today')+' · '+m.source+' · day '+m.learnedDay:m.instructionHours?'Learning · '+m.instructionHours.toFixed(0)+'/16 h':state.regionalLearning&&isAlive(item)?'Unknown · '+learningView(state,item,id).reason:'Unknown']);
+        values.push([label+' method',m.learnedDay!==null?(knowsMethod(state,item,id)?'Known':'Learned today')+' · '+m.source+' · day '+m.learnedDay:m.instructionHours?'Learning · '+(m.lessonProgress===undefined?m.instructionHours.toFixed(0)+'/16 h':Math.round(100*m.lessonProgress/16)+'% after '+m.instructionHours.toFixed(1)+' h of lessons'):state.regionalLearning&&isAlive(item)?'Unknown · '+learningView(state,item,id).reason:'Unknown']);
       }
-      for(const id of methodsIn(state))values.push([METHODS[id].label+' proficiency',(100*skillProficiency(state,item,id)).toFixed(1)+'%']);
+      for(const id of methodsIn(state)){const worked=item.learning.methods[id].workedHours;values.push([METHODS[id].label+' proficiency',(100*skillProficiency(state,item,id)).toFixed(1)+'%'+(worked===undefined?'':' · '+worked.toFixed(0)+' h worked')]);}
+      if(state.regionalLearning){for(const id of Object.keys(EXPERIMENTS)){const v=beliefIn(state,item,id);if(Math.abs(v)>=.05)values.push(['Opinion of '+METHODS[id].label.toLowerCase(),v<=CRAFT_RULES.doubt?'Doubts it':v>0?'Thinks it helps':'Unsure']);}values.push(['Time spent teaching',item.learning.taughtHours.toFixed(0)+' h']);}
       values.push(['Seed study days',String(item.learning.study.seedDays)]);
     }
     if(state.regionalDisease)values.push(['Contact protection',Math.round(contactProtection(item,state.ecology.day)*100)+'%']);

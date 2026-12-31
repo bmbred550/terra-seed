@@ -13,7 +13,7 @@ export function addFounders(w,ages){
     const h=structuredClone(w.humans[1]),id='human:'+(w.humans.length+1);
     Object.assign(h,{id,name:'Human 0'+id.split(':')[1],position:{...position},demography:initialDemography(i%2?'sperm':'gestational',true)});
     h.biology.ageAtStartYears=age;
-    if(h.outlook)h.outlook=initialOutlook(w.seed,id);
+    if(h.outlook)h.outlook=initialOutlook(w.seed,id,w.regionalLearning);
     w.humans.push(h);
   });
   const enabled=w.population.enabledReproduction;w.population=initialPopulation(w);w.population.enabledReproduction=enabled;

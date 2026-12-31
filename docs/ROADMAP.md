@@ -77,3 +77,7 @@ Implemented [ECOLOGY_REFINEMENT.md](ECOLOGY_REFINEMENT.md). Next: empirical and 
 ## v0.4.9 — Phase G2 skills and knowledge implemented
 
 [PHASE_G2_LEARNING.md](PHASE_G2_LEARNING.md): Schema v16 adds a method registry with prerequisites, close sowing, root pits and wild plant tending, goods that wear out, personal interest and better lessons. Craft teaching no longer dies out, and nine unrelated founders reach a third generation in all three 60-year trials. The default three founders still cannot. Next scoped dependencies: an ordinary start with unrelated founders, checking the tending assumption, and more fields or fish habitat as real resources.
+
+## v0.4.10 — Phase G2 refinement implemented
+
+[PHASE_G2_LEARNING.md](PHASE_G2_LEARNING.md): genuine experiments, personal observation, honest pace, household view of shared work, sensitivity trials and benchmarks. Open before any wider claim: the uncalibrated plant growth behind tending, hunters who keep the prey reserve while starving in a drought, an ordinary start with unrelated founders, and more than one camp. Phase H has not begun.

@@ -19,7 +19,7 @@ for(const count of [100,1000,10000]){
   w.humans=Array.from({length:count},(_,i)=>{
     const id='human:'+(i+1),position=tileCenter(w.grid,w.cells[i]);
     return {id,name:id,clanId:'clan:1',position,radiusM:.135,target:null,needs:initialNeeds(id),
-      biology:{...initialBiology(),ageAtStartYears:30,ageReferenceTick:0,disease:i===0?seededDisease:null,...(regionalBiology?{nutrition:initialNutrition()}:{})},subsistence:initialSubsistence(regionalAgriculture),...(regionalAdaptation?{adaptation:initialAdaptation()}:{ }),...(regionalDisease?{immuneHistory:initialImmuneHistory()}:{}),...(regionalKnowledge?{learning:initialLearning()}:{}),...(regionalDemography?{outlook:initialOutlook(w.seed,id)}:{}),demography:initialDemography()};
+      biology:{...initialBiology(),ageAtStartYears:30,ageReferenceTick:0,disease:i===0?seededDisease:null,...(regionalBiology?{nutrition:initialNutrition()}:{})},subsistence:initialSubsistence(regionalAgriculture),...(regionalAdaptation?{adaptation:initialAdaptation()}:{ }),...(regionalDisease?{immuneHistory:initialImmuneHistory()}:{}),...(regionalKnowledge?{learning:initialLearning()}:{}),...(regionalDemography?{outlook:initialOutlook(w.seed,id,w.regionalLearning)}:{}),demography:initialDemography()};
   });
   w.population=initialPopulation(w);
   if(regionalDisease)advanceDays(w,3);

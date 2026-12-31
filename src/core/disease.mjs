@@ -1,4 +1,5 @@
 /** Phase D day-level abstract epidemic system. NOT a real pathogen model. */
+import {powerIn} from './dmath.mjs';
 import {isAlive,damageHealth,nutritionCapacity} from './biology.mjs';
 import {ageYears,regionalLifeRisks} from './life-events.mjs';
 import {nursedDamage} from './household.mjs';
@@ -37,9 +38,9 @@ export function contactPressureIndex(people){
   return {pressure(p){return 2*nodes(p).reduce((n,[x,z,w])=>n+w*(load.get(key(x,z))??0),0);}};
 }
 /** Provisional bounded game chance. Protection responds only to recovered contact illness. */
-export function contactAcquisitionChance(h,age,day,pressure){
+export function contactAcquisitionChance(h,age,day,pressure,power=Math.pow){
   if(!isAlive(h)||h.biology.disease||!Number.isFinite(pressure)||pressure<=0)return 0;
-  return Math.min(.35,1-Math.pow(1-.12,pressure*susceptibility(h,age)*(1-contactProtection(h,day))));
+  return Math.min(.35,1-power(1-.12,pressure*susceptibility(h,age)*(1-contactProtection(h,day))));
 }
 function acquire(world,h,kind,emit,seeded=false){
   const e=world.epidemiology,day=world.ecology.day,r=CONDITION_RULES[kind];
@@ -117,7 +118,7 @@ export function updateDisease(world,emit,weather){
       }
       continue; // no second case at recovery boundary
     }
-    const p=contactAcquisitionChance(h,age,day,source.pressure(h.position));
+    const p=contactAcquisitionChance(h,age,day,source.pressure(h.position),powerIn(world));
     if(p>0&&random(e)<p){acquire(world,h,'contact-illness',emit);continue;}
     if(world.lifeEvents&&random(e)<regionalLifeRisks(age,h,weather).illness)acquire(world,h,'environmental-illness',emit);
   }

@@ -114,3 +114,7 @@ Schema v14 enables `regionalEcologyRefinement` only atop G1; older saves migrate
 ## Phase G2 learning — v0.4.9
 
 `methods.mjs` holds the method registry and G2 parameters. `craft.mjs` owns the close-sowing, root-pit and tending transactions through the shared paid-time helpers in `agriculture.mjs`. `ecology.mjs` owns wear, pit spoilage and the growth measured on test plots. Interest is a pure function of seed and identity and is not stored. Schema v16 migrates v15/earlier with `regionalLearning` false. See [PHASE_G2_LEARNING.md](PHASE_G2_LEARNING.md).
+
+## Phase G2 refinement — v0.4.10
+
+Schema v17. `observation.mjs` is the only way from exact stocks to a person's estimate; its noise is a pure function of seed, person, day and subject and does not use the event RNG. `craft.mjs` runs experiments as small state machines that end only on a paid visit, and `knowledge-state.mjs` holds the evidence check, beliefs and the four standings (knows, practised, can teach, free today). `members.mjs` caches membership; `knowledgeCensus`, `householdCensus` and per-clan queues replace repeated population searches. `household.mjs` has a separate G2 outlook next to the unchanged Phase F one. `dmath.mjs` gives portable `pow`, `sin`, `hypot`, `log1p` and `expm1`; `powerIn(world)` keeps `Math.pow` for older modes. `world.sensitivity` (`tending`, `wildRegrowth`, `reserve`) is null outside trials. v16 saves keep their knowledge and goods, and running v0.4.9 experiments are abandoned because their evidence was not observed.
