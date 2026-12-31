@@ -1,5 +1,7 @@
 /** E4 daily camp excursion, finite production transaction and nutrition.
  * Times and nutrient targets are game hypotheses; not dietary recommendations. */
+import {allocateCare} from './care.mjs';
+import {releasePlantingSeed,plannedCropKg} from './farm-state.mjs';
 import {diseaseWorkFactor} from './disease-state.mjs';
 import {landEfficiency,recordLandPractice} from './adaptation.mjs';
 import {waterAvailableAtCamp,drinkFromWatershed,refillCampBuffer} from './hydrology.mjs';
@@ -14,17 +16,17 @@ const WALK_M_H=1400,WORK_H=8;
 const clamp=(v,lo=0,hi=100)=>Math.max(lo,Math.min(hi,v));
 const finite=v=>Number.isFinite(v)&&v>=0;
 const sorted=world=>world.humans.filter(isAlive).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
-export function initialSubsistence(){return {workHours:0,travelHours:0,energyKcal:0,proteinKg:0,fatKg:0,waterL:0,deficitDays:0,waterDeficitDays:0,nutrientDeficitDays:0,lastPatchId:null};}
-export function validSubsistence(s){return !!s&&['workHours','travelHours','energyKcal','proteinKg','fatKg','waterL','deficitDays','waterDeficitDays','nutrientDeficitDays'].every(k=>finite(s[k]))&&s.workHours+s.travelHours<=WORK_H+1e-8&&Number.isInteger(s.deficitDays)&&Number.isInteger(s.waterDeficitDays)&&Number.isInteger(s.nutrientDeficitDays)&&(s.lastPatchId===null||typeof s.lastPatchId==='string');}
+export function initialSubsistence(regionalAgriculture=false){return {...(regionalAgriculture?{careHours:0}:{}),workHours:0,travelHours:0,energyKcal:0,proteinKg:0,fatKg:0,waterL:0,deficitDays:0,waterDeficitDays:0,nutrientDeficitDays:0,lastPatchId:null};}
+export function validSubsistence(s,regionalAgriculture=false){return !!s&&['workHours','travelHours','energyKcal','proteinKg','fatKg','waterL','deficitDays','waterDeficitDays','nutrientDeficitDays'].every(k=>finite(s[k]))&&s.workHours+s.travelHours+(s.careHours??0)<=WORK_H+1e-8&&(regionalAgriculture?finite(s.careHours):s.careHours===undefined)&&Number.isInteger(s.deficitDays)&&Number.isInteger(s.waterDeficitDays)&&Number.isInteger(s.nutrientDeficitDays)&&(s.lastPatchId===null||typeof s.lastPatchId==='string');}
 export function needsFor(h,tick){
   const age=ageYears(h,tick)??30,scale=age<18?.42+.58*age/18:1,pregnant=h.demography?.pregnancy!==null&&h.demography?.pregnancy!==undefined;
   return {energyKcal:2400*scale+(pregnant?300:0),proteinKg:.05*scale,fatKg:.05*scale,waterL:3*scale};
 }
-function travelToCamp(world,h){
+export function travelToCamp(world,h){
   const camp=tileCenter(world.grid,{q:0,r:0});
   return 2*Math.hypot(h.position.x-camp.x,h.position.z-camp.z)/WALK_M_H;
 }
-function travelToPatch(world,h,p){
+export function travelToPatch(world,h,p){
   // Round trip from current position through founding camp; aggregate excursion,
   // not a renderer teleport. Camp is the only supported storage/return location.
   const camp=tileCenter(world.grid,{q:0,r:0}),center=tileCenter(world.grid,{q:p.q+(p.columns-1)/2,r:p.r+(p.rows-1)/2});
@@ -37,12 +39,18 @@ function prepareDependants(world){
     for(const id of c.demography?.parentIds??[])counts.set(id,(counts.get(id)??0)+1);
   dependentCache.set(world,{day:world.ecology.day,counts});
 }
-export function workCapacity(world,h){
+export function physicalWorkCapacity(world,h){
   const age=ageYears(h,world.tick)??30;
   if(!isAlive(h)||age<18||h.target)return 0;
+  return WORK_H*h.biology.health/100*nutritionCapacity(h)*diseaseWorkFactor(h);
+}
+export function workCapacity(world,h){
+  const capacity=physicalWorkCapacity(world,h);
+  if(world.regionalAgriculture)return Math.max(0,capacity-h.subsistence.careHours);
+  if(!capacity)return 0;
   const cached=dependentCache.get(world);
   const dependants=cached?.day===world.ecology.day?(cached.counts.get(h.id)??0):world.humans.filter(c=>isAlive(c)&&ageYears(c,world.tick)<6&&c.demography?.parentIds.includes(h.id)).length;
-  return Math.max(0,WORK_H*h.biology.health/100*nutritionCapacity(h)*diseaseWorkFactor(h)-Math.min(4,dependants*1.5));
+  return Math.max(0,capacity-Math.min(4,dependants*1.5));
 }
 function observed(e,p){e.observed[p.id]={seedKg:p.seedKg,rootKg:p.rootKg,herbivores:p.herbivores,...(e.hydrology?{day:e.day}:{})};}
 const baseGatherRate=kind=>kind==='seed'?.25:kind==='root'?.45:SMALL_ANIMAL_EDIBLE_DRY_KG/2;
@@ -91,7 +99,7 @@ function refreshKnown(world,h){
 const registry=createActionRegistry(['seed','root','meat'].map(kind=>productionAction({methodId:'gather-'+kind,
   ability:(_ctx,plan)=>({score:plan.can?plan.efficiency:0,feasible:plan.can,reason:'Expected collection per travel and labor hour'}),
   willingness:(_ctx,plan)=>({score:plan.want,reason:'Household food reserve and perceived need'})})));
-function planGather(world,h,kind,targetKg){
+function planGather(world,h,kind,targetKg,maxHours=Infinity){
   const e=world.ecology;
   const plans=[];
   for(const p of e.patches.filter(p=>e.knownPatches.includes(p.id))){
@@ -99,7 +107,7 @@ function planGather(world,h,kind,targetKg){
     const travel=travelToPatch(world,h,p),s=h.subsistence,remaining=workCapacity(world,h)-s.workHours-s.travelHours-travel-travelToCamp(world,h);
     const reserveCount=kind==='meat'?Math.floor(p.landM2/2500):0;
     const available=kind==='meat'?Math.max(0,(e.observed[p.id]?.herbivores??0)-reserveCount)*SMALL_ANIMAL_EDIBLE_DRY_KG:e.observed[p.id]?.[kind+'Kg']??0;
-    const raw=Math.min(remaining,kind==='meat'?Math.max(2,targetKg/rate):targetKg/rate,available/rate);
+    const raw=Math.min(remaining,maxHours,kind==='meat'?Math.max(2,targetKg/rate):targetKg/rate,available/rate);
     const hours=kind==='meat'?Math.floor(raw/2+1e-8)*2:raw;
     if(hours<=1e-8)continue;
     plans.push({action:'produce:gather-'+kind,targetId:p.id,parameters:{hours,reserveCount},motivation:{tier:1},
@@ -119,8 +127,15 @@ function consume(e,h,requirements){
     e.store[key]-=mass;e.ledger.consumedKg+=mass;
     meal.energyKcal+=mass*type.kcal;meal.proteinKg+=mass*type.proteinKg;meal.fatKg+=mass*type.fatKg;remaining-=mass*type.kcal;
   }
-  eat('crop',requirements.energyKcal*.20);eat('meat',requirements.energyKcal*.20);
-  eat('seed',Math.min(remaining,requirements.energyKcal*.60));eat('root',Math.min(remaining,requirements.energyKcal*.40));
+  if(e.farming){
+    // Prioritize the existing nutrient-dense food groups; crop substitutes for
+    // roots rather than displacing the modeled fat/protein contribution.
+    eat('seed',requirements.energyKcal*.60);eat('meat',Math.min(remaining,requirements.energyKcal*.20));
+    eat('crop',Math.min(remaining,requirements.energyKcal*.40,plannedCropKg(e)*FOOD_TYPES.crop.kcal));eat('root',remaining);
+  }else{
+    eat('crop',requirements.energyKcal*.20);eat('meat',requirements.energyKcal*.20);
+    eat('seed',Math.min(remaining,requirements.energyKcal*.60));eat('root',Math.min(remaining,requirements.energyKcal*.40));
+  }
   for(const k of ['meat','crop','seed','root'])eat(k,remaining);
   Object.assign(h.subsistence,meal);return meal;
 }
@@ -148,14 +163,46 @@ function waterForDay(world,people,requirements){
   source.supplies.drinkingWaterL=available-overflow;
 }
 export function dailySubsistence(world,emit,beforeGather=()=>{}){
-  prepareDependants(world);
+  if(!world.regionalAgriculture)prepareDependants(world);
   const e=world.ecology,people=sorted(world),requirements=new Map(people.map(h=>[h.id,needsFor(h,world.tick)]));
-  for(const h of people)Object.assign(h.subsistence,{workHours:0,travelHours:0,energyKcal:0,proteinKg:0,fatKg:0,waterL:0,lastPatchId:null});
+  for(const h of people)Object.assign(h.subsistence,{workHours:0,travelHours:0,energyKcal:0,proteinKg:0,fatKg:0,waterL:0,lastPatchId:null,...(world.regionalAgriculture?{careHours:0}:{})});
   waterForDay(world,people,requirements);
+  allocateCare(world,people,h=>physicalWorkCapacity(world,h),travelToCamp);
   beforeGather();
   const total=people.reduce((n,h)=>n+requirements.get(h.id).energyKcal,0);
   // 3-day seed/root reserve; finite gathering rate and available time.
-  const seedTarget=total*.60*3/FOOD_TYPES.seed.kcal,rootTarget=total*.40*3/FOOD_TYPES.root.kcal;
+  const reserveDays=e.farming?.bins?7:3;
+  const seedTarget=total*.60*reserveDays/FOOD_TYPES.seed.kcal,rootTarget=Math.max(0,(total*.40*reserveDays-(e.farming?plannedCropKg(e)*FOOD_TYPES.crop.kcal*reserveDays:0))/FOOD_TYPES.root.kcal);
+  if(world.regionalAgriculture){
+    const kcal=()=>Object.entries(e.store).reduce((sum,[k,v])=>sum+(k==='crop'?plannedCropKg(e):v)*FOOD_TYPES[k].kcal,0);
+    const actualKcal=()=>Object.entries(e.store).reduce((sum,[k,v])=>sum+v*FOOD_TYPES[k].kcal,0);
+    const attempt=(h,kind,kg,maxHours=Infinity)=>{
+      const want=Math.min(storeRoom(e),Math.max(0,kg));if(want<=1e-8)return false;
+      return planGather(world,h,kind,want,maxHours)||((refreshKnown(world,h)||scout(world,h))&&planGather(world,h,kind,want,maxHours));
+    };
+    // First satisfy today's actual food needs. Limit one seed search's time so
+    // a rare seed observation cannot consume every worker's day while accessible
+    // roots or other foods remain. Then replenish a diversified reserve.
+    for(const h of people){
+      if(h.needs.intent!=='auto'||workCapacity(world,h)<=0)continue;
+      if(e.day%7===1&&h===people[0]){if(!scout(world,h))refreshKnown(world,h);}
+      const seedNeed=Math.max(0,(total*.60-e.store.seed*FOOD_TYPES.seed.kcal-e.store.meat*FOOD_TYPES.meat.kcal)/FOOD_TYPES.seed.kcal);
+      attempt(h,'seed',seedNeed,Math.max(0,workCapacity(world,h)-h.subsistence.travelHours-h.subsistence.workHours)*.55);
+      if(e.store.seed*FOOD_TYPES.seed.kcal+e.store.meat*FOOD_TYPES.meat.kcal<total*.45&&storeRoom(e)>=SMALL_ANIMAL_EDIBLE_DRY_KG)
+        attempt(h,'meat',Math.max(.52,total*.15/FOOD_TYPES.meat.kcal),2);
+      const energyGap=Math.max(0,total-kcal());
+      if(energyGap>1e-8)attempt(h,'root',energyGap/FOOD_TYPES.root.kcal);
+      if(kcal()<total)attempt(h,'meat',(total-kcal())/FOOD_TYPES.meat.kcal);
+      if(kcal()<total)attempt(h,'seed',(total-kcal())/FOOD_TYPES.seed.kcal);
+    }
+    // Surplus time and storage, not today's meal, fund reserves.
+    if(kcal()>=total-1e-8)for(const h of people){
+      if(h.needs.intent!=='auto'||storeRoom(e)<=1e-8||workCapacity(world,h)<=0)continue;
+      attempt(h,'seed',seedTarget-e.store.seed);
+      attempt(h,'root',rootTarget-e.store.root);
+    }
+    if(actualKcal()<total)releasePlantingSeed(e,total-actualKcal());
+  }else{
   for(const h of people){
     if(e.hydrology&&storeRoom(e)<=1e-8)break;
     if(h.needs.intent!=='auto')continue;
@@ -169,8 +216,9 @@ export function dailySubsistence(world,emit,beforeGather=()=>{}){
       }
     }
   }
+  }
   // Consume one common meal, then distribute its nutrients by demand. No ID priority for a scarce stash.
-  const accessible=h=>!h.target&&h.subsistence.workHours+h.subsistence.travelHours+travelToCamp(world,h)<=WORK_H+1e-8;
+  const accessible=h=>!h.target&&h.subsistence.workHours+h.subsistence.travelHours+(h.subsistence.careHours??0)+travelToCamp(world,h)<=WORK_H+1e-8;
   const recipients=e.hydrology?people.filter(accessible):[];
   const sharedDemand=recipients.reduce((n,h)=>n+requirements.get(h.id).energyKcal,0);
   const meal=sharedDemand?consume(e,{subsistence:{}},{energyKcal:sharedDemand}):null;
@@ -178,10 +226,10 @@ export function dailySubsistence(world,emit,beforeGather=()=>{}){
   for(const h of people){
     const req=requirements.get(h.id),s=h.subsistence,n=h.needs,m=e.metrics;
     // Camp access is mandatory; a living actor on a movement route cannot eat remotely.
-    const foodAccess=!h.target&&s.workHours+s.travelHours+travelToCamp(world,h)<=WORK_H+1e-8;
+    const foodAccess=!h.target&&s.workHours+s.travelHours+(s.careHours??0)+travelToCamp(world,h)<=WORK_H+1e-8;
     if(foodAccess){s.travelHours+=travelToCamp(world,h);if(e.hydrology){if(meal)for(const k of ['energyKcal','proteinKg','fatKg'])s[k]=meal[k]*req.energyKcal/sharedDemand;}else consume(e,h,req);}
     const foodFrac=s.energyKcal/req.energyKcal,waterFrac=s.waterL/req.waterL;
-    n.hunger=clamp((1-foodFrac)*100);n.thirst=clamp((1-waterFrac)*100);n.energy=clamp(100-(s.workHours+s.travelHours)*6);
+    n.hunger=clamp((1-foodFrac)*100);n.thirst=clamp((1-waterFrac)*100);n.energy=clamp(100-(s.workHours+s.travelHours+(s.careHours??0))*6);
     n.lastDecision=s.workHours>0?'seek-food':s.energyKcal>0?'eat':'waiting-food';
     s.deficitDays=foodFrac<.95?s.deficitDays+1:0;s.waterDeficitDays=waterFrac<.95?s.waterDeficitDays+1:0;s.nutrientDeficitDays=s.proteinKg<req.proteinKg||s.fatKg<req.fatKg?s.nutrientDeficitDays+1:0;
     m.personDays++;m.energyDemandKcal+=req.energyKcal;m.energyIntakeKcal+=s.energyKcal;

@@ -56,3 +56,7 @@ Implemented [ECOLOGY_REFINEMENT.md](ECOLOGY_REFINEMENT.md). Next: empirical and 
 ## v0.4.4 — Phase D implemented (fictional game conditions)
 
 [PHASE_D_DISEASE.md](PHASE_D_DISEASE.md) provides the actual disease contract: explicit source, separate environmental exposure and contact acquisition, severity, gradual progression, distinct waning protection, work/fertility and exact terminal accounting. The prior climate adaptation pace is preserved. Next Phase E refines the existing narrow agriculture experiment and investigates care/food/labor constraints in growing settlements. Do not mask the recorded long-run starvation feedback with scripted population caps, automatic food or disease. No real pathogen model, treatment, spontaneous epidemic, or broad new geographical/medical mechanics.
+
+## v0.4.5 — Phase E scoped implementation, Founding Community gate open
+
+[PHASE_E_AGRICULTURE.md](PHASE_E_AGRICULTURE.md) implements seasonal land/seed/crop transactions, paid dry-grain storage and pooled care/production time; old scenarios stay compatible. Two of three ten-year farm controls survive, including original seed 20261230 with zero modeled shortfalls; its extended trial still collapses. Next prioritize a narrow Phase G capability/learning and transfer seam for production and validated material tools, and Phase F care/demographic refinement as prerequisites warrant. Do not confuse scoped Phase E completion with multi-generation sustainability.

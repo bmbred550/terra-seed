@@ -1,9 +1,9 @@
 {
   "name": "terra-seed",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "private": true,
   "type": "module",
   "description": "A deterministic, offline-first emergent civilization sandbox foundation.",
-  "scripts": {"start": "node scripts/serve.mjs", "test": "node --test", "ecology:trials": "node scripts/ecology-trials.mjs", "ecology:refined-trials": "node scripts/ecology-refined-trials.mjs", "biology:trials": "node scripts/biology-trials.mjs", "adaptation:trials": "node scripts/adaptation-trials.mjs", "disease:trials": "node scripts/disease-trials.mjs", "ecology:scale": "node scripts/ecology-scale.mjs", "check": "node --check src/main.mjs && node --check src/view/renderer.mjs && node --test"},
+  "scripts": {"start": "node scripts/serve.mjs", "test": "node --test", "ecology:trials": "node scripts/ecology-trials.mjs", "ecology:refined-trials": "node scripts/ecology-refined-trials.mjs", "biology:trials": "node scripts/biology-trials.mjs", "adaptation:trials": "node scripts/adaptation-trials.mjs", "disease:trials": "node scripts/disease-trials.mjs", "agriculture:trials": "node scripts/agriculture-trials.mjs", "ecology:scale": "node scripts/ecology-scale.mjs", "check": "node --check src/main.mjs && node --check src/view/renderer.mjs && node --test"},
   "engines": {"node": ">=20"}
 }

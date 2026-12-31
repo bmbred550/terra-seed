@@ -97,3 +97,7 @@ Schema v9 adds an explicit `regionalBiology` mode to the existing refined waters
 ## Phase D disease and exposure — v0.4.4
 
 `disease-state.mjs` defines pure condition/capability rules; `disease.mjs` owns the independent persisted RNG and typed case ledger, daily spatial exposure snapshot, progression and recoveries. Scheduler order: actual subsistence/biology → disease → ageing/accident → acclimatization → reproduction → retention. World terminal event closes the active case once, irrespective of cause or later archival. Contact history retains only the last recovery day per individual; grid exposure is transient. Schema v11 sets D disabled on migration; only new D scenarios have typed conditions, independent ledger and individual immune history. See [PHASE_D_DISEASE.md](PHASE_D_DISEASE.md).
+
+## Phase E agriculture/care — v0.4.5
+
+Schema v12 enables E only atop D and preserves earlier modes on migration. See [PHASE_E_AGRICULTURE.md](PHASE_E_AGRICULTURE.md) for contracts and results. The ecology owner accounts for actual field growth, planting/crop reserves and the dry fiber represented by bin count, spoilage and seasonal residue. Farm transactions enforce explicit known methods, observed local field, shared land, time, seed, moisture, storage and harvest season. Care time is a separate per-person paid budget assigned once per dependent and reconciled with the regional ledger; scheduler runs after water and before production. No general discovered-method, tool or childcare health system; retain separate G/F/H responsibilities.

@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.4.4 — Phase D disease and individual conditions.**
+**Version 0.4.5 — Phase E seasonal agriculture and care.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
@@ -82,6 +82,11 @@ The earlier Phase B browser scenario is still selectable; core callers opt in wi
 Select **Phase C (v0.4.3 rules)** to reproduce that milestone. Core opt-in: `createLivingWorld({refined:true,regionalBiology:true,regionalAdaptation:true})`. Select a human to inspect separate seasonal acclimatization, four soil-profile familiarities and relevant land-work efficiency. These grow slowly through actual elapsed simulated time or paid local practice and fade without exposure. Newborns begin at zero; no new technique or resources are granted. Existing Phase B and older saves retain their behavior. Run `npm run adaptation:trials` and `npm run ecology:scale -- --adaptation`. See [Phase C adaptation](docs/PHASE_C_ADAPTATION.md) for pace parameters, real simulated results and limitations.
 
 
-## Phase D disease and individual conditions v0.4.4 (current)
+## Phase D disease and individual conditions v0.4.4
 
-New browser worlds default to **Watershed ecology + Phase D**. Select **Contact illness trial** to introduce one fictional incubating case; ordinary worlds have no fabricated contact infections. The human inspector shows condition, stage, severity, remaining days and condition-specific temporary protection. Thermal/land adaptation retains its previous slow pace. Use `npm run disease:trials` and `npm run ecology:scale -- --disease`. Schema v11 preserves previous saves and their rules. See [Phase D disease](docs/PHASE_D_DISEASE.md) for precise rules, results and limitations. No real pathogen, medical calibration or treatment mechanics.
+Select **Phase D (v0.4.4 rules)** for the prior scenario. Select **Contact illness trial** to introduce one fictional incubating case; ordinary worlds have no fabricated contact infections. The human inspector shows condition, stage, severity, remaining days and condition-specific temporary protection. Thermal/land adaptation retains its previous slow pace. Use `npm run disease:trials` and `npm run ecology:scale -- --disease`. Schema v11 preserves previous saves and their rules. See [Phase D disease](docs/PHASE_D_DISEASE.md) for precise rules, results and limitations. No real pathogen, medical calibration or treatment mechanics.
+
+
+## Phase E seasonal agriculture and care v0.4.5 (current)
+
+New worlds default to **Watershed ecology + Phase E** without automatic cultivation knowledge. Select **Growing agricultural clan (method grant)** for the explicit farm + birth + life-event trial, or **Agriculture trial (method grant)** to isolate agriculture. Inspect a human's care and sowable area; inspect the home patch for natural arable land, actual planting, seed reserve, bins and cumulative harvest. Grain is grown and stored through finite seasonal transactions, and earlier adaptation pace is unchanged. Run `npm run agriculture:trials` and `npm run ecology:scale -- --agriculture`. See [Phase E](docs/PHASE_E_AGRICULTURE.md)—two ten-year farm seeds survive, but the extended trial collapses. No claim of multi-generation viability or actual browser validation.

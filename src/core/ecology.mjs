@@ -1,6 +1,7 @@
 /** Regional ecology E1–E3/E5–E6. Patch stocks are authoritative; local cells
  * are read-only visual projections. All biomass is dry kg; N is a conserved
  * model nutrient proxy with a shared fixed N:dry-mass ratio (not field data). */
+import {FARM_RULES,storageCapacity,farmingDryKg,initialFarming,validFarming,seasonDay} from './farm-state.mjs';
 import {territoryPatches} from './territory.mjs';
 import {geographyFor} from './geography.mjs';
 import {coordinate,tileCenter} from './grid.mjs';
@@ -18,7 +19,7 @@ export const FOOD_TYPES=Object.freeze({
 });
 export const FOOD_KEYS=Object.keys(FOOD_TYPES);
 export const STORE_CAPACITY_KG=25; // open camp stash, scenario limit
-export const storeRoom=e=>Math.max(0,STORE_CAPACITY_KG-FOOD_KEYS.reduce((n,k)=>n+e.store[k],0));
+export const storeRoom=e=>Math.max(0,storageCapacity(e)-FOOD_KEYS.reduce((n,k)=>n+e.store[k],0)-(e.farming?.seedReserveKg??0));
 const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
 const finite=v=>Number.isFinite(v)&&v>=0;
 const int=v=>Number.isSafeInteger(v)&&v>=0;
@@ -48,7 +49,7 @@ function profile(world,p){
 }
 export function ecologyTotals(e){
   const a=e.hydrology?hydrologyTotals(e.hydrology):{dryKg:aquaticDry(e.aquatic),waterL:0,nitrogenKg:aquaticDry(e.aquatic)*N_PER_KG+e.aquatic.soilNkg};
-  const landDry=sum(e.patches.map(dry))+sum(FOOD_KEYS.map(k=>e.store[k]));
+  const landDry=sum(e.patches.map(dry))+sum(FOOD_KEYS.map(k=>e.store[k]))+farmingDryKg(e);
   return {dryKg:landDry+a.dryKg,waterL:sum(e.patches.map(p=>p.waterL))+a.waterL,
     nitrogenKg:landDry*N_PER_KG+sum(e.patches.map(p=>p.soilNkg))+a.nitrogenKg};
 }
@@ -71,6 +72,7 @@ export function initialEcology(world,{refined=false}={}){
     lastDay:null};
   // Explicit initial predator population in one suitable habitat patch; not a spawn during simulation.
   patches[Math.min(11,patches.length-1)].predators=1;
+  if(world.regionalAgriculture)e.farming=initialFarming();
   e.ledger.initial=ecologyTotals(e);
   return e;
 }
@@ -88,7 +90,7 @@ export function validEcology(world){
   if(e.hydrology!==null){if(a!==null||!validHydrology(world,e.hydrology))return false;}
   else if(!a||a.areaM2!==.5||![a.algaeKg,a.detritusKg,a.soilNkg,a.recruitment].every(finite)||a.recruitment>=1||!int(a.consumers))return false;
   const layout=territoryPatches(world);
-  if(e.patches.length!==layout.length||!FOOD_KEYS.every(k=>finite(e.store[k]))||FOOD_KEYS.reduce((n,k)=>n+e.store[k],0)>STORE_CAPACITY_KG+1e-8)return false;
+  if(e.patches.length!==layout.length||!FOOD_KEYS.every(k=>finite(e.store[k]))||FOOD_KEYS.reduce((n,k)=>n+e.store[k],0)+(e.farming?.seedReserveKg??0)>storageCapacity(e)+1e-8)return false;
   for(let i=0;i<layout.length;i++){
     const p=e.patches[i],x=layout[i];
     if(!p||!['id','q','r','columns','rows','areaM2'].every(k=>p[k]===x[k])||p.landM2!==p.areaM2-(e.hydrology?channelTilesInPatch(p):i===0?1:0)||
@@ -103,6 +105,7 @@ export function validEcology(world){
   if(!e.ledger.initial||!['dryKg','waterL','nitrogenKg'].every(k=>finite(e.ledger.initial[k]))||!keys.every(k=>finite(e.ledger[k]))||
      !['energyDemandKcal','energyIntakeKcal','shortfallDays','proteinShortfallDays','fatShortfallDays','waterShortfallDays','personDays','harvestKg','travelHours','labourHours'].every(k=>finite(e.metrics[k])))return false;
   if(e.day===0?e.lastDay!==null:(!e.lastDay||!['energyDemandKcal','energyIntakeKcal','shortfalls'].every(k=>finite(e.lastDay[k]))))return false;
+  if(!validFarming(world))return false;
   const balance=ecologyBalance(e),tot=ecologyTotals(e);
   return Object.keys(balance).every(k=>Math.abs(balance[k])<1e-10*Math.max(1,tot[k],e.ledger.initial[k])+1e-5);
 }
@@ -171,7 +174,8 @@ export function updatePatchDay(e,p,weather,day){
   grow(e,p,'grassKg',.30*freeArea,.012,f);
   const seedSeason=day%365>=110&&day%365<270;
   grow(e,p,'wildKg',.027*freeArea,.012,f,[['seedKg',seedSeason?.28:.025],['rootKg',.32]]);
-  grow(e,p,'cropKg',.16*p.farmM2,.035,f,[['cropFoodKg',.40]]);
+  if(!e.farming)grow(e,p,'cropKg',.16*p.farmM2,.035,f,[['cropFoodKg',.40]]);
+  else if(e.farming.sownDay!==null&&seasonDay(day)<FARM_RULES.harvestStart)grow(e,p,'cropKg',.16*p.farmM2,.055,f,[['cropFoodKg',.45]]);
   detritus(p,'grassKg',.0007+(moisture<.15?.005:0));
   detritus(p,'wildKg',.00035+(moisture<.15?.003:0));
   detritus(p,'seedKg',.002);detritus(p,'rootKg',.0007);
@@ -212,8 +216,18 @@ export function advanceEnvironment(world){
   if(e.hydrology)beginRiverDay(e.hydrology);
   for(const p of e.patches)updatePatchDay(e,p,weather,e.day);
   if(e.hydrology)advanceRiver(e,weather);else updateAquaticDay(e,weather,world.cells.some(c=>c.river?.inflowLPerMinute>0));
+  if(e.farming){
+    // The season ends even if no worker can make the harvest. Residue returns to litter.
+    const f=e.farming,p=e.patches[0];
+    if(f.sownDay!==null&&seasonDay(e.day)>FARM_RULES.harvestEnd){
+      f.cropLostKg+=p.cropFoodKg;p.detritusKg+=p.cropKg+p.cropFoodKg;p.cropKg=0;p.cropFoodKg=0;p.farmM2=0;f.sownDay=null;
+    }
+    const protectedSeed=Math.min(f.seedReserveKg,f.bins*FARM_RULES.binCapacityKg),spoiled=protectedSeed*.0005+(f.seedReserveKg-protectedSeed)*.001;f.seedReserveKg-=spoiled;f.wildSeedKg=f.seedReserveKg+spoiled>0?f.wildSeedKg*f.seedReserveKg/(f.seedReserveKg+spoiled):0;p.detritusKg+=spoiled;f.seedSpoiledKg+=spoiled;e.ledger.spoiledKg+=spoiled;
+  }
+  let protectedRoom=e.farming?Math.max(0,e.farming.bins*FARM_RULES.binCapacityKg-e.farming.seedReserveKg):0;
   for(const key of FOOD_KEYS){
-    const spoiled=e.store[key]*(key==='meat'?.08:key==='root'?.012:.002);
+    const protectedKg=key==='seed'||key==='crop'?Math.min(protectedRoom,e.store[key]):0;protectedRoom-=protectedKg;
+    const spoiled=(e.store[key]-protectedKg)*(key==='meat'?.08:key==='root'?.012:.002)+protectedKg*.0005;
     e.store[key]-=spoiled;e.patches[0].detritusKg+=spoiled;e.ledger.spoiledKg+=spoiled;
   }
   return weather;
