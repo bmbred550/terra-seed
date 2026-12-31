@@ -59,7 +59,7 @@ const narrow=matchMedia('(max-width:760px)'),touch=matchMedia('(pointer:coarse)'
 function select(s){selected=s;mode='select';inspectorKey='';updateUI();if(narrow.matches&&s.kind==='human')$('inspector').parentElement.scrollIntoView({block:'start',behavior:'smooth'});status(s.kind==='human'?whole.regionalAdvice?'You can suggest something to them.':'Set a survival intent or choose a movement target.':'Inspect this tile’s geography and resources.');}
 function act(action,message){const result=dispatch(whole,action.type.startsWith('land.')?{...action,valley:shown}:action);if(!result.ok){status(result.reason);return result;}status(message);updateUI();return result;}
 function requestMove(x,z){
-  if(whole.regionalAdvice){const r=say({id:selected.id,topic:'walk',target:{x,z}});if(r.ok)mode='select';return r;}
+  if(whole.regionalAdvice){const r=say({id:selected.id,topic:'walk',target:{x,z}});if(r.ok)mode='select';else if(/obstructed|occupied/i.test(r.reason))status('Someone is in the way. Tap another place.');return r;}
   const r=act({type:'human.move',id:selected.id,target:{x,z}},'Movement accepted. Run or step the simulation.');if(r.ok)mode='select';return r;}
 function stats(container,values){const row=el('div','stats');for(const [label,value] of values){const stat=el('div','stat');stat.append(el('span','',label),el('strong','',value));row.append(stat);}container.append(row);}
 function actionButton(container,label,fn){const b=el('button','',label);b.type='button';b.addEventListener('click',fn);container.append(b);return b;}
@@ -113,7 +113,7 @@ function tieWords(h,id){
   return words.join(' · ');
 }
 // --- the player as an assistant
-const topicWords={store:'Keep more food back',scout:'Look at the next valley',move:'Move to the next valley',stay:'Stay in this valley',learn:'Learn a craft',peace:'Make peace with someone',walk:'Walk somewhere'};
+const topicWords={store:'Save more food',scout:'Look at the next valley',move:'Move to the next valley',stay:'Stay in this valley',learn:'Learn a craft',peace:'Make peace with someone',walk:'Walk somewhere'};
 const whyWords={trust:{yes:'trusts you',no:'does not trust you enough'},authority:{yes:'tends to follow advice',no:'prefers to decide alone'},anger:{no:'is angry'},belief:{yes:'already thinks so',no:'believes otherwise'},need:{yes:'remembers going short'},life:{yes:'thinks life could be better',no:'is content with life as it is'},fear:{no:'is afraid'},land:{yes:'expects more food there',no:'expects no more food there'},caution:{yes:'is ready to take a chance',no:'is careful'},feelings:{yes:'cares about them',no:'is still too hurt'},interest:{yes:'is interested',no:'is not interested'},nagging:{no:'has already said no'},others:{yes:'people they respect agreed',no:'people they respect refused'},mood:{yes:'felt like it',no:'did not feel like it'},expecting:{cannot:'will give birth soon'},unwell:{cannot:'is not well enough'}};
 const answerWords=(a,why)=>({yes:'Yes',no:'No',cannot:'Cannot'})[a]+': '+(whyWords[why]?.[a]??(a==='yes'?'felt like it':'did not feel like it'));
 const topicText=x=>topicWords[x.topic]+(x.method?' ('+METHODS[x.method].label.toLowerCase()+')':x.to!==null&&x.to!==undefined?' ('+valleyName(x.to)+')':'');
@@ -135,7 +135,7 @@ function updateAdvicePanel(){
   const left=voiceLeft(whole);$('advice-left').textContent=left+' of '+ADVICE_RULES.voice+' left';
   const adults=state.humans.filter(adult);if(adviceFor!=='camp'&&!adults.some(h=>h.id===adviceFor))adviceFor='camp';
   const person=adults.find(h=>h.id===adviceFor),fill=(box,rows)=>{const k=JSON.stringify(rows);if(box.dataset.key===k)return;box.dataset.key=k;const old=box.value;box.replaceChildren(...rows.map(([v,t])=>{const o=el('option','',t);o.value=v;return o;}));if(rows.some(([v])=>v===old))box.value=old;};
-  fill($('advice-to'),[['camp','Everyone in this camp'],...adults.map(h=>[h.id,h.name])]);$('advice-to').value=adviceFor;
+  fill($('advice-to'),[['camp','Everyone here'],...adults.map(h=>[h.id,h.name])]);$('advice-to').value=adviceFor;
   fill($('advice-topic'),Object.keys(TOPICS).filter(k=>k!=='walk'&&(person||TOPICS[k].camp)).map(k=>[k,topicWords[k]]));
   const topic=$('advice-topic').value,extra=topic==='scout'||topic==='move'?[1,-1].map(s=>[String(s),valleyName(shown+s)]):topic==='learn'?methodsIn(state).filter(id=>person.learning.methods[id].learnedDay===null&&state.humans.some(h=>h!==person&&isAlive(h)&&knowsMethod(state,h,id))).map(id=>[id,METHODS[id].label]):topic==='peace'?Object.entries(person.mind.ties).filter(([id,t])=>t.row!==null&&state.humans.some(h=>h.id===id&&isAlive(h))).map(([id])=>[id,personName(id)]):null;
   $('advice-extra-row').hidden=!extra;if(extra)fill($('advice-extra'),extra.length?extra:[['',topic==='learn'?'Nothing anyone here can teach them':'No open quarrel here']]);
@@ -148,7 +148,7 @@ function adviceLines(h){
   const a=h.advice,t=a.trust,d=deference(whole.seed,h.id),plans=Object.entries(a.plans).map(([topic,p])=>topicText({topic,...p}).toLowerCase()+(p.id?' '+personName(p.id):''));
   return [(t>=.6?'Trusts you a lot':t>=.45?'Trusts you':t>=.3?'Is not sure about you':'Does not trust you')+(d>=.66?'; tends to respect authority':d<=.33?'; does not care for authority':''),
     ...(plans.length?['Following your advice: '+plans.join(', ')]:[]),
-    ...(a.last?['Last said “'+topicWords[a.last.topic].toLowerCase()+'”, '+ago(a.last.day)+(a.last.from?', passed on by '+personName(a.last.from):'')+'. '+answerWords(a.last.answer,a.last.why)]:[]),
+    ...(a.last?['You last suggested “'+topicWords[a.last.topic].toLowerCase()+'”, '+ago(a.last.day)+(a.last.from?', passed on by '+personName(a.last.from):'')+'. '+answerWords(a.last.answer,a.last.why)]:[]),
     ...(a.verdict?[(a.verdict.by>0?'Life went better after your advice':'Things went badly after your advice')+' ('+topicWords[a.verdict.topic].toLowerCase()+'), '+ago(a.verdict.day)]:[])];
 }
 function showMind(h){
@@ -237,10 +237,9 @@ function updateUI(){
   updateKnowledgePanel();
   const item=selected.kind==='human'?state.humans.find(h=>h.id===selected.id):state.cells.find(c=>c.id===selected.id);if(!item){selected={kind:'land',id:state.cells[0].id};inspectorKey='';return updateUI();}
   const key=selected.id+':'+selected.kind+':'+state.grid.columns+':'+state.grid.rows+':'+(selected.kind==='human'?item.biology.status:'');const panel=$('inspector');
-  if(key!==inspectorKey){inspectorKey=key;panel.replaceChildren();$('selection-kind').textContent=selected.kind==='human'?'Individual':'Terrain';panel.append(el('p','inspector-title',selected.kind==='human'?item.name:`Tile ${coordinate(item).q}, ${coordinate(item).r}`));if(selected.kind==='human'&&state.regionalPsychology&&isAlive(item)){const m=el('section','decision-panel');m.id='mind-panel';panel.append(m);}const metrics=el('div','metrics');metrics.id='metrics';panel.append(metrics);
+  if(key!==inspectorKey){inspectorKey=key;panel.replaceChildren();$('selection-kind').textContent=selected.kind==='human'?'Individual':'Terrain';panel.append(el('p','inspector-title',selected.kind==='human'?item.name:`Tile ${coordinate(item).q}, ${coordinate(item).r}`));if(selected.kind==='human'&&state.regionalPsychology&&isAlive(item)){const m=el('section','decision-panel');m.id='mind-panel';panel.append(m);}if(selected.kind==='human'&&state.regionalAdvice&&adult(item)){const actions=el('div','actions');actionButton(actions,'Suggest something',()=>{adviceFor=item.id;updateAdvicePanel();$('advice-panel').scrollIntoView({block:'start',behavior:'smooth'});});actionButton(actions,'Suggest a walk',()=>{mode='move';status('Tap the place you would like them to walk to.');if(narrow.matches)scene.scrollIntoView({block:'center',behavior:'smooth'});});panel.append(actions);}const metrics=el('div','metrics');metrics.id='metrics';panel.append(metrics);
     if(selected.kind==='human'&&isAlive(item)&&state.regionalAdvice){
       const decisions=el('section','decision-panel');decisions.id='decision-panel';panel.append(decisions);
-      if(adult(item)){const actions=el('div','actions');actionButton(actions,'Suggest something',()=>{adviceFor=item.id;updateAdvicePanel();$('advice-panel').scrollIntoView({block:'start',behavior:'smooth'});});actionButton(actions,'Suggest a walk',()=>{mode='move';status('Tap the place you would like them to walk to.');if(narrow.matches)scene.scrollIntoView({block:'center',behavior:'smooth'});});panel.append(actions);}
     }else if(selected.kind==='human'&&isAlive(item)){
       const intentLabel=el('label','intent','Survival intent'),intent=el('select');intent.id='survival-intent';
       for(const value of (state.ecology?['auto','observe']:INTENTS)){const option=el('option','',value==='auto'?'Autonomous':value==='observe'&&state.ecology?'No gathering':value[0].toUpperCase()+value.slice(1));option.value=value;intent.append(option);}

@@ -1,6 +1,6 @@
 # Psychology, relationships and political behaviour — future design
 
-Owner agreed direction, 2026-12-30. The first part is implemented in v0.5.0, see [PHASE_H_MINDS.md](PHASE_H_MINDS.md), the second in v0.6.0, see [PHASE_H_CULTURE.md](PHASE_H_CULTURE.md); the rest of this document is design only. H-01 and H-05 remain binding; exact scoring, decay, events, consent validation, legal framework and implementation order are proposals. Implement with separately scoped Phase H/I tests, and integrate the reproduction distinctions before Phase F.
+Owner agreed direction, 2026-12-30. The first part is implemented in v0.5.0, see [PHASE_H_MINDS.md](PHASE_H_MINDS.md), the second in v0.6.0, see [PHASE_H_CULTURE.md](PHASE_H_CULTURE.md); the player's part of Phase I in v0.7.0, see [PHASE_I_ADVICE.md](PHASE_I_ADVICE.md); the rest of this document is design only. H-01 and H-05 remain binding; exact scoring, decay, events, consent validation, legal framework and implementation order are proposals. Implement with separately scoped Phase H/I tests, and integrate the reproduction distinctions before Phase F.
 
 ## Independent dimensions
 - Emotion: short-term event appraisal (e.g. joy, anger, fear, sadness, surprise, disgust), with bounded intensities and decay over simulated time. Same event may be perceived differently through beliefs, experience and relationships. No direct automatic violent or political action.
