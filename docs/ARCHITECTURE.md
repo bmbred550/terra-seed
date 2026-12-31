@@ -109,3 +109,8 @@ Schema v12 enables E only atop D and preserves earlier modes on migration. See [
 ## v0.4.7 — Phase E sustainability refinement
 
 Schema v14 enables `regionalEcologyRefinement` only atop G1; older saves migrate with flag false. `subsistence.mjs` owns observed mixed-excursion planning, one paid visit with actual independent stocks and paid work, and pure finite shared meal selection. `ecology.mjs` transfers stored root to wild plants and rolls completed area/harvest counters at seasonal retirement. `agriculture.mjs` uses measured completed yields only for planning and coordinates knowledgeable adults with the unchanged budget. Domain ownership, daily scheduler, G1 learning rates and adaptation are preserved. [E refinement](ECOLOGY_SUSTAINABILITY_REFINEMENT.md).
+
+
+## Phase G2 learning — v0.4.9
+
+`methods.mjs` holds the method registry and G2 parameters. `craft.mjs` owns the close-sowing, root-pit and tending transactions through the shared paid-time helpers in `agriculture.mjs`. `ecology.mjs` owns wear, pit spoilage and the growth measured on test plots. Interest is a pure function of seed and identity and is not stored. Schema v16 migrates v15/earlier with `regionalLearning` false. See [PHASE_G2_LEARNING.md](PHASE_G2_LEARNING.md).

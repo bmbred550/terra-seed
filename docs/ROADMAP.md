@@ -72,3 +72,8 @@ Implemented [ECOLOGY_REFINEMENT.md](ECOLOGY_REFINEMENT.md). Next: empirical and 
 ## v0.4.8 — Phase F household demography implemented
 
 [PHASE_F_DEMOGRAPHY.md](PHASE_F_DEMOGRAPHY.md): Schema v15 opts into individual food expectations, voluntary birth spacing, shared childcare, age-dependent work and household cover for illness and shortage. Nine 30-year growing seeds have no starvation deaths, where v0.4.7 rules starved by year 14 in all three paired seeds. No trial produced a third generation, so multigenerational sustainability remains open. Next scoped dependency: unrelated founders together with additional real food production.
+
+
+## v0.4.9 — Phase G2 skills and knowledge implemented
+
+[PHASE_G2_LEARNING.md](PHASE_G2_LEARNING.md): Schema v16 adds a method registry with prerequisites, close sowing, root pits and wild plant tending, goods that wear out, personal interest and better lessons. Craft teaching no longer dies out, and nine unrelated founders reach a third generation in all three 60-year trials. The default three founders still cannot. Next scoped dependencies: an ordinary start with unrelated founders, checking the tending assumption, and more fields or fish habitat as real resources.

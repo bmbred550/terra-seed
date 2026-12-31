@@ -1,6 +1,7 @@
 /** E10 explicitly enabled method experiments; no calendar unlock or automatic
  * crop/animal spawning. Wild seed and live animals are debited on establishment. */
-import {LEARNING_RULES as K,knowsMethod,studyReady,skillFactor,recordSkillPractice} from './knowledge-state.mjs';
+import {CRAFT_RULES} from './methods.mjs';
+import {LEARNING_RULES as K,knowsMethod,studyReady,skillFactor,recordSkillPractice,sowingKgM2,sowsClosely} from './knowledge-state.mjs';
 import {FARM_RULES as R,sowSeason,harvestSeason,storageCapacity} from './farm-state.mjs';
 import {availableMoisture} from './environment.mjs';
 import {landEfficiency,recordLandPractice,substrateWeights} from './adaptation.mjs';
@@ -98,15 +99,17 @@ const home=world=>world.ecology.patches[0];
 function localFarmer(world,h,method='cultivation'){
   return !!h&&!(world.regionalKnowledge&&method==='cultivation'&&world.knowledge.trial)&&(world.regionalKnowledge||h.id===world.agriculture.cultivatorId)&&workerActor(world,h,method,0)&&localPatch(world,h)===home(world)&&world.ecology.knownPatches.includes(home(world).id);
 }
-const remainingHours=(world,h,travel)=>Math.max(0,workCapacity(world,h)-h.subsistence.workHours-h.subsistence.travelHours-travel-travelToCamp(world,h));
-const charge=(world,h,hours,travel,practice=false,method=null)=>{h.subsistence.workHours+=hours;h.subsistence.travelHours+=travel;if(practice)recordLandPractice(world,h,home(world),hours);if(method)recordSkillPractice(world,h,method,hours);};
+export const remainingHours=(world,h,travel)=>Math.max(0,workCapacity(world,h)-h.subsistence.workHours-h.subsistence.travelHours-travel-travelToCamp(world,h));
+export const chargeWork=(world,h,hours,travel,practice=false,method=null,place=home(world))=>{h.subsistence.workHours+=hours;h.subsistence.travelHours+=travel;if(practice)recordLandPractice(world,h,place,hours);if(method)recordSkillPractice(world,h,method,hours);};
 export function naturalArableArea(world,p){
   // Sampled substrate shares, not fertility-as-area. Hand cultivation excludes gravel.
   const weights=substrateWeights(world,p);return p.landM2*(weights.loam+weights.clay+weights.sand);
 }
+// Field experience carries over to close sowing; the better of the two counts.
+const sowingSkill=(world,h)=>Math.max(skillFactor(world,h,'cultivation'),sowsClosely(world,h)?skillFactor(world,h,'close-sowing'):1);
 function farmAccess(world,h){
   const p=home(world),arableM2=naturalArableArea(world,p),freeLandM2=Math.max(0,Math.min(arableM2,p.landM2-p.pastureM2)-p.farmM2);
-  const seedLimitedM2=world.ecology.farming.seedReserveKg/R.seedKgM2,hoursPerM2=R.sowHoursM2/(h?landEfficiency(world,h,p)*skillFactor(world,h,'cultivation'):1);
+  const seedLimitedM2=world.ecology.farming.seedReserveKg/sowingKgM2(world,h),hoursPerM2=R.sowHoursM2*(h&&sowsClosely(world,h)?CRAFT_RULES.closeSowHoursFactor:1)/(h?landEfficiency(world,h,p)*sowingSkill(world,h):1);
   const eligible=localFarmer(world,h)&&sowSeason(world.ecology.day)&&availableMoisture(p)>.10;
   const laborLimitedM2=eligible?remainingHours(world,h,travelToPatch(world,h,p))/hoursPerM2:0;
   return {arableM2,freeLandM2,seedLimitedM2,laborLimitedM2,hoursPerM2,accessibleM2:Math.min(arableM2,freeLandM2,seedLimitedM2,laborLimitedM2)};
@@ -114,30 +117,32 @@ function farmAccess(world,h){
 function sowSeasonal(world,id,areaM2){
   const h=world.humans.find(h=>h.id===id),q=farmAccess(world,h);
   if(!Number.isFinite(areaM2)||areaM2<=0||areaM2>q.accessibleM2)return {ok:false};
-  const e=world.ecology,f=e.farming,p=home(world),seed=areaM2*R.seedKgM2;
+  const e=world.ecology,f=e.farming,p=home(world),seed=areaM2*sowingKgM2(world,h);
+  const practice=sowsClosely(world,h)?'close-sowing':'cultivation';
   f.wildSeedKg=Math.max(0,f.wildSeedKg-seed);f.seedReserveKg=Math.max(0,f.seedReserveKg-seed);f.seedPlantedKg+=seed;p.cropKg+=seed;p.farmM2+=areaM2;
   if(f.sownDay===null)f.sownDay=e.day;
-  charge(world,h,areaM2*q.hoursPerM2,travelToPatch(world,h,p),true,'cultivation');return {ok:true};
+  if(practice==='close-sowing')f.closelySown=true;
+  chargeWork(world,h,areaM2*q.hoursPerM2,travelToPatch(world,h,p),true,practice);return {ok:true};
 }
 export function reservePlantingSeed(world,id,kg){
   if(!world.regionalAgriculture||!Number.isFinite(kg)||kg<=0)return {ok:false};
   const h=world.humans.find(h=>h.id===id),e=world.ecology,hours=kg/R.seedSortKgHour,travel=h?travelToCamp(world,h):0;
   if(!localFarmer(world,h)||kg>e.store.seed||hours>remainingHours(world,h,travel))return {ok:false};
-  e.store.seed-=kg;e.farming.seedReserveKg+=kg;e.farming.wildSeedKg+=kg;e.farming.seedReservedKg+=kg;charge(world,h,hours,travel,false,'cultivation');return {ok:true};
+  e.store.seed-=kg;e.farming.seedReserveKg+=kg;e.farming.wildSeedKg+=kg;e.farming.seedReservedKg+=kg;chargeWork(world,h,hours,travel,false,'cultivation');return {ok:true};
 }
 export function buildFoodBin(world,id){
   if(!world.regionalAgriculture)return {ok:false};
   const h=world.humans.find(h=>h.id===id),p=home(world),travel=h?travelToPatch(world,h,p):0;
   const hours=R.binHours/(h?skillFactor(world,h,'woven-storage'):1);
   if(!localFarmer(world,h,'woven-storage')||p.grassKg<R.binFiberKg||hours>remainingHours(world,h,travel))return {ok:false};
-  p.grassKg-=R.binFiberKg;world.ecology.farming.bins++;charge(world,h,hours,travel,!world.regionalKnowledge,'woven-storage');return {ok:true};
+  p.grassKg-=R.binFiberKg;world.ecology.farming.bins++;chargeWork(world,h,hours,travel,!world.regionalKnowledge,'woven-storage');return {ok:true};
 }
 export function harvestSeasonal(world,id,kg,seedKg=0){
   if(!world.regionalAgriculture||!Number.isFinite(kg)||kg<=0||!Number.isFinite(seedKg)||seedKg<0||seedKg>kg)return {ok:false};
   const h=world.humans.find(h=>h.id===id),e=world.ecology,p=home(world),travel=h?travelToPatch(world,h,p):0,hours=kg/(R.harvestKgHour*(h?landEfficiency(world,h,p)*skillFactor(world,h,'cultivation'):1));
   if(!localFarmer(world,h)||!harvestSeason(e.day)||e.farming.sownDay===null||kg>p.cropFoodKg||kg>storeRoom(e)||hours>remainingHours(world,h,travel))return {ok:false};
   p.cropFoodKg-=kg;e.store.crop+=kg-seedKg;e.farming.seedReserveKg+=seedKg;e.farming.seedRecoveredKg+=seedKg;
-  e.ledger.harvestedKg+=kg;e.metrics.harvestKg+=kg;world.agriculture.harvestedKg+=kg;if(world.regionalEcologyRefinement)e.farming.seasonHarvestKg+=kg;recordReturn(world,h,'crop',kg);charge(world,h,hours,travel,true,'cultivation');return {ok:true};
+  e.ledger.harvestedKg+=kg;e.metrics.harvestKg+=kg;world.agriculture.harvestedKg+=kg;if(world.regionalEcologyRefinement)e.farming.seasonHarvestKg+=kg;recordReturn(world,h,'crop',kg);chargeWork(world,h,hours,travel,true,'cultivation');return {ok:true};
 }
 function updateSeasonalFarm(world){
   if(world.regionalEcologyRefinement)return updateRefinedFarm(world);
@@ -183,21 +188,32 @@ function updateSeasonalFarm(world){
  * The historical estimate affects requested area only, never living crops. */
 export function expectedCropYield(e){
   const f=e.farming;
-  return f.completedAreaM2>0?Math.max(.015,Math.min(.12,f.completedHarvestKg/f.completedAreaM2)):.03;
+  // With G2 they also remember grain left standing for want of storage, so a small
+  // store does not teach them that the field bears little.
+  const seenKg=f.completedHarvestKg+(f.pits===undefined?0:f.cropLostKg);
+  return f.completedAreaM2>0?Math.max(.015,Math.min(.12,seenKg/f.completedAreaM2)):.03;
 }
 function updateRefinedFarm(world){
   const e=world.ecology,p=home(world),f=e.farming;
   const workers=method=>world.humans.filter(h=>localFarmer(world,h,method)).map(h=>({h,free:remainingHours(world,h,travelToPatch(world,h,p))})).sort((a,b)=>b.free-a.free||(a.h.id<b.h.id?-1:a.h.id>b.h.id?1:0)).map(a=>a.h);
-  const farmers=workers('cultivation'),weaver=workers('woven-storage')[0];
+  // With G2 the most practised person does the job others would take longer over,
+  // so specialists emerge from practice instead of from whoever has the freest day.
+  const skilled=(list,id)=>world.regionalLearning?list.map((h,i)=>({h,i,f:skillFactor(world,h,id)})).sort((a,b)=>b.f-a.f||a.i-b.i).map(a=>a.h):list;
+  const farmers=skilled(workers('cultivation'),'cultivation'),weaver=skilled(workers('woven-storage'),'woven-storage')[0];
   const total=world.humans.filter(isAlive).reduce((n,h)=>n+needsFor(h,world.tick).energyKcal,0);
   const yieldKgM2=expectedCropYield(e),target=farmers.length?Math.min(naturalArableArea(world,p),p.landM2-p.pastureM2,total*365*.25/(3800*yieldKgM2)):0;
-  const seedTarget=target*R.seedKgM2;
+  // Seed is set aside for the densest sowing someone here knows or could test.
+  const seedKgM2=world.regionalLearning&&farmers.some(h=>knowsMethod(world,h,'close-sowing')||studyReady(world,h,'close-sowing'))?CRAFT_RULES.closeSeedKgM2:R.seedKgM2;
+  const seedTarget=target*seedKgM2;
+  // A store packed with grain leaves nowhere to put fresh food, and grain alone
+  // is short of fat. With G2 people keep a few days' space and harvest later.
+  const keepFreeKg=world.regionalLearning?CRAFT_RULES.freshFoodDays*total/4000:0;
   const actualEnergy=Object.entries(e.store).reduce((n,[k,kg])=>n+kg*FOOD_TYPES[k].kcal,0);
   const secure=actualEnergy>=total&&(!e.lastDay||e.lastDay.energyIntakeKcal>=.95*e.lastDay.energyDemandKcal);
-  if(secure&&weaver&&storageCapacity(e)<total*7/4000+seedTarget+target*yieldKgM2)buildFoodBin(world,weaver.id);
+  if(secure&&weaver&&storageCapacity(e)<total*7/4000+seedTarget+target*yieldKgM2+keepFreeKg)buildFoodBin(world,weaver.id);
   if(harvestSeason(e.day)&&p.cropFoodKg>1e-8){
     for(const h of farmers){
-      const kg=Math.min(p.cropFoodKg,storeRoom(e),remainingHours(world,h,travelToPatch(world,h,p))*R.harvestKgHour*landEfficiency(world,h,p)*skillFactor(world,h,'cultivation'));
+      const kg=Math.min(p.cropFoodKg,storeRoom(e)-keepFreeKg,remainingHours(world,h,travelToPatch(world,h,p))*R.harvestKgHour*landEfficiency(world,h,p)*skillFactor(world,h,'cultivation'));
       if(kg>1e-8)harvestSeasonal(world,h.id,kg,Math.min(kg,Math.max(0,seedTarget-f.seedReserveKg)));
     }
     return;
@@ -205,9 +221,12 @@ function updateRefinedFarm(world){
   // Optional preparation competes with food and care. Planting takes priority
   // within its short seasonal window but no work or seed is invented.
   if(!secure)return;
-  if(!harvestSeason(e.day)&&farmers.length){
+  // With G2, while a crop stands its grain will supply next year's seed, so the
+  // fat-rich wild seed stays food. Any gap is made up before the next sowing.
+  const cropWillSeed=world.regionalLearning&&f.sownDay!==null&&!sowSeason(e.day);
+  if(!harvestSeason(e.day)&&farmers.length&&!cropWillSeed){
     const h=farmers[0],excess=Math.max(0,e.store.seed-total*.35/4500);
-    const need=Math.max(0,seedTarget-(sowSeason(e.day)?p.farmM2*R.seedKgM2:0)-f.seedReserveKg);
+    const need=Math.max(0,seedTarget-(sowSeason(e.day)?p.farmM2*seedKgM2:0)-f.seedReserveKg);
     const kg=Math.min(excess,need,remainingHours(world,h,travelToCamp(world,h))*R.seedSortKgHour,.5);
     if(kg>1e-8)reservePlantingSeed(world,h.id,kg);
   }
@@ -228,8 +247,8 @@ export function actualLearningActor(world,h){
   if(!c||c.people!==world.humans||c.size!==world.humans.length||c.day!==world.ecology.day){c={people:world.humans,size:world.humans.length,day:world.ecology.day,members:new Set(world.humans)};memberIndex.set(world,c);}
   return c.members.has(h);
 }
-// Private: called only after one of the physical prototype transactions commits.
-function learnFromCompletedExperiment(world,h,id){
+// Called only after one of the physical prototype transactions commits.
+export function learnFromCompletedExperiment(world,h,id){
   if(!studyReady(world,h,id))return false;
   if(id==='cultivation'){
     const t=world.knowledge.trial;
@@ -244,7 +263,7 @@ export function beginCultivationTrial(world,h){
     Math.min(naturalArableArea(world,p),p.landM2-p.pastureM2)<area||e.store.seed<kg||hours>remainingHours(world,h,travel))return false;
   // Real seed is sorted and planted atomically. No private surplus or new stock.
   e.store.seed-=kg;f.seedReservedKg+=kg;f.seedPlantedKg+=kg;p.cropKg+=kg;p.farmM2=area;f.sownDay=e.day;
-  charge(world,h,hours,travel,true,'cultivation');
+  chargeWork(world,h,hours,travel,true,'cultivation');
   world.knowledge.trial={actorId:h.id,sownDay:e.day,plantedKg:kg,harvestedKg:0,observations:0,lastObservedDay:null,maxBiomassKg:kg};
   world.knowledge.trialsStarted++;return true;
 }
@@ -252,7 +271,7 @@ export function observeCultivationTrial(world,h){
   if(!world.regionalKnowledge||!localExperimenter(world,h)||!actualLearningActor(world,h))return false;
   const e=world.ecology,p=home(world),t=world.knowledge.trial,travel=travelToPatch(world,h,p),mass=p.cropKg+p.cropFoodKg;
   if(!t||t.actorId!==h.id||t.observations>=K.trialObservations||e.day-(t.lastObservedDay??t.sownDay)<K.trialObservationInterval||mass<=t.maxBiomassKg+.001||K.trialObservationHours>remainingHours(world,h,travel)||harvestSeason(e.day))return false;
-  charge(world,h,K.trialObservationHours,travel,false);
+  chargeWork(world,h,K.trialObservationHours,travel,false);
   t.observations++;t.lastObservedDay=e.day;t.maxBiomassKg=mass;return true;
 }
 export function harvestCultivationTrial(world,h){
@@ -264,7 +283,7 @@ export function harvestCultivationTrial(world,h){
   const seed=Math.min(kg,Math.max(0,t.plantedKg-e.farming.seedReserveKg));
   p.cropFoodKg-=kg;e.store.crop+=kg-seed;e.farming.seedReserveKg+=seed;e.farming.seedRecoveredKg+=seed;
   e.ledger.harvestedKg+=kg;e.metrics.harvestKg+=kg;world.agriculture.harvestedKg+=kg;if(world.regionalEcologyRefinement)e.farming.seasonHarvestKg+=kg;t.harvestedKg+=kg;recordReturn(world,h,'crop',kg);
-  charge(world,h,kg/rate,travel,true,'cultivation');
+  chargeWork(world,h,kg/rate,travel,true,'cultivation');
   if(t.observations>=K.trialObservations&&t.harvestedKg>=t.plantedKg*K.trialYieldRatio&&learnFromCompletedExperiment(world,h,'cultivation'))world.knowledge.trial=null;
   return true;
 }
@@ -274,6 +293,6 @@ export function weaveStorageTrial(world,h){
   if(p.grassKg<fiber||K.weavingTrialHours>remainingHours(world,h,travel))return false;
   // Actual prototype plus discarded fiber; no bin from evidence alone.
   p.grassKg-=fiber;p.detritusKg+=K.weavingRejectKg;e.farming.bins++;
-  charge(world,h,K.weavingTrialHours,travel,false,'woven-storage');
+  chargeWork(world,h,K.weavingTrialHours,travel,false,'woven-storage');
   return learnFromCompletedExperiment(world,h,'woven-storage');
 }

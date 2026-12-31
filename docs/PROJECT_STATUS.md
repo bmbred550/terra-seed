@@ -66,3 +66,7 @@ Schema v14 and opt-in E refinement atop G1: mixed paid gathering, routine seed r
 ## v0.4.8 — Phase F household demography
 
 Schema v15 opts into individual food expectations, voluntary birth spacing, shared childcare, age-dependent work and household cover for illness and shortage. Nine 30-year growing seeds have no starvation deaths, where v0.4.7 rules starved by year 14 in all three paired seeds. No trial produced a third generation, so multigenerational sustainability remains open. **164 tests pass**; earlier trial results unchanged. First recorded Chromium check: 60 fps with software WebGL in the default world; no real GPU, phone hardware or large population measured. See [PHASE_F_DEMOGRAPHY.md](PHASE_F_DEMOGRAPHY.md).
+
+## v0.4.9 — Phase G2 skills and knowledge
+
+Schema v16 opts into five methods with prerequisites and real experiments, wearing storage goods, personal interest, better lessons and a shared knowledge panel. Nine-founder 60-year trials reach grandchildren in all three seeds with no starvation; Phase F had none. Saves of worlds older than about 44 years now load. **182 tests pass**; earlier trial results checked unchanged. Checked in Chromium at desktop and phone width with software WebGL. See [PHASE_G2_LEARNING.md](PHASE_G2_LEARNING.md) for limits.
