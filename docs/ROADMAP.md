@@ -92,4 +92,8 @@ The four steps agreed after G2 are done: people in a food crisis, plant growth a
 
 ## v0.5.0 — Phase H, first part implemented
 
-The owner chose to go on to Phase H and to rebalance later, once more of the main mechanisms exist. Done: emotions, contentment, directed ties, consent of both sides, and their effects on everyday choices. Not started: values and shared beliefs, reputation, making up after quarrels, customs. Collected for the later rebalance: the Phase B fat shortage rule, digging losses, no exchange between camps, animals that do not spread back, and birth rates under Phase H.
+The owner chose to go on to Phase H and to rebalance later, once more of the main mechanisms exist. Done: emotions, contentment, directed ties, consent of both sides, and their effects on everyday choices. The second part followed in v0.6.0. Collected for the later rebalance: the Phase B fat shortage rule, digging losses, no exchange between camps, animals that do not spread back, and birth rates under Phase H.
+
+## v0.6.0 — Phase H, second part implemented
+
+Done: making up, reputation by talk, beliefs shared through experience and talk ([PHASE_H_CULTURE.md](PHASE_H_CULTURE.md)). Next candidate, not started: Phase I, perceived leadership and group decisions. The rebalance still waits for the owner.

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {createLivingWorld,advanceDays,serialize,deserialize} from '../src/core/world.mjs';
 import {FEELINGS,EMOTIONS,meet,pullToStay} from '../src/core/mind.mjs';
 import {VALUE_KEYS,CULTURE_RULES as C,initialCulture,lean,leaning,monthPasses,liveAndLearn,hearsay,firstImpression,talk,tryToMakeUp,thriftDays,placeMargin,shareAnger,customs,standing,movedAway} from '../src/core/culture.mjs';
+import {validLearningTotals} from '../src/core/knowledge-state.mjs';
 import {isAlive} from '../src/core/biology.mjs';
 const older={refined:true,regionalBiology:true,regionalAdaptation:true,regionalDisease:true,regionalAgriculture:true,regionalKnowledge:true,regionalEcologyRefinement:true,regionalDemography:true,regionalLearning:true,regionalPsychology:true,reproduction:true,community:true};
 const options={...older,regionalCulture:true};
@@ -74,6 +75,10 @@ test('culture: worlds replay, save and load exactly, and damaged saves are refus
 test('culture: version 0.5.0 worlds load unchanged and never gain beliefs',()=>{
   const w=createLivingWorld({...older,seed:3});advanceDays(w,60);const j=JSON.parse(serialize(w));assert.equal(j.culture,null);j.schemaVersion=19;delete j.regionalCulture;delete j.culture;
   const v=deserialize(JSON.stringify(j));assert.equal(v.regionalCulture,false);advanceDays(v,30);advanceDays(w,30);assert.ok(isDeepStrictEqual(v,deserialize(serialize(w))));assert.ok(v.humans.every(h=>h.mind.values===undefined&&h.mind.heard===undefined));
+});
+test('learning totals of a very large world allow for rounding, but not for invented hours',()=>{
+  const w=world(),m=w.humans[0].learning.methods['woven-storage'];w.knowledge.instructionHours+=4e5;m.instructionHours+=4e5+w.knowledge.instructionHours-4e5-w.humans.reduce((n,h)=>n+Object.values(h.learning.methods).reduce((k,x)=>k+x.instructionHours,0),0);
+  assert.equal(validLearningTotals(w,[w.knowledge]),true);m.instructionHours+=2e-8;assert.equal(validLearningTotals(w,[w.knowledge]),true);m.instructionHours+=.01;assert.equal(validLearningTotals(w,[w.knowledge]),false);
 });
 test('culture: time together makes people talk',()=>{
   const w=world(),[a,b]=w.humans;let n=0;a.mind.values.work=.9;b.mind.values.work=.9;days(w,200,()=>{meet(w,a,b,{});n++;});assert.equal(n,200);assert.ok(Object.values(b.mind.ties).length>=1);assert.ok(a.mind.values.work>.5);

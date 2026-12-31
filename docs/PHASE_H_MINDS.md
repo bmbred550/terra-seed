@@ -57,7 +57,6 @@ At year 60, over the 13 seeds, 106 pairs were close on both sides, 69 on one sid
 ## Limits
 
 - Attraction exists only between women and men in this version, because it feeds only into having children.
-- No beliefs or values, no reputation passed on by talk, no leadership, no group decisions: those belong to later parts of Phase H or to Phase I.
-- Quarrels have no lasting consequence beyond the tie, and people do not deliberately make up.
+- Making up, reputation and beliefs came with the [second part](PHASE_H_CULTURE.md). Leadership and group decisions belong to Phase I.
 - With many people in one camp each person still knows at most 20.
 - Balance is not adjusted here; it waits for the later rebalance.
