@@ -68,3 +68,7 @@ Implemented [ECOLOGY_REFINEMENT.md](ECOLOGY_REFINEMENT.md). Next: empirical and 
 ## v0.4.7 — E sustainability refinement implemented
 
 [E refinement](ECOLOGY_SUSTAINABILITY_REFINEMENT.md) addresses gathering logistics, regenerative resource access, meal selection and measured season planning. All three growing 10y trials survive and a fixed-population 30y control maintains food/water/nutrients; growing 30y extensions still collapse (years 12–14). Next scoped dependency: F voluntary reproduction security/care and age-labor feedback. Tools, regional fields and other food webs are future physical/knowledge dependencies; not arbitrary productivity or fertility changes.
+
+## v0.4.8 — Phase F household demography implemented
+
+[PHASE_F_DEMOGRAPHY.md](PHASE_F_DEMOGRAPHY.md): Schema v15 opts into individual food expectations, voluntary birth spacing, shared childcare, age-dependent work and household cover for illness and shortage. Nine 30-year growing seeds have no starvation deaths, where v0.4.7 rules starved by year 14 in all three paired seeds. No trial produced a third generation, so multigenerational sustainability remains open. Next scoped dependency: unrelated founders together with additional real food production.

@@ -62,3 +62,7 @@ Schema v13, explicit G1 atop E, no initial capability grants in the new default.
 ## v0.4.7 — ecology sustainability refinement
 
 Schema v14 and opt-in E refinement atop G1: mixed paid gathering, routine seed retention and finite root regrowth, balanced physical meal selection, completed-harvest-driven farm planning and multiple paid knowledgeable workers. **152 tests pass**; 12 controlled sustainability trials: all three growing 10y cases reach ten with zero modeled shortfalls; 30y fixed seed 20261230 retains three founders, no shortfalls, 4,313.5 dry kg crop. Growing extensions still fail by years 12–14. No new tools, faster adaptation, fertility change or multigeneration claim. See [ECOLOGY_SUSTAINABILITY_REFINEMENT.md](ECOLOGY_SUSTAINABILITY_REFINEMENT.md); real browser unavailable.
+
+## v0.4.8 — Phase F household demography
+
+Schema v15 opts into individual food expectations, voluntary birth spacing, shared childcare, age-dependent work and household cover for illness and shortage. Nine 30-year growing seeds have no starvation deaths, where v0.4.7 rules starved by year 14 in all three paired seeds. No trial produced a third generation, so multigenerational sustainability remains open. **164 tests pass**; earlier trial results unchanged. First recorded Chromium check: 60 fps with software WebGL in the default world; no real GPU, phone hardware or large population measured. See [PHASE_F_DEMOGRAPHY.md](PHASE_F_DEMOGRAPHY.md).

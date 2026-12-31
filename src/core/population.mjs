@@ -6,6 +6,7 @@ import {initialAdaptation} from './adaptation.mjs';
 import {isAlive,initialBiology,initialNutrition} from './biology.mjs';
 import {DAY_TICKS,ageYears,nextRandom,diseaseFertilityModifier} from './life-events.mjs';
 import {initialNeeds} from './survival.mjs';
+import {initialOutlook,childOutlook,householdProjection} from './household.mjs';
 import {initialSubsistence,needsFor} from './subsistence.mjs';
 import {tileAtPoint,tileWaypoints,validCenter,tilesWithinDistance} from './grid.mjs';
 const DAY=DAY_TICKS;
@@ -82,11 +83,12 @@ export function reproductiveAbility(world,a,b){
   const ageA=ageYears(a,world.tick),ageB=ageYears(b,world.tick);
   return ageA>=18&&ageA<=45&&ageB>=18&&ageB<=65&&(a.demography.lastBirthDay===null||world.ecology.day-a.demography.lastBirthDay>=180)&&Math.hypot(a.position.x-b.position.x,a.position.z-b.position.z)<=1;
 }
-export function willing(world,h){
+export function willing(world,h,projection){
   const e=world.ecology,req=needsFor(h,world.tick);
   // Individual opt-in preference; food security may lower willingness but does not
   // forcibly end pregnancy, prohibit births, or override another actor's refusal.
-  return (ageYears(h,world.tick)??0)>=18&&h.demography.wantsChild&&healthy(h)&&h.subsistence.energyKcal>=req.energyKcal*.95&&h.subsistence.proteinKg>=req.proteinKg&&h.subsistence.fatKg>=req.fatKg&&e.store.seed+e.store.root+e.store.crop+e.store.meat>.2;
+  return (ageYears(h,world.tick)??0)>=18&&h.demography.wantsChild&&healthy(h)&&h.subsistence.energyKcal>=req.energyKcal*.95&&h.subsistence.proteinKg>=req.proteinKg&&h.subsistence.fatKg>=req.fatKg&&e.store.seed+e.store.root+e.store.crop+e.store.meat>.2&&
+    (!world.regionalDemography||childOutlook(world,h,projection).ready);
 }
 export function conception(world,a,b,emit){
   if(!world.population.enabledReproduction||!world.humans.includes(a)||!world.humans.includes(b)||a.demography.lastAttemptDay===world.ecology.day||!reproductiveAbility(world,a,b)||!willing(world,a)||!willing(world,b))return {ok:false,reason:'Eligibility or independent willingness not satisfied'};
@@ -115,7 +117,7 @@ export function updateDemography(world,emit){
     const position=birthPosition(world,h,.08);if(!position)continue;
     const id='human:'+p.nextHumanId++,role=nextRandom(world)<.5?'gestational':'sperm';
     const child={id,name:'Human '+id.split(':')[1],clanId:h.clanId,position,radiusM:.08,target:null,needs:initialNeeds(id),
-      biology:{...initialBiology(),ageAtStartYears:0,ageReferenceTick:world.tick,...(world.regionalBiology?{nutrition:initialNutrition()}:{})},subsistence:initialSubsistence(world.regionalAgriculture),...(world.regionalAdaptation?{adaptation:initialAdaptation(day)}:{}),...(world.regionalDisease?{immuneHistory:initialImmuneHistory()}:{}),...(world.regionalKnowledge?{learning:initialLearning(day)}:{}),
+      biology:{...initialBiology(),ageAtStartYears:0,ageReferenceTick:world.tick,...(world.regionalBiology?{nutrition:initialNutrition()}:{})},subsistence:initialSubsistence(world.regionalAgriculture),...(world.regionalAdaptation?{adaptation:initialAdaptation(day)}:{}),...(world.regionalDisease?{immuneHistory:initialImmuneHistory()}:{}),...(world.regionalKnowledge?{learning:initialLearning(day)}:{}),...(world.regionalDemography?{outlook:initialOutlook(world.seed,id)}:{}),
       demography:{...initialDemography(role,false,[h.id,g.partnerId]),preferenceSet:false}};
     world.humans.push(child);p.births++;h.demography.pregnancy=null;h.demography.lastBirthDay=day;
     emit(world,'human.born',{entityId:id});
@@ -124,9 +126,16 @@ export function updateDemography(world,emit){
     h.demography.preferenceSet=true;h.demography.wantsChild=nextRandom(world)<.65;
   }
   const index=liveSpatialIndex(world);
+  // Household view is shared by its members today; a new pregnancy refreshes it.
+  let projections=new Map();
+  const view=h=>{
+    if(!world.regionalDemography)return undefined;
+    if(!projections.has(h.clanId))projections.set(h.clanId,householdProjection(world,h.clanId));
+    return projections.get(h.clanId);
+  };
   for(const a of people){
-    if(a.demography.role!=='gestational'||a.demography.pregnancy||!willing(world,a))continue;
-    const b=index.near(a.position,1).find(b=>reproductiveAbility(world,a,b)&&willing(world,b));
-    if(b)conception(world,a,b,emit);
+    if(a.demography.role!=='gestational'||a.demography.pregnancy||!willing(world,a,view(a)))continue;
+    const b=index.near(a.position,1).find(b=>reproductiveAbility(world,a,b)&&willing(world,b,view(b)));
+    if(b&&conception(world,a,b,emit).conceived)projections=new Map();
   }
 }
