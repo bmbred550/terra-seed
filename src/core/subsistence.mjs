@@ -155,6 +155,8 @@ function gatherable(p,kind,stock,emergency,reserve=1,crisis=false){
   return Math.max(0,stock[kind+'Kg']-(emergency?0:leftBehind(p,kind,reserve)));
 }
 /** Remembered (possibly stale) routine wild food on patches the camp has visited. */
+/** Food energy somebody would gather from a place they remember like this. */
+export const wildKcal=(world,p,seen)=>foragingKinds.reduce((n,k)=>n+gatherable(p,k,seen,false,reserveOf(world))*FOOD_TYPES[k].kcal,0);
 export function knownWildFood(world){
   const e=world.ecology,known=new Set(e.knownPatches);let kcal=0,areaM2=0;
   for(const p of e.patches)if(known.has(p.id)){

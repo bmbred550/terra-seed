@@ -12,7 +12,7 @@ const balance=w=>{for(const v of Object.values(ecologyBalance(w.ecology)))assert
 /** One person with a free day beside the home patch, holding only a few animals. */
 function hunter(stress,animals=2){
   const w=world(),h=w.humans[0],p=w.ecology.patches[0];Object.assign(h.subsistence,{workHours:0,travelHours:0,careHours:0});
-  p.detritusKg+=Math.max(0,p.herbivores-animals)*SMALL_ANIMAL_BODY_DRY_KG;p.herbivores=animals;h.outlook.caution=.5;
+  p.detritusKg+=Math.max(0,p.herbivores-animals)*SMALL_ANIMAL_BODY_DRY_KG;p.herbivores=animals;h.outlook.caution=.2;
   h.biology.nutrition.fat=stress*NUTRITION_RULES.fat.cap;return {w,h,p};
 }
 test('only a body worn down by hunger hunts into the reserve, and the refusal changes nothing',()=>{
@@ -26,8 +26,8 @@ test('a starving person takes animals from the reserve; the count, the store and
   assert.ok(r.ok);assert.equal(p.herbivores,1);assert.equal(w.ecology.metrics.reserveHunted,1);assert.ok(w.ecology.store.meat>meat);balance(w);advanceDays(w,1);assert.deepEqual(deserialize(serialize(w)),w);
 });
 test('caution decides how long somebody holds out, and a trial can switch the choice off',()=>{
-  const {w,h}=hunter(.4);h.outlook.caution=.1;assert.equal(huntsReserve(w,h),true);h.outlook.caution=.9;assert.equal(huntsReserve(w,h),false);
-  h.outlook.caution=.1;w.sensitivity={crisisHunting:false};assert.equal(huntsReserve(w,h),false);
+  const {w,h}=hunter(.2);h.outlook.caution=.05;assert.equal(huntsReserve(w,h),true);h.outlook.caution=.35;assert.equal(huntsReserve(w,h),false);
+  h.outlook.caution=.05;w.sensitivity={crisisHunting:false};assert.equal(huntsReserve(w,h),false);
 });
 test('digging kills plants by the kilogram dug, never more than stand there, and keeps the mass',()=>{
   const w=world(),p=w.ecology.patches[5],before=p.wildKg,total=before+p.detritusKg;

@@ -5,6 +5,11 @@ const profiles={
   sand:{soilTexture:'sand',drainage:'fast',fertilityIndex:.35,capacityL:160,waterL:60,grassKgM2:.13},
   gravel:{soilTexture:'gravelly-loam',drainage:'fast',fertilityIndex:.45,capacityL:200,waterL:85,grassKgM2:.16}
 };
+/** Valleys lie side by side, this many tiles apart (see valleys.mjs): 1000 of land
+ * and one of ridge. The soil pattern below repeats every 4 tiles, so a multiple of
+ * 4 would give every valley the same ground. */
+export const VALLEY_SPAN=1001;
+export const landOffset=world=>(world.valleys?.here??0)*VALLEY_SPAN;
 export function geographyFor(seed,q,r,{legacy=false}={}){
   // Deterministic coordinate hash. Not a geological reconstruction or a discovered resource.
   const hash=(Math.imul(q+1,73856093)^Math.imul(r+1,19349663)^seed)>>>0;

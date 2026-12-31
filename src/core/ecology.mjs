@@ -70,7 +70,7 @@ export function initialEcology(world,{refined=false}={}){
   // is a tiny algal/invertebrate web, not a fishery or new water source.
   const e={day:0,patches,hydrology:refined?initialHydrology(world):null,aquatic:refined?null:{areaM2:.5,algaeKg:.012,detritusKg:.025,soilNkg:.002,consumers:12,recruitment:0},store:Object.fromEntries(FOOD_KEYS.map(k=>[k,0])),
     knownPatches:[patches[0].id],observed:{[patches[0].id]:{seedKg:patches[0].seedKg,rootKg:patches[0].rootKg,herbivores:patches[0].herbivores,...(refined?{day:0}:{}),...(world.regionalLearning?patchImpression(world.seed,world.humans[0].id,0,patches[0],0,OBSERVATION_RULES.spread):{})}},ledger:{initial:null,rainL:0,debugWaterL:0,evaporationL:0,transpirationL:0,drainageL:0,overflowL:0,
-      growthKg:0,respirationKg:0,consumedKg:0,debugTrimKg:0,leachedNkg:0,harvestedKg:0,spoiledKg:0,...(refined?{riverEvaporationL:0,riverDischargeL:0,drinkingL:0,riverNOutKg:0}:{})},
+      growthKg:0,respirationKg:0,consumedKg:0,debugTrimKg:0,leachedNkg:0,harvestedKg:0,spoiledKg:0,...(world.regionalLearning?{arrivedKg:0,departedKg:0}:{}),...(refined?{riverEvaporationL:0,riverDischargeL:0,drinkingL:0,riverNOutKg:0}:{})},
     metrics:{energyDemandKcal:0,energyIntakeKcal:0,shortfallDays:0,proteinShortfallDays:0,fatShortfallDays:0,waterShortfallDays:0,personDays:0,harvestKg:0,travelHours:0,labourHours:0,...(world.regionalLearning?{reserveHunted:0}:{})},
     lastDay:null};
   // Explicit initial predator population in one suitable habitat patch; not a spawn during simulation.
@@ -80,10 +80,10 @@ export function initialEcology(world,{refined=false}={}){
   return e;
 }
 export function ecologyBalance(e){
-  const t=ecologyTotals(e),l=e.ledger,i=l.initial;
-  return {dryKg:t.dryKg-(i.dryKg+l.growthKg-l.respirationKg-l.consumedKg-l.debugTrimKg),
+  const t=ecologyTotals(e),l=e.ledger,i=l.initial,carried=(l.arrivedKg??0)-(l.departedKg??0); // food people carried between valleys
+  return {dryKg:t.dryKg-(i.dryKg+carried+l.growthKg-l.respirationKg-l.consumedKg-l.debugTrimKg),
     waterL:t.waterL-(i.waterL+l.rainL+l.debugWaterL-l.evaporationL-l.transpirationL-l.drainageL-l.overflowL-(l.riverEvaporationL??0)-(l.riverDischargeL??0)-(l.drinkingL??0)),
-    nitrogenKg:t.nitrogenKg-(i.nitrogenKg-l.consumedKg*N_PER_KG-l.debugTrimKg*N_PER_KG-l.leachedNkg-(l.riverNOutKg??0))};
+    nitrogenKg:t.nitrogenKg-(i.nitrogenKg+carried*N_PER_KG-l.consumedKg*N_PER_KG-l.debugTrimKg*N_PER_KG-l.leachedNkg-(l.riverNOutKg??0))};
 }
 export function validEcology(world){
   const e=world.ecology;if(e===null)return true;
@@ -105,6 +105,7 @@ export function validEcology(world){
   if(new Set(e.knownPatches).size!==e.knownPatches.length||!e.knownPatches.includes(layout[0].id)||!e.knownPatches.every(id=>layout.some(p=>p.id===id)))return false;
   const keys=['rainL','debugWaterL','evaporationL','transpirationL','drainageL','overflowL','growthKg','respirationKg','consumedKg','debugTrimKg','leachedNkg','harvestedKg','spoiledKg'];
   if(e.hydrology)keys.push('riverEvaporationL','riverDischargeL','drinkingL','riverNOutKg');
+  if(world.regionalLearning)keys.push('arrivedKg','departedKg');
   if(!e.ledger.initial||!['dryKg','waterL','nitrogenKg'].every(k=>finite(e.ledger.initial[k]))||!keys.every(k=>finite(e.ledger[k]))||
      !['energyDemandKcal','energyIntakeKcal','shortfallDays','proteinShortfallDays','fatShortfallDays','waterShortfallDays','personDays','harvestKg','travelHours','labourHours'].every(k=>finite(e.metrics[k]))||(world.regionalLearning?!int(e.metrics.reserveHunted):e.metrics.reserveHunted!==undefined))return false;
   if(e.day===0?e.lastDay!==null:(!e.lastDay||!['energyDemandKcal','energyIntakeKcal','shortfalls'].every(k=>finite(e.lastDay[k]))))return false;
