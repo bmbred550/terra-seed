@@ -37,7 +37,22 @@ People also pass on advice they took about saving, moving or staying. Whoever he
 
 Each person has their own trust in the assistant. When a plan has run its course they compare life now with life when they agreed: food, health and what work brings. They credit or blame the assistant for all of it, fairly or not. Blame weighs more than credit. A look, a lesson or an offer of peace is judged by its outcome. Trust passes slowly between people who talk, and drifts back over years to where that person started.
 
-RESULTS
+## Results, 2026-12-31
+
+An assistant who says nothing leaves the world exactly as in v0.6.0: identical for the tested worlds, and seed 1 to 4 end after 60 years with the same 14, 7, 13 and 16 people as there.
+
+`node scripts/advice-trials.mjs <policy> <seed> 60` repeats one kind of advice every month to the largest camp. Nine founders, 60 years, seeds 1 / 2 / 3 / 4, Node 22.24.0, saved and reloaded every year:
+
+| Advice, once a month | Living at year 60 | Grandchildren | Yes / no | Judged well / badly |
+|---|---|---|---|---|
+| None | 14 / 7 / 13 / 16 | 3 / 0 / 1 / 5 | | |
+| Save more food | 8 / 8 / 10 / 9 | 0 / 0 / 0 / 0 | 3,016 / 12,431 | 184 / 184 |
+| Move | 7 / 9 / 12 / 11 | 0 / 3 / 2 / 1 | 3,892 / 4,013 | 31 / 33 |
+| Look, save, move, save | 13 / 9 / 10 / 7 | 4 / 0 / 0 / 0 | 4,379 / 5,381 | 777 / 404 |
+
+Nobody starved and no group died out. Repeating the same advice did not help: these worlds mostly ended smaller than those left alone. Four seeds are few, and why was not examined. Average trust stayed between 0.29 and 0.54 at year 60.
+
+**Cost** of one simulated day (`npm run valley:scale`): 9 people 8 ms, 99 people 38 ms, 999 people 0.35 s, 9,999 people 4.1 s. That is within the noise of v0.6.0. The save is 158 MB for 9,999 people.
 
 ## Limits
 
