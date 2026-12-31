@@ -7,8 +7,9 @@ export class Clock {
   update(world,elapsed){
     if(this.paused)return 0;
     this.accumulator+=Math.max(0,Math.min(.25,elapsed))*this.speed;
-    const ticks=Math.min(240,Math.floor((this.accumulator+1e-10)/TICK_SECONDS));
-    if(ticks){step(world,ticks);this.accumulator=Math.max(0,this.accumulator-ticks*TICK_SECONDS);}
+    // Fast speeds may cross several days in one frame; at most a quarter second of play.
+    const ticks=Math.min(Math.max(240,this.speed),Math.floor((this.accumulator+1e-10)/TICK_SECONDS));
+    if(ticks){for(let left=ticks;left>0;left-=100000)step(world,Math.min(left,100000));this.accumulator=Math.max(0,this.accumulator-ticks*TICK_SECONDS);}
     return ticks;
   }
   reset(){this.accumulator=0;this.paused=true;}

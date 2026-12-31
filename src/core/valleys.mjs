@@ -23,7 +23,8 @@ import {fieldMemory,patchImpression,lookSpread} from './observation.mjs';
 import {childOutlook,householdCensus,householdProjection} from './household.mjs';
 import {workCapacity,travelToCamp} from './subsistence.mjs';
 import {kin} from './population.mjs';
-import {exchangeNews,inclination,noteMove,meet,misses,pullToStay} from './mind.mjs';
+import {visited} from './culture.mjs';
+import {liking,exchangeNews,inclination,noteMove,meet,misses,pullToStay} from './mind.mjs';
 
 export const VALLEY_RULES=Object.freeze({
   widthM:VALLEY_SPAN*HEX_WIDTH_M,walkMetresHour:1400,lookHours:2,lookPatches:3,
@@ -110,7 +111,7 @@ export function visitValley(world,h,n){
   const met=livingAt(world,n);
   if(world.regionalPsychology){
     exchangeNews(world,here,n,s.entered?.humans??world.humans);
-    const close=o=>h.mind.ties[o.id]?.attachment??0;for(const o of [...met].sort((a,b)=>close(b)-close(a)||byId(a,b)).slice(0,3))meet(world,h,o);
+    const close=o=>h.mind.ties[o.id]?.attachment??0;for(const o of [...met].sort((a,b)=>close(b)-close(a)||byId(a,b)).slice(0,3)){const q=world.minds.quarrels;meet(world,h,o);const quarrel=world.minds.quarrels>q;visited(world,h,o,quarrel,liking(world,h,o)>0);visited(world,o,h,quarrel,liking(world,o,h)>0);}
     for(const o of met)if(h.mind.ties[o.id])h.mind.ties[o.id].at=n;
     for(const o of met)if(o.mind.ties[h.id])o.mind.ties[h.id].at=here;
   }
@@ -191,7 +192,7 @@ function chooseToMove(world,doubters){
     const unit=household(world,h),grown=unit.filter(x=>age(world,x)>=18);
     if(unit.some(x=>going.has(x.id)||party.has(x))||!grown.every(x=>willing.has(x)))continue;
     const share=there/(news[n].people+party.size+unit.length),now=plantsHere/Math.max(1,living-party.size);
-    if(!grown.every(x=>share>now*(1+Math.max(0,R.baseMargin+R.cautionMargin*x.outlook.caution+pullToStay(world,x,(id,t)=>t.at===n||going.has(id)||[...party,...unit].some(p=>p.id===id))))))continue;
+    if(!grown.every(x=>share>now*(1+Math.max(0,R.baseMargin+R.cautionMargin*x.outlook.caution+pullToStay(world,x,(id,t)=>t.at===n||going.has(id)||[...party,...unit].some(p=>p.id===id),news[n].people>0)))))continue;
     for(const x of unit)party.add(x);adults+=grown.length;
   }
   if(adults>=(news[n].people>0?1:R.minPioneers))s.moving.push({from:here,to:n,ids:[...party].sort(byId).map(h=>h.id)});

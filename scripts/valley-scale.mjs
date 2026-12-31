@@ -6,7 +6,7 @@ import {createLivingWorld,advanceDays,serialize,deserialize} from '../src/core/w
 import {isAlive} from '../src/core/biology.mjs';
 import {initialPopulation} from '../src/core/population.mjs';
 import {initialEpidemiology} from '../src/core/disease.mjs';
-const options={refined:true,regionalBiology:true,regionalAdaptation:true,regionalDisease:true,regionalAgriculture:true,regionalKnowledge:true,regionalEcologyRefinement:true,regionalDemography:true,regionalLearning:true,community:true,regionalPsychology:!process.argv.includes('--without-psychology'),lifeEvents:false};
+const options={refined:true,regionalBiology:true,regionalAdaptation:true,regionalDisease:true,regionalAgriculture:true,regionalKnowledge:true,regionalEcologyRefinement:true,regionalDemography:true,regionalLearning:true,community:true,regionalPsychology:!process.argv.includes('--without-psychology'),regionalCulture:!process.argv.includes('--without-psychology')&&!process.argv.includes('--without-culture'),lifeEvents:false};
 const base=createLivingWorld({...options,sensitivity:{valleys:false}});for(let y=0;y<4;y++)advanceDays(base,365);
 function spread(camps){
   const w=structuredClone(base),size=base.humans.length,day=w.ecology.day;w.sensitivity=null;w.population.enabledReproduction=true;
@@ -16,7 +16,7 @@ function spread(camps){
     for(const k of ['trial','sowingTrial','pitTrial','tendingTrial'])if(knowledge[k])knowledge[k].actorId=id(knowledge[k].actorId);
     const river=base.cells.find(x=>x.river);
     w.valleys.list.push({n:c,firstSeenDay:day,foundedDay:day,source:structuredClone({river:river.river,supplies:river.supplies}),ecology:structuredClone(base.ecology),agriculture:structuredClone(base.agriculture),knowledge});
-    for(const h of base.humans){const x=structuredClone(h);x.id=x.name=id(h.id);x.valley=c;if(x.mind){x.mind.ties=Object.fromEntries(Object.entries(x.mind.ties).map(([k,t])=>[id(k),{...t,at:c}]));for(const f of Object.values(x.mind.causes))f.id=id(f.id);}for(const m of Object.values(x.learning.methods))m.teacherId=id(m.teacherId);w.humans.push(x);}
+    for(const h of base.humans){const x=structuredClone(h);x.id=x.name=id(h.id);x.valley=c;if(x.mind){x.mind.ties=Object.fromEntries(Object.entries(x.mind.ties).map(([k,t])=>[id(k),{...t,at:c}]));for(const f of Object.values(x.mind.causes))f.id=id(f.id);if(x.mind.heard)x.mind.heard=Object.fromEntries(Object.entries(x.mind.heard).map(([k,t])=>[id(k),{...t,from:id(t.from)}]));}for(const m of Object.values(x.learning.methods))m.teacherId=id(m.teacherId);w.humans.push(x);}
   }
   const p=w.population;w.population={...initialPopulation(w),enabledReproduction:true};w.population.births=0;
   w.epidemiology={...initialEpidemiology(w.seed),day};for(const h of w.humans){h.biology.disease=null;h.immuneHistory.lastContactRecoveryDay=null;}
