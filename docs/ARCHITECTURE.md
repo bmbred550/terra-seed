@@ -118,3 +118,7 @@ Schema v14 enables `regionalEcologyRefinement` only atop G1; older saves migrate
 ## Phase G2 refinement — v0.4.10
 
 Schema v17. `observation.mjs` is the only way from exact stocks to a person's estimate; its noise is a pure function of seed, person, day and subject and does not use the event RNG. `craft.mjs` runs experiments as small state machines that end only on a paid visit, and `knowledge-state.mjs` holds the evidence check, beliefs and the four standings (knows, practised, can teach, free today). `members.mjs` caches membership; `knowledgeCensus`, `householdCensus` and per-clan queues replace repeated population searches. `household.mjs` has a separate G2 outlook next to the unchanged Phase F one. `dmath.mjs` gives portable `pow`, `sin`, `hypot`, `log1p` and `expm1`; `powerIn(world)` keeps `Math.pow` for older modes. `world.sensitivity` (`tending`, `wildRegrowth`, `reserve`) is null outside trials. v16 saves keep their knowledge and goods, and running v0.4.9 experiments are abandoned because their evidence was not observed.
+
+## Founders and gender — v0.4.11
+
+Still schema v17. `founders.mjs` adds six unrelated adults at creation (`createLivingWorld({community:true})`, the browser default; the core default stays at three) and refuses worlds that have started. `gender.mjs` derives female or male from the stored reproductive role, so nothing is kept twice and every save that has roles already shows it. It is used for display and marker colors only; reproduction keeps reading the role.

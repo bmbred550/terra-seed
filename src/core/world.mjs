@@ -13,6 +13,7 @@ import {ECOLOGY_TEST_TERRITORY,ECOLOGY_LOCAL_SIDE,MAX_DENSE_CELLS,validTerritory
 import {initialEcology,validEcology,projectEcology,advanceEnvironment,ecologyDebugWater,ecologyDebugTrim} from './ecology.mjs';
 import {initialSubsistence,validSubsistence,dailySubsistence} from './subsistence.mjs';
 import {initialPopulation,initialDemography,validPopulation,recordDeath,compactHistory,updateDemography,liveSpatialIndex} from './population.mjs';
+import {addFounders} from './founders.mjs';
 import {initialAgriculture,validAgriculture,updateAgriculture,enableMethod} from './agriculture.mjs';
 import {initialOutlook,validOutlook} from './household.mjs';
 import {motionIndex} from './motion-index.mjs';
@@ -78,8 +79,8 @@ function validSensitivity(s,regionalLearning){
     (s.wildRegrowth===undefined||inRange(s.wildRegrowth,.1,4))&&(s.reserve===undefined||inRange(s.reserve,0,20));
 }
 /** Opt-in regional ecology, biology, adaptation and disease modes; legacy/E0 fixtures retain their semantics. */
-export function createLivingWorld({seed=20261230,lifeEvents=true,reproduction=false,agricultureExperiment=false,refined=false,regionalBiology=false,regionalAdaptation=false,regionalDisease=false,regionalAgriculture=false,regionalKnowledge=false,regionalEcologyRefinement=false,regionalDemography=false,regionalLearning=false,outbreakExperiment=false,sensitivity=null}={}){
-  if([lifeEvents,reproduction,agricultureExperiment,refined,regionalBiology,regionalAdaptation,regionalDisease,regionalAgriculture,regionalKnowledge,regionalEcologyRefinement,regionalDemography,regionalLearning,outbreakExperiment].some(v=>typeof v!=='boolean')||regionalBiology&&!refined||regionalAdaptation&&!regionalBiology||regionalDisease&&!regionalAdaptation||regionalAgriculture&&!regionalDisease||regionalKnowledge&&!regionalAgriculture||regionalEcologyRefinement&&!regionalKnowledge||regionalDemography&&!regionalEcologyRefinement||regionalLearning&&!regionalDemography||regionalKnowledge&&agricultureExperiment||outbreakExperiment&&!regionalDisease)throw new RangeError('Invalid scenario options');
+export function createLivingWorld({seed=20261230,lifeEvents=true,reproduction=false,agricultureExperiment=false,refined=false,regionalBiology=false,regionalAdaptation=false,regionalDisease=false,regionalAgriculture=false,regionalKnowledge=false,regionalEcologyRefinement=false,regionalDemography=false,regionalLearning=false,outbreakExperiment=false,community=false,sensitivity=null}={}){
+  if([lifeEvents,reproduction,agricultureExperiment,refined,regionalBiology,regionalAdaptation,regionalDisease,regionalAgriculture,regionalKnowledge,regionalEcologyRefinement,regionalDemography,regionalLearning,outbreakExperiment,community].some(v=>typeof v!=='boolean')||regionalBiology&&!refined||regionalAdaptation&&!regionalBiology||regionalDisease&&!regionalAdaptation||regionalAgriculture&&!regionalDisease||regionalKnowledge&&!regionalAgriculture||regionalEcologyRefinement&&!regionalKnowledge||regionalDemography&&!regionalEcologyRefinement||regionalLearning&&!regionalDemography||regionalKnowledge&&agricultureExperiment||outbreakExperiment&&!regionalDisease||community&&!regionalDemography)throw new RangeError('Invalid scenario options');
   if(!validSensitivity(sensitivity,regionalLearning))throw new RangeError('Invalid sensitivity options');
   const world=createEcologyTestWorld({seed});world.sensitivity=sensitivity&&{...sensitivity};
   world.lifeEvents=lifeEvents;world.regionalBiology=regionalBiology;world.regionalAdaptation=regionalAdaptation;world.regionalDisease=regionalDisease;world.regionalAgriculture=regionalAgriculture;world.regionalKnowledge=regionalKnowledge;world.regionalEcologyRefinement=regionalEcologyRefinement;world.regionalDemography=regionalDemography;world.regionalLearning=regionalLearning;world.knowledge=regionalKnowledge?initialKnowledge(regionalLearning):null;
@@ -104,6 +105,7 @@ export function createLivingWorld({seed=20261230,lifeEvents=true,reproduction=fa
   }
   if(agricultureExperiment){enableMethod(world,'cultivation','human:1');enableMethod(world,'domestication','human:2');if(regionalAgriculture)enableMethod(world,'woven-storage','human:1');}
   if(outbreakExperiment)seedContactOutbreak(world,event);
+  if(community)addFounders(world); // nine unrelated adults instead of three
   projectEcology(world);
   return world;
 }

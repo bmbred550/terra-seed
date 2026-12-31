@@ -74,3 +74,7 @@ Schema v16 opts into five methods with prerequisites and real experiments, weari
 ## v0.4.10 — Phase G2 refinement
 
 Schema v17 requires genuine completed experiments, replaces exact measurements with paid uncertain looks, separates knowledge, skill, belief and goods, counts specialists' work in household decisions, and makes G2 results independent of the Node version. **TESTCOUNT tests pass**; earlier modes and household trials are identical to `main`. Nine founders, 60 years, 13 seeds: median 13 living, grandchildren in 6, against a median of 6 and none under Phase F. Severe droughts, colder or drier climates and extreme harvest habits end the group in most or all seeds. One simulated day costs 30 ms, 205 ms and 1.6 s for 100, 1,000 and 10,000 people in Node. Checked in Chromium with software WebGL at desktop and phone width. See [PHASE_G2_LEARNING.md](PHASE_G2_LEARNING.md).
+
+## v0.4.11 — nine founders and gender
+
+New browser worlds start with nine unrelated adults (four women, five men), the same group as the 60-year trials: grandchildren in 6 of 13 seeds, median 13 living. This makes a third generation possible, not certain. Gender is shown for every person whose reproductive role is recorded, and has no effect beyond reproduction. The simulation rules are unchanged. **202 tests pass**. Checked in Chromium at desktop and phone width.

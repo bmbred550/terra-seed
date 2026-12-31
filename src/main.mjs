@@ -7,6 +7,7 @@ import {diseaseReport} from './core/disease.mjs';
 import {contactProtection,SYMPTOM_RULES} from './core/disease-state.mjs';
 import {SUBSTRATES,effectiveLandHours,practiceFamiliarity,landFamiliarity,landEfficiency} from './core/adaptation.mjs';
 import {childOutlook,productiveFraction} from './core/household.mjs';
+import {genderOf,genderWord,genderCounts} from './core/gender.mjs';
 import {ageYears} from './core/life-events.mjs';
 import {isAlive,BIOLOGY_RULES,NUTRITION_RULES,movementCapacity,nutritionCapacity} from './core/biology.mjs';
 import {coordinate,neighbors,tileAtPoint,tileCenter} from './core/grid.mjs';
@@ -17,14 +18,15 @@ import {reachForCell,streamDepthM,isChannelCell} from './core/hydrology.mjs';
 import {MAX_VIEW_CELLS} from './core/territory.mjs';
 import {Clock} from './core/clock.mjs';
 import {saveWorldChunked,loadWorldChunked} from './core/storage.mjs';
-import {Renderer,HUMAN_COLORS} from './view/renderer.mjs';
+import {Renderer,humanColor} from './view/renderer.mjs';
 const $=id=>document.getElementById(id);
-let state=createLivingWorld({reproduction:true,refined:true,regionalBiology:true,regionalAdaptation:true,regionalDisease:true,regionalAgriculture:true,regionalKnowledge:true,regionalEcologyRefinement:true,regionalDemography:true,regionalLearning:true}),selected={kind:'land',id:state.cells[0].id},clock=new Clock(),renderer=null,drag=null,mode='select';
+let state=createLivingWorld({reproduction:true,refined:true,regionalBiology:true,regionalAdaptation:true,regionalDisease:true,regionalAgriculture:true,regionalKnowledge:true,regionalEcologyRefinement:true,regionalDemography:true,regionalLearning:true,community:true}),selected={kind:'land',id:state.cells[0].id},clock=new Clock(),renderer=null,drag=null,mode='select';
 const button=(id,fn)=>$(id).addEventListener('click',fn);
 const status=message=>{$('status').textContent=message;};
 const el=(tag,cls,content)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(content!==undefined)a.textContent=content;return a;};
 const activities={'observe':'Observing','eat':'Eating','drink':'Drinking','rest':'Resting','moving':'Moving','seek-food':'Seeking food','seek-water':'Seeking water','waiting-food':'Need food','waiting-water':'Need water','dead':'Deceased'};
 const activity=h=>!isAlive(h)?'Deceased':h.target?'Moving':activities[h.needs.lastDecision];
+const wholeAge=h=>{const a=ageYears(h,h.biology.death?.tick??state.tick);return a===null||a===undefined?null:Math.floor(a);};
 const fmtTime=ticks=>{const sec=Math.floor(ticks*TICK_SECONDS);return [Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(n=>String(n).padStart(2,'0')).join(':');};
 try{renderer=new Renderer($('scene'));renderer.home(state);renderer.focus(tileCenter(state.grid,state.cells[0]));}catch(e){$('webgl-error').hidden=false;$('webgl-error').textContent=e.message;}
 let humanKey='',inspectorKey='',eventKey='';
@@ -60,6 +62,12 @@ function showDecision(panel,trace){
   }
   panel.append(rows,el('p','muted','Priority = ability × willingness within need tiers. Scores are illustrative, not probabilities.'));
 }
+/** Parents and children still on record; people long gone may no longer be. */
+function familyRows(h){
+  const d=h.demography;if(!d)return [];
+  const name=id=>state.humans.find(p=>p.id===id)?.name??id.replace('human:','Human '),children=state.humans.filter(c=>c.demography?.parentIds.includes(h.id));
+  return [...(d.parentIds.length?[['Parents',d.parentIds.map(name).join(', ')]]:[]),...(children.length?[['Children',children.map(c=>c.name).join(', ')]]:[])];
+}
 let epidemicCache=null;
 function regionalDiseaseSummary(){
   if(!state.regionalDisease)return null;
@@ -75,6 +83,7 @@ function regionalKnowledgeSummary(){
   if(knowledgeCache?.world!==state||knowledgeCache.day!==day||knowledgeCache.deaths!==deaths)knowledgeCache={world:state,day,deaths,result:knowledgeReport(state)};
   return knowledgeCache.result;
 }
+const born=e=>state.humans.find(h=>h.id===e.entityId);
 let knowledgeKey='';
 /** What the community knows. Everything shown is read from individual records. */
 function updateKnowledgePanel(){
@@ -109,8 +118,10 @@ function updateUI(){
     region.textContent=(state.regionalLearning?'Phase G2 · ':state.regionalDemography?'Phase F · ':state.regionalEcologyRefinement?'Refined ecology · ':state.regionalKnowledge?'Phase G1 · ':state.regionalAgriculture?'Phase E · ':state.regionalDisease?'Phase D · ':state.regionalAdaptation?'Phase C · ':state.regionalBiology?'Phase B · ':e.hydrology?'Watershed · ':'Legacy regional · ')+'Day '+e.day+' · Camp food '+Object.values(e.store).reduce((a,b)=>a+b,0).toFixed(2)+' kg dry · '+Math.round(Object.entries(e.store).reduce((n,[k,v])=>n+v*FOOD_TYPES[k].kcal,0)).toLocaleString('en-US')+' kcal · '+e.knownPatches.length+' explored patches · '+p.births+' births / '+p.deaths+' deaths · '+m.shortfallDays+' calorie shortfall person-days'+(e.hydrology?' · '+Math.round(e.hydrology.reaches[0].waterL).toLocaleString('en-US')+' L camp reach · '+e.hydrology.reaches.reduce((n,r)=>n+r.fish,0)+' fish':'')+(epidemic?' · '+epidemic.incubating+' incubating / '+(epidemic.symptomaticContact+epidemic.symptomaticEnvironmental)+' symptomatic · '+epidemic.contactCases+' contact cases':'')+(e.farming?' · '+e.patches[0].farmM2.toFixed(0)+' m² sown · '+e.farming.seedReserveKg.toFixed(1)+' kg planting seed · '+storageCapacity(e)+' kg storage · '+(e.farming.pits===undefined?'':e.farming.pits+' root pits · ')+e.farming.lastCare.unmet.toFixed(1)+' h unmet care':'')+(knowledge?' · '+knowledge.holders.cultivation+' cultivation / '+knowledge.holders['woven-storage']+' storage method holders'+(knowledge.trial?' · crop experiment':''):'');
   }
   document.querySelector('.count').textContent=`${state.humans.filter(isAlive).length} alive · ${state.population?.deaths??state.humans.filter(h=>!isAlive(h)).length} deceased`;
-  const hk=JSON.stringify([selected,state.humans.map(h=>[h.id,h.name,activity(h)])]);
-  if(hk!==humanKey){humanKey=hk;const list=$('human-list');list.replaceChildren();for(const [i,h] of state.humans.entries()){const b=el('button','human');b.setAttribute('aria-pressed',String(selected.id===h.id));if(!isAlive(h))b.classList.add('deceased');const orb=el('span','orb');orb.style.setProperty('--orb',HUMAN_COLORS[i%HUMAN_COLORS.length]);b.append(orb,el('span','name',h.name),el('span','mode',activity(h)));b.onclick=()=>select({kind:'human',id:h.id});list.append(b);}}
+  const c=genderCounts(state),people=[['Woman','women'],['Man','men'],['Girl','girls'],['Boy','boys']].filter(([k])=>c[k]).map(([k,many])=>c[k]+' '+(c[k]===1?k.toLowerCase():many));
+  $('people-counts').hidden=!people.length;$('people-counts').textContent=people.join(' · ');
+  const hk=JSON.stringify([selected,state.humans.map(h=>[h.id,h.name,activity(h),genderWord(h,state.tick),wholeAge(h)])]);
+  if(hk!==humanKey){humanKey=hk;const list=$('human-list');list.replaceChildren();for(const h of state.humans){const b=el('button','human');b.setAttribute('aria-pressed',String(selected.id===h.id));if(!isAlive(h))b.classList.add('deceased');const orb=el('span','orb');orb.style.setProperty('--orb',humanColor(h));const name=el('span','name',h.name);if(genderOf(h))name.append(el('small','who',genderWord(h,state.tick)+(wholeAge(h)===null?'':', '+wholeAge(h))));b.append(orb,name,el('span','mode',activity(h)));b.onclick=()=>select({kind:'human',id:h.id});list.append(b);}}
   updateKnowledgePanel();
   const item=selected.kind==='human'?state.humans.find(h=>h.id===selected.id):state.cells.find(c=>c.id===selected.id);if(!item){selected={kind:'land',id:state.cells[0].id};inspectorKey='';return updateUI();}
   const key=selected.id+':'+selected.kind+':'+state.grid.columns+':'+state.grid.rows+':'+(selected.kind==='human'?item.biology.status:'');const panel=$('inspector');
@@ -128,7 +139,7 @@ function updateUI(){
   let values;
   if(selected.kind==='human'){
     const o=observeHuman(state,item.id),n=item.needs,b=item.biology;
-    values=[['Age',ageYears(item,state.tick)?.toFixed(2)??'Unknown'],['Illness',b.disease?(state.regionalDisease?b.disease.kind.replaceAll('-',' ')+' · '+b.disease.stage+(b.disease.severity?' · '+SYMPTOM_RULES[b.disease.severity].label:'')+' · ':'')+b.disease.daysRemaining+' days remaining':'None'],['Life status',isAlive(item)?'Alive':'Deceased'],['Health',b.health+' / 100'],['Hunger',Math.round(n.hunger)+' / 100'],['Thirst',Math.round(n.thirst)+' / 100'],['Energy',Math.round(n.energy)+' / 100'],['Activity',activity(item)],['Current tile',tileAtPoint(state,item.position)?.id??'—'],['Position X',item.position.x.toFixed(2)+' m'],['Position Z',item.position.z.toFixed(2)+' m'],['Nearby humans',o?.humans.map(h=>h.id.replace('human:','')).join(', ')||'None'],['Observed plots',o?o.cells.length+' within '+o.radiusM+' m':'—']];
+    values=[...(genderOf(item)?[['Gender',genderWord(item,state.tick)]]:[]),['Age',ageYears(item,state.tick)?.toFixed(2)??'Unknown'],['Illness',b.disease?(state.regionalDisease?b.disease.kind.replaceAll('-',' ')+' · '+b.disease.stage+(b.disease.severity?' · '+SYMPTOM_RULES[b.disease.severity].label:'')+' · ':'')+b.disease.daysRemaining+' days remaining':'None'],['Life status',isAlive(item)?'Alive':'Deceased'],['Health',b.health+' / 100'],['Hunger',Math.round(n.hunger)+' / 100'],['Thirst',Math.round(n.thirst)+' / 100'],['Energy',Math.round(n.energy)+' / 100'],['Activity',activity(item)],['Current tile',tileAtPoint(state,item.position)?.id??'—'],['Position X',item.position.x.toFixed(2)+' m'],['Position Z',item.position.z.toFixed(2)+' m'],...familyRows(item),['Nearby humans',o?.humans.map(h=>h.id.replace('human:','')).join(', ')||'None'],['Observed plots',o?o.cells.length+' within '+o.radiusM+' m':'—']];
     if(state.regionalAgriculture){const q=cultivationAccess(state,item);values.push(['Care time',item.subsistence.careHours.toFixed(2)+' h/day'],['Sowable today',q.accessibleM2.toFixed(1)+' m²']);}
     if(state.regionalDemography&&isAlive(item)){
       const age=ageYears(item,state.tick),o=childOutlook(state,item),fmt=v=>v===null?'Not known yet':v.toFixed(2)+' × need';
@@ -171,7 +182,7 @@ function updateUI(){
     else if(item.river)values.push(['River inflow',item.river.inflowLPerMinute+' L/min'],['Withdrawn',item.river.consumedL.toFixed(2)+' L'],['Downstream outflow',item.river.outflowL.toFixed(2)+' L']);
   }
   const metrics=$('metrics');const mk=JSON.stringify(values);if(metrics.dataset.key!==mk){metrics.dataset.key=mk;metrics.replaceChildren();stats(metrics,values);}
-  const ek=JSON.stringify(state.events.slice(-5));if(ek!==eventKey){eventKey=ek;const list=$('event-list');list.replaceChildren();for(const e of state.events.slice(-5).reverse()){const row=el('li');row.append(el('span','',fmtTime(e.tick)),el('div','',e.type.replaceAll('.',' ').replaceAll('_',' ')+(e.activity?' · '+activities[e.activity]:'')+(e.cause?' · '+e.cause:'')+(e.entityId?` · ${e.entityId.replace('human:','Human ')}`:'')));list.append(row);}}
+  const ek=JSON.stringify(state.events.slice(-5));if(ek!==eventKey){eventKey=ek;const list=$('event-list');list.replaceChildren();for(const e of state.events.slice(-5).reverse()){const row=el('li');row.append(el('span','',fmtTime(e.tick)),el('div','',e.type.replaceAll('.',' ').replaceAll('_',' ')+(e.activity?' · '+activities[e.activity]:'')+(e.cause?' · '+e.cause:'')+(e.entityId?` · ${e.entityId.replace('human:','Human ')}`:'')+(e.type==='human.born'&&genderOf(born(e))?' · '+(genderOf(born(e))==='female'?'girl':'boy'):'')));list.append(row);}}
 }
 button('play',()=>{clock.paused=!clock.paused;updateUI();});button('step',()=>{clock.paused=true;step(state);updateUI();});button('step-minute',()=>{clock.paused=true;step(state,SURVIVAL_INTERVAL);updateUI();});$('speed').onchange=e=>{clock.speed=Number(e.target.value);};
 button('step-hour',()=>{clock.paused=true;step(state,SURVIVAL_INTERVAL*60);updateUI();});
@@ -180,7 +191,7 @@ let storageBusy=false;async function storageAction(task){if(storageBusy)return;s
 button('save',()=>storageAction(async()=>{await saveWorldChunked(window.indexedDB,state);status('World snapshot saved on this browser.');}));
 function replaceState(s){state=s;clock.reset();selected={kind:'land',id:s.cells[0].id};mode='select';inspectorKey='';renderer?.home(s);if(s.territory)renderer?.focus(tileCenter(s.grid,s.cells[0]));updateUI();}
 button('load',()=>storageAction(async()=>{const s=await loadWorldChunked(window.indexedDB,localStorage);if(!s){status('No saved world yet.');return;}replaceState(s);status('Saved world restored.');}));
-button('reset',()=>{if(confirm('Start a new world? Unsaved changes will be lost. Your last saved world is retained.')){const mode=$('scenario').value;replaceState(mode==='local-fixture'?createEcologyTestWorld():createLivingWorld({refined:mode!=='legacy',regionalBiology:mode!=='legacy'&&mode!=='watershed-v8',regionalAdaptation:['regional','control','phase-f-v15','refined-v14','phase-g1-v13','farm','farm-population','phase-e-v12','phase-d-v11','phase-c-v10','outbreak'].includes(mode),regionalDisease:['regional','control','phase-f-v15','refined-v14','phase-g1-v13','farm','farm-population','phase-e-v12','phase-d-v11','outbreak'].includes(mode),regionalAgriculture:['regional','control','phase-f-v15','refined-v14','phase-g1-v13','farm','farm-population','phase-e-v12'].includes(mode),regionalKnowledge:['regional','control','phase-f-v15','refined-v14','phase-g1-v13'].includes(mode),regionalEcologyRefinement:['regional','control','phase-f-v15','refined-v14'].includes(mode),regionalDemography:['regional','control','phase-f-v15'].includes(mode),regionalLearning:['regional','control'].includes(mode),outbreakExperiment:mode==='outbreak',lifeEvents:['regional','phase-f-v15','refined-v14','phase-g1-v13','farm-population','legacy','watershed-v8','phase-b-v9','phase-c-v10','phase-d-v11','phase-e-v12'].includes(mode),reproduction:['regional','phase-f-v15','refined-v14','phase-g1-v13','farm-population','legacy','watershed-v8','phase-b-v9','phase-c-v10','phase-d-v11','phase-e-v12'].includes(mode),agricultureExperiment:['farm','farm-population'].includes(mode)}));status('New world created.');}});
+button('reset',()=>{if(confirm('Start a new world? Unsaved changes will be lost. Your last saved world is retained.')){const mode=$('scenario').value;replaceState(mode==='local-fixture'?createEcologyTestWorld():createLivingWorld({refined:mode!=='legacy',regionalBiology:mode!=='legacy'&&mode!=='watershed-v8',regionalAdaptation:['regional','small','control','phase-f-v15','refined-v14','phase-g1-v13','farm','farm-population','phase-e-v12','phase-d-v11','phase-c-v10','outbreak'].includes(mode),regionalDisease:['regional','small','control','phase-f-v15','refined-v14','phase-g1-v13','farm','farm-population','phase-e-v12','phase-d-v11','outbreak'].includes(mode),regionalAgriculture:['regional','small','control','phase-f-v15','refined-v14','phase-g1-v13','farm','farm-population','phase-e-v12'].includes(mode),regionalKnowledge:['regional','small','control','phase-f-v15','refined-v14','phase-g1-v13'].includes(mode),regionalEcologyRefinement:['regional','small','control','phase-f-v15','refined-v14'].includes(mode),regionalDemography:['regional','small','control','phase-f-v15'].includes(mode),regionalLearning:['regional','small','control'].includes(mode),outbreakExperiment:mode==='outbreak',lifeEvents:['regional','small','phase-f-v15','refined-v14','phase-g1-v13','farm-population','legacy','watershed-v8','phase-b-v9','phase-c-v10','phase-d-v11','phase-e-v12'].includes(mode),reproduction:['regional','small','phase-f-v15','refined-v14','phase-g1-v13','farm-population','legacy','watershed-v8','phase-b-v9','phase-c-v10','phase-d-v11','phase-e-v12'].includes(mode),community:mode==='regional',agricultureExperiment:['farm','farm-population'].includes(mode)}));status('New world created.');}});
 button('expand',()=>{const {columns,rows}=state.grid;if((columns+1)*(rows+1)>MAX_VIEW_CELLS){status('Detailed prototype view limit reached.');return;}const r=act({type:'world.expand',columns:columns+1,rows:rows+1},'Added tiles; existing terrain and individuals retained.');if(r.ok)renderer?.home(state);});
 button('focus',()=>{const item=selected.kind==='human'?state.humans.find(h=>h.id===selected.id):state.cells.find(c=>c.id===selected.id);if(item)renderer?.focus(selected.kind==='human'?item.position:tileCenter(state.grid,item));});
 button('zoom-in',()=>renderer?.zoom(.83));button('zoom-out',()=>renderer?.zoom(1.2));button('home',()=>renderer?.home(state));
