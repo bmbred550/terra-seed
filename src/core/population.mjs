@@ -4,7 +4,7 @@ import {initialLearning} from './knowledge-state.mjs';
  * abstract, voluntary reproduction. No player command to force interactions. */
 import {initialImmuneHistory} from './disease-state.mjs';
 import {initialAdaptation} from './adaptation.mjs';
-import {isAlive,initialBiology,initialNutrition} from './biology.mjs';
+import {isAlive,initialBiology,initialNutrition,initialNutritionRemainder} from './biology.mjs';
 import {DAY_TICKS,ageYears,nextRandom,diseaseFertilityModifier} from './life-events.mjs';
 import {isMember} from './members.mjs';
 import {initialNeeds} from './survival.mjs';
@@ -102,7 +102,10 @@ export function willing(world,h,projection){
   const e=world.ecology,req=needsFor(h,world.tick);
   // Individual opt-in preference; food security may lower willingness but does not
   // forcibly end pregnancy, prohibit births, or override another actor's refusal.
-  return (ageYears(h,world.tick)??0)>=18&&h.demography.wantsChild&&healthy(h)&&h.subsistence.energyKcal>=req.energyKcal*.95&&h.subsistence.proteinKg>=req.proteinKg&&h.subsistence.fatKg>=req.fatKg&&e.store.seed+e.store.root+e.store.crop+e.store.meat>.2&&
+  // Same floating-point tolerance as actual regional ration diagnostics; not
+  // a lower nutrient target or an exemption from the person's own decision.
+  const eps=world.regionalBalance?1e-10:0;
+  return (ageYears(h,world.tick)??0)>=18&&h.demography.wantsChild&&healthy(h)&&h.subsistence.energyKcal+eps>=req.energyKcal*.95&&h.subsistence.proteinKg+eps>=req.proteinKg&&h.subsistence.fatKg+eps>=req.fatKg&&e.store.seed+e.store.root+e.store.crop+e.store.meat>.2&&
     (!world.regionalDemography||childOutlook(world,h,projection).ready);
 }
 export function conception(world,a,b,emit,view=()=>undefined){
@@ -134,7 +137,7 @@ export function updateDemography(world,emit){
     const position=birthPosition(world,h,.08);if(!position)continue;
     const id='human:'+p.nextHumanId++,role=nextRandom(world)<.5?'gestational':'sperm';
     const child={id,name:'Human '+id.split(':')[1],clanId:h.clanId,...(world.valleys?{valley:h.valley}:{}),position,radiusM:.08,target:null,needs:initialNeeds(id),
-      biology:{...initialBiology(),ageAtStartYears:0,ageReferenceTick:world.tick,...(world.regionalBiology?{nutrition:initialNutrition()}:{})},subsistence:initialSubsistence(world.regionalAgriculture),...(world.regionalAdaptation?{adaptation:initialAdaptation(day)}:{}),...(world.regionalDisease?{immuneHistory:initialImmuneHistory()}:{}),...(world.regionalKnowledge?{learning:initialLearning(day,world.regionalLearning)}:{}),...(world.regionalDemography?{outlook:initialOutlook(world.seed,id,world.regionalLearning)}:{}),...(world.regionalPsychology?{mind:initialMind(world.regionalCulture)}:{}),...(world.regionalAdvice?{advice:initialAdvice(world.seed,id)}:{}),
+      biology:{...initialBiology(),ageAtStartYears:0,ageReferenceTick:world.tick,...(world.regionalBiology?{nutrition:initialNutrition()}:{}),...(world.regionalBalance?{nutritionRemainder:initialNutritionRemainder()}:{})},subsistence:initialSubsistence(world.regionalAgriculture),...(world.regionalAdaptation?{adaptation:initialAdaptation(day)}:{}),...(world.regionalDisease?{immuneHistory:initialImmuneHistory()}:{}),...(world.regionalKnowledge?{learning:initialLearning(day,world.regionalLearning)}:{}),...(world.regionalDemography?{outlook:initialOutlook(world.seed,id,world.regionalLearning)}:{}),...(world.regionalPsychology?{mind:initialMind(world.regionalCulture)}:{}),...(world.regionalAdvice?{advice:initialAdvice(world.seed,id)}:{}),
       demography:{...initialDemography(role,false,[h.id,g.partnerId]),preferenceSet:false}};
     world.humans.push(child);p.births++;bornTo(world,child,[h,world.humans.find(o=>o.id===g.partnerId)].filter(Boolean));h.demography.pregnancy=null;h.demography.lastBirthDay=day;
     emit(world,'human.born',{entityId:id});

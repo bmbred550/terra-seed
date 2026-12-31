@@ -106,3 +106,8 @@ Done: the player as an assistant ([PHASE_I_ADVICE.md](PHASE_I_ADVICE.md)). Next:
 ## v0.7.1 — consolidation implemented
 
 [Consolidation notes](V071_CONSOLIDATION.md): confirmed edge cases, sparse caregiving safeguards, advice scaling and cross-agent handover. Next proposed gate: review demographic/ecological balance and explicit migration travel time before expanding Phase I collective decision-making. No numerical retuning or government feature is authorized by this patch.
+
+
+## v0.7.2 — balance foundation audit
+
+[Evidence and contract](V072_BALANCE_AUDIT.md). Corrected nutrition damage rounding, meal equality and arrival-day household travel. Diagnostic monthly snapshots distinguish observed shortages, individual expected food security and available adult peers. Next: scoped paid multi-camp contact and movement opportunities (including across empty neighbouring ground), then validate remembered sustainable food returns and household projections before institutional expansion. No forced pairings, nutrient creation, population quotas or automatic transfer of truth across camps.
