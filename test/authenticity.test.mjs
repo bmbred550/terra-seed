@@ -32,7 +32,9 @@ test('portable arithmetic gives the same bits on every engine and stays within a
   assert.deepEqual([D.pow(0,2),D.pow(3,0),D.pow(4,.5),D.pow(1.5,2)],[0,1,2,2.25]);assert.throws(()=>D.pow(-1,.5));assert.throws(()=>D.pow(NaN,1));
 });
 test('a G2 world reaches the recorded state, whatever the runtime',()=>{
-  assert.equal(digest(base),GOLDEN_WORLD);
+  // Phase H added three fields that say nothing for a G2 world; the rest is as recorded in v0.4.12.
+  const then=JSON.parse(base);assert.equal(then.regionalPsychology,false);assert.equal(then.minds,null);delete then.regionalPsychology;delete then.minds;then.schemaVersion=18;
+  assert.equal(digest(JSON.stringify(then)),GOLDEN_WORLD);
 });
 test('household: someone who weaves and teaches is not read as unproductive',()=>{
   const w=world(),people=w.humans.filter(h=>isAlive(h)&&ageYears(h,w.tick)>=18),[a,b]=people;

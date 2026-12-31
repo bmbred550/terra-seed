@@ -10,6 +10,7 @@ import {isMember} from './members.mjs';
 import {initialNeeds} from './survival.mjs';
 import {initialOutlook,childOutlook,householdProjection,householdCensus} from './household.mjs';
 import {initialSubsistence,needsFor} from './subsistence.mjs';
+import {MIND_RULES,initialMind,bornTo,mutualConsent,inclination} from './mind.mjs';
 import {tileAtPoint,tileWaypoints,validCenter,tilesWithinDistance} from './grid.mjs';
 const DAY=DAY_TICKS;
 const int=v=>Number.isSafeInteger(v)&&v>=0;
@@ -76,7 +77,7 @@ export function compactHistory(world,retentionDays=30){
   // People kept only as someone's parent need no private working memory. Who they
   // were, when and how they died and what they knew stays; the rest is let go.
   if(world.regionalLearning)for(const h of world.humans)if(!isAlive(h)&&world.tick-h.biology.death.tick>=retentionDays*DAY){
-    h.outlook=initialOutlook(world.seed,h.id,true);const fresh=initialLearning(world.ecology.day,true);h.learning.study=fresh.study;h.learning.field=fresh.field;h.learning.beliefs={};
+    h.outlook=initialOutlook(world.seed,h.id,true);const fresh=initialLearning(world.ecology.day,true);h.learning.study=fresh.study;h.learning.field=fresh.field;h.learning.beliefs={};if(world.regionalPsychology)h.mind=initialMind();
   }
   const retained=new Set(world.humans.map(h=>h.id));
   for(const h of world.humans)if(!isAlive(h))h.demography.parentIds=h.demography.parentIds.filter(id=>retained.has(id));
@@ -98,10 +99,12 @@ export function willing(world,h,projection){
     (!world.regionalDemography||childOutlook(world,h,projection).ready);
 }
 export function conception(world,a,b,emit,view=()=>undefined){
-  if(!world.population.enabledReproduction||!isMember(world,a)||!isMember(world,b)||a.demography.lastAttemptDay===world.ecology.day||!reproductiveAbility(world,a,b)||!willing(world,a,view(a))||!willing(world,b,view(b)))return {ok:false,reason:'Eligibility or independent willingness not satisfied'};
+  if(!world.population.enabledReproduction||!isMember(world,a)||!isMember(world,b)||a.demography.lastAttemptDay===world.ecology.day||!reproductiveAbility(world,a,b)||!willing(world,a,view(a))||!willing(world,b,view(b))||world.regionalPsychology&&!mutualConsent(world,a,b))return {ok:false,reason:'Eligibility or independent willingness not satisfied'};
   // Abstract probability per offered daily attempt, not a medical estimate.
   a.demography.lastAttemptDay=world.ecology.day;
-  if(nextRandom(world)>=.012)return {ok:true,conceived:false};
+  // Up to G2 that is the average over ordinary days. In Phase H the days when both
+  // said yes are known, so each counts as measured for one encounter.
+  if(nextRandom(world)>=(world.regionalPsychology?MIND_RULES.conceptionPerEncounter:.012))return {ok:true,conceived:false};
   const day=world.ecology.day;a.demography.pregnancy={partnerId:b.id,conceivedDay:day,dueDay:day+GESTATION_DAYS};
   world.population.conceptions++;emit(world,'population.conceived',{entityId:a.id});return {ok:true,conceived:true};
 }
@@ -124,9 +127,9 @@ export function updateDemography(world,emit){
     const position=birthPosition(world,h,.08);if(!position)continue;
     const id='human:'+p.nextHumanId++,role=nextRandom(world)<.5?'gestational':'sperm';
     const child={id,name:'Human '+id.split(':')[1],clanId:h.clanId,...(world.valleys?{valley:h.valley}:{}),position,radiusM:.08,target:null,needs:initialNeeds(id),
-      biology:{...initialBiology(),ageAtStartYears:0,ageReferenceTick:world.tick,...(world.regionalBiology?{nutrition:initialNutrition()}:{})},subsistence:initialSubsistence(world.regionalAgriculture),...(world.regionalAdaptation?{adaptation:initialAdaptation(day)}:{}),...(world.regionalDisease?{immuneHistory:initialImmuneHistory()}:{}),...(world.regionalKnowledge?{learning:initialLearning(day,world.regionalLearning)}:{}),...(world.regionalDemography?{outlook:initialOutlook(world.seed,id,world.regionalLearning)}:{}),
+      biology:{...initialBiology(),ageAtStartYears:0,ageReferenceTick:world.tick,...(world.regionalBiology?{nutrition:initialNutrition()}:{})},subsistence:initialSubsistence(world.regionalAgriculture),...(world.regionalAdaptation?{adaptation:initialAdaptation(day)}:{}),...(world.regionalDisease?{immuneHistory:initialImmuneHistory()}:{}),...(world.regionalKnowledge?{learning:initialLearning(day,world.regionalLearning)}:{}),...(world.regionalDemography?{outlook:initialOutlook(world.seed,id,world.regionalLearning)}:{}),...(world.regionalPsychology?{mind:initialMind()}:{}),
       demography:{...initialDemography(role,false,[h.id,g.partnerId]),preferenceSet:false}};
-    world.humans.push(child);p.births++;h.demography.pregnancy=null;h.demography.lastBirthDay=day;
+    world.humans.push(child);p.births++;bornTo(world,child,[h,world.humans.find(o=>o.id===g.partnerId)].filter(Boolean));h.demography.pregnancy=null;h.demography.lastBirthDay=day;
     emit(world,'human.born',{entityId:id});
   }
   for(const h of people)if(!h.demography.preferenceSet&&(ageYears(h,world.tick)??0)>=18){
@@ -142,7 +145,9 @@ export function updateDemography(world,emit){
   };
   for(const a of people){
     if(a.demography.role!=='gestational'||a.demography.pregnancy||!willing(world,a,view(a)))continue;
-    const b=index.near(a.position,1).find(b=>reproductiveAbility(world,a,b)&&willing(world,b,view(b)));
+    const able=index.near(a.position,1).filter(b=>reproductiveAbility(world,a,b)&&willing(world,b,view(b)));
+    // Phase H: she turns to whoever she is most drawn to; both then answer for themselves.
+    const b=world.regionalPsychology?able.map(b=>({b,i:inclination(world,a,b)})).filter(o=>o.i>0).sort((x,y)=>y.i-x.i||(x.b.id<y.b.id?-1:1))[0]?.b:able[0];
     // Expected births belong to one clan; other clans' views are unchanged.
     if(b&&conception(world,a,b,emit,view).conceived)projections.delete(a.clanId);
   }

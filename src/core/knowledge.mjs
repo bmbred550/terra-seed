@@ -5,6 +5,7 @@ import {updateCraftTrials,tryCraftExperiments} from './craft.mjs';
 import {LEARNABLE_METHODS,LEARNING_RULES as R,EXPERIMENTS,runningExperiment,methodsIn,knowsMethod,effectiveSkillHours,canTeach,methodInterest,learningView,lessonGapDays,studyReady,teachingClarity,beliefIn,changeBelief,knowledgeCensus,recordKnowledgeHistory} from './knowledge-state.mjs';
 import {beginCultivationTrial,observeCultivationTrial,harvestCultivationTrial,weaveStorageTrial,localExperimenter,actualLearningActor} from './agriculture.mjs';
 import {workCapacity,travelToCamp,needsFor} from './subsistence.mjs';
+import {refuses,taught,withdrawn} from './mind.mjs';
 import {isSymptomatic} from './disease-state.mjs';
 import {FOOD_TYPES} from './ecology.mjs';
 
@@ -23,7 +24,7 @@ export function teachMethod(world,teacher,learner,id){
   const day=world.ecology.day;
   if(teacher.learning.lastLessonDay===day||learner.learning.lastLessonDay===day)return false;
   const t=travelToCamp(world,teacher),l=travelToCamp(world,learner),m=learner.learning.methods[id];
-  if(world.regionalLearning&&!learningView(world,learner,id).willing)return false;
+  if(world.regionalLearning&&!learningView(world,learner,id).willing||refuses(world,teacher,learner)||refuses(world,learner,teacher))return false;
   // G2: some people explain better, and teaching itself has to be learned. The
   // hours paid and what they were worth are kept apart.
   const g2=!!world.regionalLearning,clarity=g2?teachingClarity(world,teacher):1,done=g2?m.lessonProgress:m.instructionHours,hours=Math.min(R.lessonHours,(R.requiredInstructionHours-done)/clarity);
@@ -39,6 +40,7 @@ export function teachMethod(world,teacher,learner,id){
     // Learners take on part of their teacher's opinion, good or bad.
     if(g2&&EXPERIMENTS[id])changeBelief(world,learner,id,C.beliefFromTeacher*(beliefIn(world,teacher,id)-beliefIn(world,learner,id)));
   }
+  taught(world,teacher,learner,m.learnedDay===day);
   return true;
 }
 function scheduleLessons(world,people){
@@ -80,7 +82,7 @@ function scheduleChosenLessons(world,people,census){
     for(const {h,id,option:o} of wishes){
       while(o.next<o.teachers.length&&!hasTime(o.teachers[o.next]))o.next++;
       if(o.next>=o.teachers.length||!hasTime(h))continue;
-      let i=o.next;while(i<o.teachers.length&&(o.teachers[i]===h||!hasTime(o.teachers[i])))i++;
+      let i=o.next;while(i<o.teachers.length&&(o.teachers[i]===h||!hasTime(o.teachers[i])||refuses(world,h,o.teachers[i])||refuses(world,o.teachers[i],h)))i++;
       const teacher=o.teachers[i];
       if(teacher)teachMethod(world,teacher,h,id);
     }
@@ -109,7 +111,7 @@ export function updateKnowledge(world){
   const stock=Object.entries(e.store).reduce((n,[id,kg])=>n+kg*FOOD_TYPES[id].kcal,0);
   if(stock<dailyDemand)return;
   // In G2 the person most drawn to the work tries first, not the lowest identity.
-  const keen=id=>world.regionalLearning?people.filter(h=>studyReady(world,h,id)).map(h=>({h,i:methodInterest(world,h,id)})).sort((a,b)=>b.i-a.i||sortPeople(a.h,b.h)).map(a=>a.h):people;
+  const keen=id=>world.regionalLearning?people.filter(h=>studyReady(world,h,id)&&!withdrawn(world,h)).map(h=>({h,i:methodInterest(world,h,id)})).sort((a,b)=>b.i-a.i||sortPeople(a.h,b.h)).map(a=>a.h):people;
   // One locally observable crop trial; no independent undiscovered acreage.
   if(!k.trial&&!people.some(h=>knowsMethod(world,h,'cultivation')||h.learning.methods.cultivation.learnedDay===day)){
     for(const h of keen('cultivation')){if(beginCultivationTrial(world,h))break;}

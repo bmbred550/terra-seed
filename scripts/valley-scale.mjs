@@ -6,7 +6,7 @@ import {createLivingWorld,advanceDays,serialize,deserialize} from '../src/core/w
 import {isAlive} from '../src/core/biology.mjs';
 import {initialPopulation} from '../src/core/population.mjs';
 import {initialEpidemiology} from '../src/core/disease.mjs';
-const options={refined:true,regionalBiology:true,regionalAdaptation:true,regionalDisease:true,regionalAgriculture:true,regionalKnowledge:true,regionalEcologyRefinement:true,regionalDemography:true,regionalLearning:true,community:true,lifeEvents:false};
+const options={refined:true,regionalBiology:true,regionalAdaptation:true,regionalDisease:true,regionalAgriculture:true,regionalKnowledge:true,regionalEcologyRefinement:true,regionalDemography:true,regionalLearning:true,community:true,regionalPsychology:!process.argv.includes('--without-psychology'),lifeEvents:false};
 const base=createLivingWorld({...options,sensitivity:{valleys:false}});for(let y=0;y<4;y++)advanceDays(base,365);
 function spread(camps){
   const w=structuredClone(base),size=base.humans.length,day=w.ecology.day;w.sensitivity=null;w.population.enabledReproduction=true;
@@ -16,14 +16,14 @@ function spread(camps){
     for(const k of ['trial','sowingTrial','pitTrial','tendingTrial'])if(knowledge[k])knowledge[k].actorId=id(knowledge[k].actorId);
     const river=base.cells.find(x=>x.river);
     w.valleys.list.push({n:c,firstSeenDay:day,foundedDay:day,source:structuredClone({river:river.river,supplies:river.supplies}),ecology:structuredClone(base.ecology),agriculture:structuredClone(base.agriculture),knowledge});
-    for(const h of base.humans){const x=structuredClone(h);x.id=x.name=id(h.id);x.valley=c;for(const m of Object.values(x.learning.methods))m.teacherId=id(m.teacherId);w.humans.push(x);}
+    for(const h of base.humans){const x=structuredClone(h);x.id=x.name=id(h.id);x.valley=c;if(x.mind){x.mind.ties=Object.fromEntries(Object.entries(x.mind.ties).map(([k,t])=>[id(k),{...t,at:c}]));for(const f of Object.values(x.mind.causes))f.id=id(f.id);}for(const m of Object.values(x.learning.methods))m.teacherId=id(m.teacherId);w.humans.push(x);}
   }
   const p=w.population;w.population={...initialPopulation(w),enabledReproduction:true};w.population.births=0;
   w.epidemiology={...initialEpidemiology(w.seed),day};for(const h of w.humans){h.biology.disease=null;h.immuneHistory.lastContactRecoveryDay=null;}
   return w;
 }
 console.log(JSON.stringify({node:process.version,platform:process.platform,arch:process.arch}));
-for(const camps of process.argv.length>2?process.argv.slice(2).map(Number):[1,11,111,1111]){
+for(const camps of process.argv.slice(2).some(Number)?process.argv.slice(2).map(Number).filter(Boolean):[1,11,111,1111]){
   const w=spread(camps),people=w.humans.length;advanceDays(w,1);
   const a=performance.now(),days=5;advanceDays(w,days);const dayMs=(performance.now()-a)/days,json=serialize(w);deserialize(json);
   console.log(JSON.stringify({camps,people,living:w.humans.filter(isAlive).length,valleys:w.valleys.list.length+1,dayMs:+dayMs.toFixed(1),usPerPersonDay:Math.round(1000*dayMs/people),saveKB:Math.round(json.length/1024)}));
