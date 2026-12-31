@@ -143,3 +143,8 @@ Schema v21. With `regionalAdvice` each person has `advice` (`trust`, `plans`, `l
 ## Consolidation — v0.7.1
 
 Schema v22 adds sparse per-person `mind.raisedWith` safeguarding facts in psychology-enabled worlds. These are independent of bounded, mutable emotional ties and are pruned when either endpoint is no longer alive during population compaction. The v21 migration recovers surviving raised flags only. Advice responses inspect known ties in the original answer order, preserving deterministic arithmetic. Departure revalidates the complete household and adult physical readiness in the source valley before changing stocks or positions. See [consolidation](V071_CONSOLIDATION.md).
+
+
+## Balance foundation audit — v0.7.2
+
+Schema v23 introduces `regionalBalance` independently of advice, only atop regional learning. Each affected human has integer micro-health-point remainders for water, energy and combined malnutrition, preserving integer health and deterministic persistence. Old saves get `regionalBalance:false` with no new per-person fields. Arrival-day journeys return an ephemeral ID→hours map from the validated departure handler into subsistence before water/care/work; it is consumed in the same atomic daily boundary and not persisted. The day still abstracts the route itself. The read-only diagnostic runner samples opportunities monthly and checks conservation. See [audit](V072_BALANCE_AUDIT.md).

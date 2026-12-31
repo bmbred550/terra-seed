@@ -1,6 +1,10 @@
 # Current status
 
-## v0.7.1 — current maintenance release
+## v0.7.2 — current balance foundation audit
+
+Schema v23, explicit `regionalBalance` mode (new normal browser worlds), preserving old saved-world rules. Fractional nutrition damage is carried without daily upward rounding, conception meal checks use the existing numerical tolerance, and a migrating household pays one-way arrival-day travel time. 269 Node tests pass, and paired trials diagnose land expectations and separation of eligible adults. No rate changes or guaranteed growth. See [v0.7.2 evidence and limitations](V072_BALANCE_AUDIT.md).
+
+## v0.7.1 — maintenance release
 
 Schema v22. Confirmed advice, reconciliation, teaching and departure bugs fixed; caregiving exclusions survive tie eviction; camp-wide advice looks only at known ties. All 263 Node tests pass, including earlier deterministic replay checks. No balance rates changed. See [consolidation evidence and open limits](V071_CONSOLIDATION.md). Earlier entries below are historical.
 

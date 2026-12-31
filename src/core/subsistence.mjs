@@ -335,7 +335,7 @@ function waterForDay(world,people,requirements){
   const source=world.cells.find(c=>c.river);
   if(!source)return;
   if(world.ecology.hydrology){
-    const eligible=people.filter(h=>!h.target&&travelToCamp(world,h)+.10<=WORK_H+1e-9);
+    const eligible=people.filter(h=>!h.target&&h.subsistence.travelHours+travelToCamp(world,h)+.10<=WORK_H+1e-9);
     const demand=eligible.reduce((n,h)=>n+requirements.get(h.id).waterL,0);
     const fraction=demand?Math.min(1,waterAvailableAtCamp(world.ecology)/demand):0;
     for(const h of eligible){h.subsistence.waterL=drinkFromWatershed(world,requirements.get(h.id).waterL*fraction);h.subsistence.travelHours+=travelToCamp(world,h)+.10;}
@@ -354,10 +354,10 @@ function waterForDay(world,people,requirements){
   const overflow=Math.max(0,available-river.capacityL);river.inflowL+=inflow;river.outflowL+=overflow;
   source.supplies.drinkingWaterL=available-overflow;
 }
-export function dailySubsistence(world,emit,beforeGather=()=>{}){
+export function dailySubsistence(world,emit,beforeGather=()=>{},journeys){
   if(!world.regionalAgriculture)prepareDependants(world);
   const e=world.ecology,people=sorted(world),requirements=new Map(people.map(h=>[h.id,needsFor(h,world.tick)]));
-  for(const h of people)Object.assign(h.subsistence,{workHours:0,travelHours:0,energyKcal:0,proteinKg:0,fatKg:0,waterL:0,lastPatchId:null,...(world.regionalAgriculture?{careHours:0}:{})});
+  for(const h of people)Object.assign(h.subsistence,{workHours:0,travelHours:journeys?.get(h.id)??0,energyKcal:0,proteinKg:0,fatKg:0,waterL:0,lastPatchId:null,...(world.regionalAgriculture?{careHours:0}:{})});
   waterForDay(world,people,requirements);
   allocateCare(world,people,h=>world.regionalDemography?careCapacity(world,h):physicalWorkCapacity(world,h),travelToCamp,h=>physicalWorkCapacity(world,h));
   beforeGather();

@@ -1,5 +1,7 @@
 # Phase F — household demography (v0.4.8)
 
+v0.7.2: paired monthly diagnostics distinguish households’ expected security from actual food availability and local adult opportunities. New balance worlds also use the existing meal numerical tolerance for willingness. No change to consent or fertility rates. See [audit](V072_BALANCE_AUDIT.md).
+
 Schema v15 adds `regionalDemography`, an explicit mode atop the v0.4.7 refinement. New browser worlds use it. v14 and earlier saves migrate with the flag off and keep their own rules; "Refined ecology (v0.4.7 rules)" stays selectable. All parameters (`HOUSEHOLD_RULES` in `src/core/household.mjs`) are illustrative and provisional, not calibrated human data.
 
 Owner direction: population growth should emerge from circumstances, not from an arbitrary ceiling. No rule reads a target, quota or head-count limit. A test accepts a 60-person household under the same rules when its hands and land suffice.

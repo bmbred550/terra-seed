@@ -234,7 +234,7 @@ function forgetPlace(world,n,first){
 /** Morning after the decision: the party walks over with what it can carry. Food is
  * taken from the old store and put in the new one, kilogram for kilogram. */
 export function setOut(world,emit){
-  const s=world.valleys,moves=s.moving;s.moving=[];
+  const s=world.valleys,moves=s.moving,journeys=new Map();s.moving=[];
   for(const m of moves){
     const party=m.ids.map(id=>world.humans.find(h=>h.id===id)).filter(h=>h&&isAlive(h)&&h.valley===m.from),adults=party.filter(h=>age(world,h)>=18);
     if(!adults.length||!m.ids.every(id=>party.some(h=>h.id===id)))continue; // someone died overnight: they stay and think again
@@ -255,6 +255,7 @@ export function setOut(world,emit){
     const stock=Object.values(from.store).reduce((a,b)=>a+b,0),take=Math.min(R.carryKg*adults.length,stock*party.length/left.length,storeRoom(to));
     if(stock>0&&take>0){for(const k of Object.keys(from.store)){const kg=from.store[k]*take/stock;from.store[k]=Math.max(0,from.store[k]-kg);to.store[k]+=kg;from.ledger.departedKg+=kg;to.ledger.arrivedKg+=kg;}}
     party.forEach((h,i)=>{
+      if(world.regionalBalance)journeys.set(h.id,tripHours/2);
       h.valley=m.to;h.position={...places[i]};h.target=null;h.subsistence.lastPatchId=null;
       h.outlook.land={elapsed:0,visits:0,sum:0,last:null,trend:null};h.outlook.crop={today:0,now:0,last:0,previous:0}; // the old field stays behind
     });
@@ -265,6 +266,7 @@ export function setOut(world,emit){
     (s.news[m.from]??={})[m.to]={day,plantsM2:s.news[m.from]?.[m.to]?.plantsM2??0,people:people(world,m.to)};
     s.moves+=party.length;emit(world,founded?'camp.founded':'camp.joined',{valley:m.to,from:m.from,people:party.length});
   }
+  return journeys;
 }
 /** Remember climate changes, so land reached later has had the same weather. */
 export function noteClimate(world){

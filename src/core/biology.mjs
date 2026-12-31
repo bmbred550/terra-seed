@@ -10,7 +10,7 @@ const DEPRIVATION_CAUSES=Object.freeze({food:'starvation',water:'dehydration',en
 const causes=['disease','ageing','malnutrition',...Object.values(DEPRIVATION_CAUSES),...EXTERNAL_CAUSES.map(c=>'external:'+c)];
 export const initialBiology=()=>({health:100,status:'alive',deprivationMinutes:{food:0,water:0,energy:0},death:null,ageAtStartYears:null,ageReferenceTick:null,disease:null});
 export const isAlive=h=>h?.biology?.status==='alive';
-export function validBiology(b,tick,regionalBiology=false,regionalDisease=false){
+export function validBiology(b,tick,regionalBiology=false,regionalDisease=false,regionalBalance=false){
   if(!b||!Number.isInteger(b.health)||b.health<0||b.health>100||!b.deprivationMinutes)return false;
   for(const [key,rule] of Object.entries(BIOLOGY_RULES)){
     const n=b.deprivationMinutes[key];if(!Number.isInteger(n)||n<0||n>rule.graceMinutes)return false;
@@ -19,6 +19,7 @@ export function validBiology(b,tick,regionalBiology=false,regionalDisease=false)
   else if(!Number.isFinite(b.ageAtStartYears)||b.ageAtStartYears<0||b.ageAtStartYears>150||!Number.isSafeInteger(b.ageReferenceTick)||b.ageReferenceTick<0||b.ageReferenceTick>tick)return false;
   if(!validDisease(b.disease,Math.floor(tick/(240*60*24)),regionalDisease,b.status==='alive'))return false;
   if(regionalBiology?!validNutrition(b.nutrition):b.nutrition!==undefined)return false;
+  if(regionalBalance?!validNutritionRemainder(b.nutritionRemainder):b.nutritionRemainder!==undefined)return false;
   if(b.status==='alive')return b.health>0&&b.death===null;
   return b.status==='dead'&&b.health===0&&!!b.death&&Number.isSafeInteger(b.death.tick)&&b.death.tick>=0&&b.death.tick<=tick&&causes.includes(b.death.cause);
 }
@@ -78,6 +79,13 @@ export const NUTRITION_RULES=Object.freeze({
   fat:Object.freeze({cap:28,grace:7,recovery:.5,damage:3,adequate:1})
 });
 export const initialNutrition=()=>({water:0,energy:0,protein:0,fat:0});
+// Micro-health-point units let fractional damage cross integer health thresholds
+// deterministically without rounding up every day. Keep causes separate and
+// combine protein/fat once, as in the original model.
+const DAMAGE_UNIT=1000000;
+export const initialNutritionRemainder=()=>({water:0,energy:0,malnutrition:0});
+const validNutritionRemainder=r=>!!r&&Object.keys(r).length===3&&['water','energy','malnutrition'].every(k=>Number.isInteger(r[k])&&r[k]>=0&&r[k]<DAMAGE_UNIT);
+
 export function validNutrition(n){
   return !!n&&Object.keys(n).length===4&&Object.entries(NUTRITION_RULES).every(([k,r])=>Number.isFinite(n[k])&&n[k]>=0&&n[k]<=r.cap);
 }
@@ -93,6 +101,7 @@ export function nutritionCapacity(h){
 export function updateRegionalBiology(world,h,ratios,emit){
   if(!isAlive(h))return;
   if(!world.regionalBiology||!validNutrition(h.biology.nutrition)||
+    (world.regionalBalance&&!validNutritionRemainder(h.biology.nutritionRemainder))||
     !Object.keys(NUTRITION_RULES).every(k=>Number.isFinite(ratios?.[k])&&ratios[k]>=0))throw new Error('Invalid regional biological update');
   const n=h.biology.nutrition,damage={};
   let adequate=true;
@@ -102,11 +111,23 @@ export function updateRegionalBiology(world,h,ratios,emit){
     const meets=ratio+1e-10>=r.adequate;
     adequate&&=meets;
     n[k]=meets?Math.max(0,n[k]-r.recovery):Math.min(r.cap,n[k]+1-ratio);
-    damage[k]=!meets&&n[k]>r.grace?Math.ceil((1-ratio)*r.damage):0;
+    const excess=!meets&&n[k]>r.grace?(1-ratio)*r.damage:0;
+    damage[k]=world.regionalBalance?excess:Math.ceil(excess);
+  }
+  let injury={water:damage.water,energy:damage.energy,malnutrition:Math.max(damage.protein,damage.fat)};
+  if(world.regionalBalance){
+    const pending=h.biology.nutritionRemainder;
+    for(const k of Object.keys(injury)){
+      const units=pending[k]+Math.round(injury[k]*DAMAGE_UNIT);
+      injury[k]=Math.floor(units/DAMAGE_UNIT);pending[k]=units%DAMAGE_UNIT;
+    }
+    // Residual fractional injury is healed when that stress has fully recovered.
+    if(n.water===0)pending.water=0;
+    if(n.energy===0)pending.energy=0;
+    if(n.protein===0&&n.fat===0)pending.malnutrition=0;
   }
   const contributions=[
-    ['dehydration',damage.water],['starvation',damage.energy],
-    ['malnutrition',Math.max(damage.protein,damage.fat)]
+    ['dehydration',injury.water],['starvation',injury.energy],['malnutrition',injury.malnutrition]
   ];
   const sum=contributions.reduce((total,c)=>total+c[1],0);
   if(sum){

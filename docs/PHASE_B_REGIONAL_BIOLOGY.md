@@ -1,5 +1,7 @@
 # Phase B refinement — regional biological survival (v0.4.2)
 
+v0.7.2: new balance worlds retain fractional nutritional damage by cause instead of rounding each day upward. Original intake targets, stress caps, grace, recovery and damage coefficients remain unchanged. Older modes preserve their behavior. See [audit](V072_BALANCE_AUDIT.md).
+
 Scope: refine survival/health (B, H-02/H-04) on top of the watershed ecology. Existing Phase A–I numbering is unchanged. Full disease transmission/adaptation (C/D), psychology (H), institutions (I), new reproduction mechanics and population aggregation are out of scope.
 
 ## Contract
