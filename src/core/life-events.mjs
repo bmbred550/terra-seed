@@ -1,4 +1,5 @@
 /** Illustrative daily risks; not epidemiological or life-expectancy estimates. */
+import {expm1,log1p,pow} from './dmath.mjs';
 import {isAlive,damageHealth,resolveExternalHazard,nutritionCapacity} from './biology.mjs';
 import {isSymptomatic} from './disease-state.mjs';
 import {seasonalIllnessMultiplier} from './adaptation.mjs';
@@ -12,12 +13,12 @@ export function diseaseRisk(age){return .008+Math.max(0,Math.min(1,(age-40)/60))
 export function ageingRisk(age){return Math.max(0,Math.min(1,(age-65)/35))*.003;}
 /** Provisional annual game-event probabilities; convert to the daily scheduler.
  * Not a real-world disease incidence or actuarial mortality model. */
-export const dailyFromAnnual=p=>-Math.expm1(Math.log1p(-p)/365);
+export const dailyFromAnnual=p=>-expm1(log1p(-p)/365);
 export function regionalLifeRisks(age,h,weather=null){
   const ageFactor=Math.max(0,Math.min(1,(age-40)/60));
   return {
     illness:dailyFromAnnual(Math.min(.95,(.40+.40*ageFactor+.15*(1-nutritionCapacity(h)))*seasonalIllnessMultiplier(h,weather))),
-    ageing:dailyFromAnnual(Math.min(.85,.65*Math.pow(Math.max(0,age-60)/50,2))),
+    ageing:dailyFromAnnual(Math.min(.85,.65*pow(Math.max(0,age-60)/50,2))),
     accident:dailyFromAnnual(.04)
   };
 }

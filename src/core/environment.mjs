@@ -1,4 +1,5 @@
 /** Explicit scenario priors based on soil-water concepts, not measured site fits. */
+import {sin} from './dmath.mjs';
 import {geographyFor} from './geography.mjs';
 const SOIL=Object.freeze({
   loam:{sat:450,field:270,wilt:110,drain:.16},
@@ -33,7 +34,7 @@ export function sampledSoil(world,p){
   return Object.fromEntries(Object.entries(totals).map(([k,v])=>[k,v/25]));
 }
 export function refinedWeather(seed,day,climate){
-  const seasonal=Math.sin(2*Math.PI*(day%365-80)/365),year=Math.floor((day-1)/365);
+  const seasonal=sin(2*Math.PI*(day%365-80)/365),year=Math.floor((day-1)/365);
   const yearAnomaly=.80+.40*unit(seed,year,17),wet=unit(seed,day,31)<.45;
   const rainMm=wet?24*climate.rainMmPerHour*(1-.20*seasonal)*yearAnomaly*(.40+1.20*unit(seed,day,32))/.45:0;
   return {temperatureC:climate.temperatureC+10*seasonal+(unit(seed,day,33)-.5)*6,

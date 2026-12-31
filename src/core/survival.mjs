@@ -1,3 +1,4 @@
+import {hypot} from './dmath.mjs';
 import {tileAtPoint,tileDistance,coordinate,tilesWithinDistance} from './grid.mjs';
 import {riverWaterAccessible} from './river.mjs';
 import {isAlive} from './biology.mjs';
@@ -14,7 +15,7 @@ const DEFINITIONS=[
 ];
 const clamp=n=>Math.min(100,Math.max(0,n));
 const finiteRange=(n,lo,hi)=>typeof n==='number'&&Number.isFinite(n)&&n>=lo&&n<=hi;
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const dist=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 const compareId=(a,b)=>a.id<b.id?-1:a.id>b.id?1:0;
 
 export function initialNeeds(id){

@@ -1,5 +1,7 @@
-import {initialLearning,initialKnowledge,validLearning,validKnowledge} from './knowledge-state.mjs';
+import {hypot} from './dmath.mjs';
+import {initialLearning,initialKnowledge,initialCraftCount,EXPERIMENTS,validLearning,validKnowledge} from './knowledge-state.mjs';
 import {updateKnowledge,abandonKnowledgeTrial} from './knowledge.mjs';
+import {updateCrafts} from './craft.mjs';
 /** Canonical SI units: x/z horizontal metres; y up; grass surface y=0. */
 import {SURVIVAL_INTERVAL,initialNeeds,initialSupplies,validNeeds,validSupplies,setIntent,updateSurvival} from './survival.mjs';
 import {TILE_AREA_M2,gridDimensions,tileId,coordinate,validCenter,clearTerrainPath} from './grid.mjs';
@@ -18,7 +20,7 @@ import {configureChannelCell,isStreamCoordinate,isChannelCell} from './hydrology
 import {initialAdaptation,validAdaptation,updateThermalAdaptation} from './adaptation.mjs';
 import {initialImmuneHistory,validImmuneHistory} from './disease-state.mjs';
 import {initialEpidemiology,validEpidemiology,recordDiseaseDeath,seedContactOutbreak,updateDisease} from './disease.mjs';
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 17;
 export const TICK_SECONDS = 0.25;
 export const ECOLOGY_INTERVAL = 240; // one simulated minute
 export const HUMAN_RADIUS_M = 0.135; // symbolic marker, not anatomical scale
@@ -30,7 +32,7 @@ const finite = n => typeof n === 'number' && Number.isFinite(n);
 const pos = p => !!p && finite(p.x) && finite(p.z);
 const integer = n => Number.isSafeInteger(n);
 const inRange = (v,lo,hi) => finite(v) && v >= lo && v <= hi;
-const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
+const distance = (a,b) => hypot(a.x-b.x,a.z-b.z);
 const point = (x,z) => ({x,z});
 const event = (s,type,details={}) => {
   if(type==='human.died'&&s.population){
@@ -57,7 +59,7 @@ export function createWorld({seed=20261230,width=1,length=1,topology='hex',river
   if(river)configureRiver(cells[1]);
   const grid={kind:topology,columns:width,rows:length,tileAreaM2:TILE_AREA_M2};
   const positions=topology==='hex'?[[river?.36:.32,.44],[.75,.44],[.54,.84]]:[[.22,.24],[.76,.24],[.48,.76]];
-  const s={schemaVersion:SCHEMA_VERSION, regionalBiology:false, regionalAdaptation:false, regionalDisease:false, regionalAgriculture:false, regionalKnowledge:false, regionalEcologyRefinement:false, regionalDemography:false, knowledge:null, epidemiology:null, territory:null, ecology:null, population:null, agriculture:null, seed, lifeEvents,rngState:seed, tick:0, nextEventId:1, grid, dimensions:gridDimensions(topology,width,length), climate:{temperatureC:18,rainMmPerHour:0,sunlight:0.75}, cells, humans:positions.map(([x,z],i)=>({id:'human:'+(i+1),name:'Human 0'+(i+1),clanId:'clan:1',position:point(x,z),radiusM:HUMAN_RADIUS_M,target:null})), clans:[{id:'clan:1',name:'First clan'}], events:[]};
+  const s={schemaVersion:SCHEMA_VERSION, regionalBiology:false, regionalAdaptation:false, regionalDisease:false, regionalAgriculture:false, regionalKnowledge:false, regionalEcologyRefinement:false, regionalDemography:false, regionalLearning:false, sensitivity:null, knowledge:null, epidemiology:null, territory:null, ecology:null, population:null, agriculture:null, seed, lifeEvents,rngState:seed, tick:0, nextEventId:1, grid, dimensions:gridDimensions(topology,width,length), climate:{temperatureC:18,rainMmPerHour:0,sunlight:0.75}, cells, humans:positions.map(([x,z],i)=>({id:'human:'+(i+1),name:'Human 0'+(i+1),clanId:'clan:1',position:point(x,z),radiusM:HUMAN_RADIUS_M,target:null})), clans:[{id:'clan:1',name:'First clan'}], events:[]};
   for(const h of s.humans){h.needs=initialNeeds(h.id);h.biology=initialBiology();if(lifeEvents){h.biology.ageAtStartYears=20+(Number(h.id.split(':')[1])-1)*15;h.biology.ageReferenceTick=0;}}
   event(s,'world.created',{seed}); return s;
 }
@@ -67,11 +69,20 @@ export function createEcologyTestWorld({seed=20261230}={}){
   world.territory={...ECOLOGY_TEST_TERRITORY};
   return world;
 }
+/** Trial-only what-ifs, saved with the world so a run can be repeated: tending on
+ * or off, how fast wild plants regrow, and how much food gatherers
+ * leave standing, as a multiple of the usual reserve. Always null in the browser. */
+function validSensitivity(s,regionalLearning){
+  if(s===null)return true;
+  return !!regionalLearning&&!!s&&typeof s==='object'&&Object.keys(s).every(k=>['tending','wildRegrowth','reserve'].includes(k))&&(s.tending===undefined||typeof s.tending==='boolean')&&
+    (s.wildRegrowth===undefined||inRange(s.wildRegrowth,.1,4))&&(s.reserve===undefined||inRange(s.reserve,0,20));
+}
 /** Opt-in regional ecology, biology, adaptation and disease modes; legacy/E0 fixtures retain their semantics. */
-export function createLivingWorld({seed=20261230,lifeEvents=true,reproduction=false,agricultureExperiment=false,refined=false,regionalBiology=false,regionalAdaptation=false,regionalDisease=false,regionalAgriculture=false,regionalKnowledge=false,regionalEcologyRefinement=false,regionalDemography=false,outbreakExperiment=false}={}){
-  if([lifeEvents,reproduction,agricultureExperiment,refined,regionalBiology,regionalAdaptation,regionalDisease,regionalAgriculture,regionalKnowledge,regionalEcologyRefinement,regionalDemography,outbreakExperiment].some(v=>typeof v!=='boolean')||regionalBiology&&!refined||regionalAdaptation&&!regionalBiology||regionalDisease&&!regionalAdaptation||regionalAgriculture&&!regionalDisease||regionalKnowledge&&!regionalAgriculture||regionalEcologyRefinement&&!regionalKnowledge||regionalDemography&&!regionalEcologyRefinement||regionalKnowledge&&agricultureExperiment||outbreakExperiment&&!regionalDisease)throw new RangeError('Invalid scenario options');
-  const world=createEcologyTestWorld({seed});
-  world.lifeEvents=lifeEvents;world.regionalBiology=regionalBiology;world.regionalAdaptation=regionalAdaptation;world.regionalDisease=regionalDisease;world.regionalAgriculture=regionalAgriculture;world.regionalKnowledge=regionalKnowledge;world.regionalEcologyRefinement=regionalEcologyRefinement;world.regionalDemography=regionalDemography;world.knowledge=regionalKnowledge?initialKnowledge():null;
+export function createLivingWorld({seed=20261230,lifeEvents=true,reproduction=false,agricultureExperiment=false,refined=false,regionalBiology=false,regionalAdaptation=false,regionalDisease=false,regionalAgriculture=false,regionalKnowledge=false,regionalEcologyRefinement=false,regionalDemography=false,regionalLearning=false,outbreakExperiment=false,sensitivity=null}={}){
+  if([lifeEvents,reproduction,agricultureExperiment,refined,regionalBiology,regionalAdaptation,regionalDisease,regionalAgriculture,regionalKnowledge,regionalEcologyRefinement,regionalDemography,regionalLearning,outbreakExperiment].some(v=>typeof v!=='boolean')||regionalBiology&&!refined||regionalAdaptation&&!regionalBiology||regionalDisease&&!regionalAdaptation||regionalAgriculture&&!regionalDisease||regionalKnowledge&&!regionalAgriculture||regionalEcologyRefinement&&!regionalKnowledge||regionalDemography&&!regionalEcologyRefinement||regionalLearning&&!regionalDemography||regionalKnowledge&&agricultureExperiment||outbreakExperiment&&!regionalDisease)throw new RangeError('Invalid scenario options');
+  if(!validSensitivity(sensitivity,regionalLearning))throw new RangeError('Invalid sensitivity options');
+  const world=createEcologyTestWorld({seed});world.sensitivity=sensitivity&&{...sensitivity};
+  world.lifeEvents=lifeEvents;world.regionalBiology=regionalBiology;world.regionalAdaptation=regionalAdaptation;world.regionalDisease=regionalDisease;world.regionalAgriculture=regionalAgriculture;world.regionalKnowledge=regionalKnowledge;world.regionalEcologyRefinement=regionalEcologyRefinement;world.regionalDemography=regionalDemography;world.regionalLearning=regionalLearning;world.knowledge=regionalKnowledge?initialKnowledge(regionalLearning):null;
   world.climate.rainMmPerHour=.10;
   // No hidden starter food: this new scenario uses explicit regional plant pools.
   for(const c of world.cells){c.supplies.foodKg=0;if(!c.river)c.supplies.drinkingWaterL=0;}
@@ -86,8 +97,8 @@ export function createLivingWorld({seed=20261230,lifeEvents=true,reproduction=fa
     if(regionalBiology)h.biology.nutrition=initialNutrition();
     if(regionalAdaptation)h.adaptation=initialAdaptation();
     if(regionalDisease)h.immuneHistory=initialImmuneHistory();
-    if(regionalKnowledge)h.learning=initialLearning();
-    if(regionalDemography)h.outlook=initialOutlook(seed,h.id);
+    if(regionalKnowledge)h.learning=initialLearning(0,regionalLearning);
+    if(regionalDemography)h.outlook=initialOutlook(seed,h.id,regionalLearning);
     // Only NEW scenario founders receive explicit demographic roles/preferences.
     h.demography=initialDemography(i===0?'gestational':'sperm',i<2);
   }
@@ -227,7 +238,7 @@ function stepRefined(state,count){
 }
 function livingDay(s){
   const weather=advanceEnvironment(s);
-  dailySubsistence(s,event,()=>{updateKnowledge(s);updateAgriculture(s);});
+  dailySubsistence(s,event,()=>{updateKnowledge(s);updateAgriculture(s);updateCrafts(s);});
   updateDisease(s,event,weather);
   updateLifeEvents(s,event,weather);
   updateThermalAdaptation(s,weather);
@@ -271,6 +282,27 @@ export function expandWorld(s,columns,rows){
 }
 export function snapshot(s){return copy(s);}
 export function serialize(s){return JSON.stringify(s);}
+/** v16 worlds were built on measurements nobody had made. What people know, their
+ * practice and their goods carry over; tests then running are abandoned, since
+ * they hold no observations to finish from. Past real hours were not recorded, so
+ * only what must have been worked or taught is filled in. */
+function migrateFirstLearning(s){
+  if(!s.knowledge||!s.ecology?.farming||!Array.isArray(s.humans))throw new Error('Invalid v16 save');
+  const k=s.knowledge,day=s.ecology.day,fresh=initialKnowledge(true);
+  for(const id of Object.keys(k.craftTrials)){
+    const t=k[EXPERIMENTS[id]],old=k.craftTrials[id];k.craftTrials[id]={...initialCraftCount(),started:old.started,failed:old.failed,abandoned:t?1:0};k[EXPERIMENTS[id]]=null;
+  }
+  delete k.lastSowingFailDay;k.history=fresh.history;
+  for(const [id,x] of Object.entries(k.history))if(k.discoveries[id]>0){x.firstDay=day;if(!s.humans.some(h=>isAlive(h)&&h.learning.methods[id].learnedDay!==null)){x.lostDay=day;x.timesLost=1;}}
+  for(const o of Object.values(s.ecology.observed))o.wildKg=null;
+  delete s.ecology.farming.ordinaryAreaM2;delete s.ecology.farming.ordinaryGrownKg;
+  for(const h of s.humans){
+    const blank=initialLearning(day,true),view=initialOutlook(s.seed,h.id,true);
+    Object.assign(h.learning,{taughtHours:0,field:blank.field,beliefs:{}});
+    for(const m of Object.values(h.learning.methods)){m.lessonProgress=m.instructionHours;m.instructionHours=m.instructionHours/1.25;m.workedHours=m.practiceHours+m.pendingHours;}
+    Object.assign(h.outlook,{seasonKcal:view.seasonKcal,seasonHours:view.seasonHours,crop:view.crop,load:0});
+  }
+}
 /** Strict save boundary. Add explicit migrations when the schema changes. */
 export function deserialize(json){
   const s=JSON.parse(json);
@@ -308,7 +340,12 @@ export function deserialize(json){
   if(s?.schemaVersion===12){s.regionalKnowledge=false;s.knowledge=null;s.schemaVersion=13;}
   if(s?.schemaVersion===13){s.regionalEcologyRefinement=false;s.schemaVersion=14;}
   if(s?.schemaVersion===14){s.regionalDemography=false;s.schemaVersion=15;}
-  if(!s||s.schemaVersion!==SCHEMA_VERSION||typeof s.regionalDemography!=='boolean'||s.regionalDemography&&!s.regionalEcologyRefinement||typeof s.regionalEcologyRefinement!=='boolean'||s.regionalEcologyRefinement&&!s.regionalKnowledge||typeof s.regionalKnowledge!=='boolean'||s.regionalKnowledge&&!s.regionalAgriculture||typeof s.regionalAgriculture!=='boolean'||s.regionalAgriculture&&!s.regionalDisease||typeof s.regionalDisease!=='boolean'||s.regionalDisease&&!s.regionalAdaptation||typeof s.regionalAdaptation!=='boolean'||s.regionalAdaptation&&!s.regionalBiology||typeof s.regionalBiology!=='boolean'||s.regionalBiology&&!s.ecology?.hydrology||typeof s.lifeEvents!=='boolean'||!integer(s.rngState)||s.rngState<0||s.rngState>0xffffffff)throw new Error('Unsupported world schema');
+  if(s?.schemaVersion===15){s.regionalLearning=false;s.schemaVersion=16;}
+  if(s?.schemaVersion===16){
+    if(s.regionalLearning)migrateFirstLearning(s);
+    s.sensitivity=null;s.schemaVersion=17;
+  }
+  if(!s||s.schemaVersion!==SCHEMA_VERSION||!validSensitivity(s.sensitivity,s.regionalLearning)||typeof s.regionalLearning!=='boolean'||s.regionalLearning&&!s.regionalDemography||typeof s.regionalDemography!=='boolean'||s.regionalDemography&&!s.regionalEcologyRefinement||typeof s.regionalEcologyRefinement!=='boolean'||s.regionalEcologyRefinement&&!s.regionalKnowledge||typeof s.regionalKnowledge!=='boolean'||s.regionalKnowledge&&!s.regionalAgriculture||typeof s.regionalAgriculture!=='boolean'||s.regionalAgriculture&&!s.regionalDisease||typeof s.regionalDisease!=='boolean'||s.regionalDisease&&!s.regionalAdaptation||typeof s.regionalAdaptation!=='boolean'||s.regionalAdaptation&&!s.regionalBiology||typeof s.regionalBiology!=='boolean'||s.regionalBiology&&!s.ecology?.hydrology||typeof s.lifeEvents!=='boolean'||!integer(s.rngState)||s.rngState<0||s.rngState>0xffffffff)throw new Error('Unsupported world schema');
   const d=s.dimensions,g=s.grid;
   if(!g||!['hex','square'].includes(g.kind)||!integer(g.columns)||!integer(g.rows)||g.columns<1||g.rows<1||g.columns*g.rows>MAX_DENSE_CELLS||g.tileAreaM2!==TILE_AREA_M2)throw new Error('Invalid grid');
   if(!validTerritory(s.territory,g))throw new Error('Invalid territory');

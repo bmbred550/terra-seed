@@ -1,0 +1,55 @@
+/** v0.4.10 paired sensitivity trials: how much each result leans on tending, plant
+ * regrowth, harvesting, weather and who the founders were. Bad outcomes are
+ * reported like good ones; nothing is tuned from here.
+ * Usage: node scripts/sensitivity-trials.mjs [group] [seed] [years]
+ * One JSON line per run. Groups run in this process; start several for speed. */
+import {createLivingWorld,advanceDays,serialize,deserialize} from '../src/core/world.mjs';
+import {ecologyBalance} from '../src/core/ecology.mjs';
+import {methodOverview} from '../src/core/knowledge-state.mjs';
+import {isAlive} from '../src/core/biology.mjs';
+import {ageYears} from '../src/core/life-events.mjs';
+import {addFounders} from './founders-fixture.mjs';
+const options={refined:true,regionalBiology:true,regionalAdaptation:true,regionalDisease:true,regionalAgriculture:true,regionalKnowledge:true,regionalEcologyRefinement:true,regionalDemography:true,lifeEvents:true,reproduction:true};
+const NINE=[19,22,24,27,30,33];
+/** dry: [first year, years, share of normal rain]; climate: fixed offsets. */
+export function run(label,seed,years,{founders=NINE,sensitivity=null,learning=true,dry=null,climate={}}={}){
+  const w=createLivingWorld({...options,regionalLearning:learning,seed,sensitivity});
+  if(founders.length)addFounders(w,founders);
+  Object.assign(w.climate,climate);
+  const rain=w.climate.rainMmPerHour,first=new Set(w.humans.map(h=>h.id)),third=new Set(),living=[],startStock={},e0=w.ecology;
+  for(const k of ['wildKg','seedKg','rootKg','soilNkg'])startStock[k]=e0.patches.reduce((n,p)=>n+p[k],0);
+  let extinct=null,lowSeed=Infinity;
+  for(let y=1;y<=years;y++){
+    w.climate.rainMmPerHour=dry&&y>=dry[0]&&y<dry[0]+dry[1]?rain*dry[2]:rain;
+    advanceDays(w,365);deserialize(serialize(w)); // every year must save and load
+    for(const h of w.humans)if(h.demography.parentIds.length&&!h.demography.parentIds.some(id=>first.has(id)))third.add(h.id);
+    const known=w.ecology.patches.filter(p=>w.ecology.knownPatches.includes(p.id));
+    lowSeed=Math.min(lowSeed,known.reduce((n,p)=>n+p.seedKg,0)/known.reduce((n,p)=>n+p.landM2,0));
+    living.push(w.humans.filter(isAlive).length);
+    if(!living.at(-1)){extinct=y;break;}
+  }
+  const e=w.ecology,m=e.metrics,p=w.population,balance=ecologyBalance(e);
+  if(Math.abs(balance.dryKg)>.005||Math.abs(balance.nitrogenKg)>.005||Math.abs(balance.waterL)>.05)throw Error('Conservation residual '+JSON.stringify(balance));
+  const round=(v,d=2)=>+v.toFixed(d),ages=w.humans.filter(isAlive).map(h=>Math.round(ageYears(h,w.tick))).sort((a,b)=>a-b);
+  const out={label,seed,years,learning,founders:first.size,sensitivity,dry,climate:Object.keys(climate).length?climate:undefined,extinct,living:living.at(-1),peak:Math.max(...living),every10:living.filter((_,i)=>i%10===9),births:p.births,grandchildren:third.size,deaths:p.deathsByCause,ages,
+    shortDays:{food:m.shortfallDays,protein:m.proteinShortfallDays,fat:m.fatShortfallDays,water:m.waterShortfallDays,persons:m.personDays},
+    cropKgHa:e.farming.completedAreaM2?Math.round(e.farming.completedHarvestKg/e.farming.completedAreaM2*1e4):null,spoiledShare:round(e.ledger.spoiledKg/Math.max(1,e.ledger.harvestedKg),3),
+    stockVsStart:Object.fromEntries(Object.entries(startStock).map(([k,v])=>[k,round(e.patches.reduce((n,p)=>n+p[k],0)/v)])),leanestKnownSeedGm2:round(lowSeed*1000,3),
+    methods:Object.fromEntries(methodOverview(w).map(r=>[r.id,[r.holders,r.practitioners,r.teachers]])),tests:w.knowledge.craftTrials,history:w.knowledge.history,balance};
+  console.log(JSON.stringify(out));return out;
+}
+const GROUPS={
+  tending:(s,y)=>{for(const tending of [true,false])run('tending '+(tending?'allowed':'impossible'),s,y,{sensitivity:{tending}});},
+  regrowth:(s,y)=>{for(const wildRegrowth of [.5,.75,1.5])run('wild regrowth x'+wildRegrowth,s,y,{sensitivity:{wildRegrowth}});},
+  'regrowth-untended':(s,y)=>{for(const wildRegrowth of [.5,.75,1.5])run('wild regrowth x'+wildRegrowth+', no tending',s,y,{sensitivity:{wildRegrowth,tending:false}});},
+  harvest:(s,y)=>{for(const reserve of [0,3,6])run('leaves '+reserve+'x the usual food standing',s,y,{sensitivity:{reserve}});},
+  drought:(s,y)=>{run('three years at half rain from year 10',s,y,{dry:[10,3,.5]});run('two years at a quarter of the rain from year 10',s,y,{dry:[10,2,.25]});},
+  climate:(s,y)=>{run('always 30% drier',s,y,{climate:{rainMmPerHour:.07}});run('4 C colder',s,y,{climate:{temperatureC:14}});run('4 C warmer',s,y,{climate:{temperatureC:22}});},
+  cohorts:(s,y)=>{run('six founders',s,y,{founders:[21,24,27]});run('fifteen founders',s,y,{founders:[18,19,20,22,23,24,26,27,29,30,32,34]});run('nine older founders',s,y,{founders:[34,37,40,42,44,46]});run('nine young founders',s,y,{founders:[18,18,19,19,20,20]});},
+  phasef:(s,y)=>run('Phase F rules',s,y,{learning:false}),
+  three:(s,y)=>run('default three founders',s,y,{founders:[]})
+};
+const [group,only,years]=process.argv.slice(2);
+if(group&&!GROUPS[group])throw Error('Unknown group '+group+'. Known: '+Object.keys(GROUPS).join(', '));
+console.log(JSON.stringify({runtime:{node:process.version,v8:process.versions.v8,platform:process.platform,arch:process.arch}}));
+for(const g of group?[group]:Object.keys(GROUPS))for(const s of only?[Number(only)]:[1,2,20261230])GROUPS[g](s,Number(years??60));

@@ -66,3 +66,11 @@ Schema v14 and opt-in E refinement atop G1: mixed paid gathering, routine seed r
 ## v0.4.8 — Phase F household demography
 
 Schema v15 opts into individual food expectations, voluntary birth spacing, shared childcare, age-dependent work and household cover for illness and shortage. Nine 30-year growing seeds have no starvation deaths, where v0.4.7 rules starved by year 14 in all three paired seeds. No trial produced a third generation, so multigenerational sustainability remains open. **164 tests pass**; earlier trial results unchanged. First recorded Chromium check: 60 fps with software WebGL in the default world; no real GPU, phone hardware or large population measured. See [PHASE_F_DEMOGRAPHY.md](PHASE_F_DEMOGRAPHY.md).
+
+## v0.4.9 — Phase G2 skills and knowledge
+
+Schema v16 opts into five methods with prerequisites and real experiments, wearing storage goods, personal interest, better lessons and a shared knowledge panel. Nine-founder 60-year trials reach grandchildren in all three seeds with no starvation; Phase F had none. Saves of worlds older than about 44 years now load. **182 tests pass**; earlier trial results checked unchanged. Checked in Chromium at desktop and phone width with software WebGL. See [PHASE_G2_LEARNING.md](PHASE_G2_LEARNING.md) for limits.
+
+## v0.4.10 — Phase G2 refinement
+
+Schema v17 requires genuine completed experiments, replaces exact measurements with paid uncertain looks, separates knowledge, skill, belief and goods, counts specialists' work in household decisions, and makes G2 results independent of the Node version. **TESTCOUNT tests pass**; earlier modes and household trials are identical to `main`. Nine founders, 60 years, 13 seeds: median 13 living, grandchildren in 6, against a median of 6 and none under Phase F. Severe droughts, colder or drier climates and extreme harvest habits end the group in most or all seeds. One simulated day costs 30 ms, 205 ms and 1.6 s for 100, 1,000 and 10,000 people in Node. Checked in Chromium with software WebGL at desktop and phone width. See [PHASE_G2_LEARNING.md](PHASE_G2_LEARNING.md).

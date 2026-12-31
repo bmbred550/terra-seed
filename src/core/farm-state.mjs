@@ -1,18 +1,20 @@
 /** Phase E physical storage and seasonal field state; all quantities dry kg or m².
  * Illustrative hand-farming parameters, not measured agricultural data. */
+import {CRAFT_RULES as C} from './methods.mjs';
 export const FARM_RULES=Object.freeze({seedKgM2:.004,sowHoursM2:.02,harvestKgHour:2,seedSortKgHour:4,binCapacityKg:10,binFiberKg:2,binHours:2,sowStart:65,sowEnd:115,harvestStart:210,harvestEnd:275});
 export const seasonDay=day=>day%365;
 export const sowSeason=day=>seasonDay(day)>=FARM_RULES.sowStart&&seasonDay(day)<=FARM_RULES.sowEnd;
 export const harvestSeason=day=>seasonDay(day)>=FARM_RULES.harvestStart&&seasonDay(day)<=FARM_RULES.harvestEnd;
-export function initialFarming(refined=false){return {...(refined?{seasonHarvestKg:0,completedHarvestKg:0,completedAreaM2:0}:{}),bins:0,seedReserveKg:0,wildSeedKg:0,seedReleasedKg:0,sownDay:null,seedPlantedKg:0,seedReservedKg:0,seedSpoiledKg:0,seedRecoveredKg:0,cropLostKg:0,careDemandHours:0,careProvidedHours:0,careUnmetHours:0,lastCare:{demand:0,provided:0,unmet:0}};}
+export function initialFarming(refined=false,expanded=false){return {...(expanded?{pits:0,binWear:0,pitWear:0,binsWornOut:0,pitsWornOut:0,closelySown:false}:{}),...(refined?{seasonHarvestKg:0,completedHarvestKg:0,completedAreaM2:0}:{}),bins:0,seedReserveKg:0,wildSeedKg:0,seedReleasedKg:0,sownDay:null,seedPlantedKg:0,seedReservedKg:0,seedSpoiledKg:0,seedRecoveredKg:0,cropLostKg:0,careDemandHours:0,careProvidedHours:0,careUnmetHours:0,lastCare:{demand:0,provided:0,unmet:0}};}
 export const storageCapacity=e=>25+(e.farming?.bins??0)*FARM_RULES.binCapacityKg;
-export const farmingDryKg=e=>e.farming?e.farming.seedReserveKg+e.farming.bins*FARM_RULES.binFiberKg:0;
+export const farmingDryKg=e=>e.farming?e.farming.seedReserveKg+e.farming.bins*FARM_RULES.binFiberKg+(e.farming.pits??0)*C.pitFiberKg:0;
 export function validFarming(world){
   const e=world.ecology,f=e?.farming;
   if(!world.regionalAgriculture)return f===undefined||f===null;
   const nn=v=>Number.isFinite(v)&&v>=0,eq=(a,b)=>Math.abs(a-b)<1e-7*Math.max(1,a,b);
   if(!f||!Number.isSafeInteger(f.bins)||f.bins<0||!['seedReserveKg','wildSeedKg','seedReleasedKg','seedPlantedKg','seedReservedKg','seedSpoiledKg','seedRecoveredKg','cropLostKg','careDemandHours','careProvidedHours','careUnmetHours'].every(k=>nn(f[k]))||!f.lastCare||!['demand','provided','unmet'].every(k=>nn(f.lastCare[k])))return false;
   if(world.regionalEcologyRefinement?!['seasonHarvestKg','completedHarvestKg','completedAreaM2'].every(k=>nn(f[k]))||!eq(f.seasonHarvestKg+f.completedHarvestKg,world.agriculture.harvestedKg)||f.sownDay===null&&f.seasonHarvestKg!==0||f.completedAreaM2>world.ecology.patches[0].landM2*Math.ceil(e.day/365)+1e-8:['seasonHarvestKg','completedHarvestKg','completedAreaM2'].some(k=>f[k]!==undefined))return false;
+  if(world.regionalLearning?!['pits','binsWornOut','pitsWornOut'].every(k=>Number.isSafeInteger(f[k])&&f[k]>=0)||!['binWear','pitWear'].every(k=>nn(f[k])&&f[k]<1)||typeof f.closelySown!=='boolean'||f.closelySown&&f.sownDay===null:['pits','binWear','pitWear','binsWornOut','pitsWornOut','closelySown','ordinaryAreaM2','ordinaryGrownKg'].some(k=>f[k]!==undefined))return false;
   if(f.wildSeedKg>f.seedReserveKg+1e-8||!eq(f.seedReserveKg,f.seedReservedKg+f.seedRecoveredKg-f.seedPlantedKg-f.seedSpoiledKg-f.seedReleasedKg)||!eq(f.careDemandHours,f.careProvidedHours+f.careUnmetHours)||!eq(f.lastCare.demand,f.lastCare.provided+f.lastCare.unmet))return false;
   const charged=world.humans.filter(h=>h.biology.status==='alive'||Math.floor((h.biology.death?.tick??-1)/345600)===e.day).reduce((n,h)=>n+(h.subsistence?.careHours??0),0);
   if(!eq(charged,f.lastCare.provided))return false;

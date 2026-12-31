@@ -1,4 +1,5 @@
 /** Spatial topology independent of the renderer. Hex coordinates are axial q/r, metres are x/z. */
+import {hypot} from './dmath.mjs';
 export const TILE_AREA_M2=1;
 export const HEX_RADIUS_M=Math.sqrt(2/(3*Math.sqrt(3)));
 export const HEX_WIDTH_M=Math.sqrt(3)*HEX_RADIUS_M;
@@ -40,7 +41,7 @@ export const pointInTile=(grid,c,p)=>pointIn(tileVertices(grid,c),p);
 function pointSegment(p,a,b){
   const dx=b.x-a.x,dz=b.z-a.z,den=dx*dx+dz*dz;
   const t=den?Math.min(1,Math.max(0,((p.x-a.x)*dx+(p.z-a.z)*dz)/den)):0;
-  return Math.hypot(p.x-a.x-t*dx,p.z-a.z-t*dz);
+  return hypot(p.x-a.x-t*dx,p.z-a.z-t*dz);
 }
 export function tileDistance(grid,c,p){
   const v=tileVertices(grid,c);

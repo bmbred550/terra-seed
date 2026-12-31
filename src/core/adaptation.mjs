@@ -1,4 +1,5 @@
 /** Phase C: contextual familiarity, not genetics, skill mastery or clinical acclimatization. */
+import {powerIn} from './dmath.mjs';
 import {isAlive} from './biology.mjs';
 import {geographyFor} from './geography.mjs';
 import {soilSampleCoordinates} from './environment.mjs';
@@ -29,9 +30,9 @@ export function validAdaptation(a,day,workHours){
 export function thermalExposure(temperatureC){
   return {cool:clamp((18-temperatureC)/8),warm:clamp((temperatureC-20)/8)};
 }
-export function nextThermalFamiliarity(previous,weight){
-  const retained=previous*Math.pow(2,-(1-weight)/R.thermalLossHalfDays);
-  return clamp(1-(1-retained)*Math.pow(2,-weight/R.thermalGainHalfDays));
+export function nextThermalFamiliarity(previous,weight,power=Math.pow){
+  const retained=previous*power(2,-(1-weight)/R.thermalLossHalfDays);
+  return clamp(1-(1-retained)*power(2,-weight/R.thermalGainHalfDays));
 }
 /** Exactly one update on each completed simulated day, after terminal outcomes. */
 export function updateThermalAdaptation(world,weather){
@@ -42,7 +43,7 @@ export function updateThermalAdaptation(world,weather){
     const t=h.adaptation.thermal;
     if(t.day===day)continue;
     if(t.day!==day-1)throw new Error('Nonconsecutive adaptation day');
-    for(const k of ['cool','warm'])t[k]=nextThermalFamiliarity(t[k],weights[k]);
+    for(const k of ['cool','warm'])t[k]=nextThermalFamiliarity(t[k],weights[k],powerIn(world));
     t.day=day;
   }
 }
@@ -69,21 +70,28 @@ export function substrateWeights(world,p){
   const weights=Object.freeze(Object.fromEntries(SUBSTRATES.map(k=>[k,total?counts[k]/total:0])));
   weightsCache.set(p,{seed:world.seed,weights});return weights;
 }
-export function practiceFamiliarity(hours){
-  return clamp(1-Math.pow(2,-Math.min(R.practiceCapHours,Math.max(0,hours))/R.practiceHalfHours));
+export function practiceFamiliarity(hours,power=Math.pow){
+  return clamp(1-power(2,-Math.min(R.practiceCapHours,Math.max(0,hours))/R.practiceHalfHours));
 }
 /** Today's pending work only becomes available on a later day; elapsed decay
  * is calculated lazily, without iterating all profiles on every tick. */
 export function effectiveLandHours(world,h){
   if(!h.adaptation)return zero();
   const a=h.adaptation.land,day=Math.min(world.ecology.day,h.biology.death?Math.floor(h.biology.death.tick/(240*60*24)):world.ecology.day);
-  const elapsed=Math.max(0,day-a.day),decay=Math.pow(2,-elapsed/R.practiceLossHalfDays);
+  const elapsed=Math.max(0,day-a.day),decay=powerIn(world)(2,-elapsed/R.practiceLossHalfDays);
   return Object.fromEntries(SUBSTRATES.map(k=>[k,Math.min(R.practiceCapHours,(a.hours[k]+(elapsed?a.pending[k]:0))*decay)]));
 }
 export function landFamiliarity(world,h,p){
   if(!world.regionalAdaptation||!h.adaptation||!p||!isAlive(h))return 0;
   const weights=substrateWeights(world,p),hours=effectiveLandHours(world,h);
-  return clamp(SUBSTRATES.reduce((n,k)=>n+weights[k]*practiceFamiliarity(hours[k]),0));
+  return clamp(SUBSTRATES.reduce((n,k)=>n+weights[k]*practiceFamiliarity(hours[k],powerIn(world)),0));
+}
+/** Same values as landEfficiency for one person today, for planners that compare
+ * many places: experience is read once instead of once per place. */
+export function landEfficiencyToday(world,h){
+  if(!world.regionalAdaptation||!h.adaptation||!isAlive(h))return ()=>1;
+  const hours=effectiveLandHours(world,h),power=powerIn(world),known=Object.fromEntries(SUBSTRATES.map(k=>[k,practiceFamiliarity(hours[k],power)]));
+  return p=>{const weights=substrateWeights(world,p);return 1+R.maxLandEfficiency*clamp(SUBSTRATES.reduce((n,k)=>n+weights[k]*known[k],0));};
 }
 export const landEfficiency=(world,h,p)=>1+R.maxLandEfficiency*landFamiliarity(world,h,p);
 /** Trusted post-transaction credit. Actual charged labor must cover the credit;

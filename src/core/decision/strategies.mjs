@@ -1,6 +1,7 @@
+import {hypot} from '../dmath.mjs';
 import {tileWaypoints} from '../grid.mjs';
 import {motivations} from './motivations.mjs';
-const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 /** Plans are short, contingent sequences, not a persistent queue. Replan at each minute. */
 export function survivalPlans(context){
   const {needs,observation,grid,position}=context;

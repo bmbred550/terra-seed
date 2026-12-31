@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.4.8 — Phase F household demography.**
+**Version 0.4.10 — Phase G2 skills and knowledge, refined.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
@@ -96,7 +96,11 @@ Select **Phase E (v0.4.5 rules)** for the earlier no-grant subsistence control. 
 
 The historical **Phase G1 (v0.4.6 rules)** scenario remains selectable without starting method grants. Inspect learning progress, method provenance and distinct proficiency on the human, and field/bin state at the home patch. Cultivation requires genuine planted/observed/harvested evidence; woven storage requires real material construction; transfer requires paid co-present teaching. Phase E and historical method-grant farm cases remain selectable. Run `npm run knowledge:trials` and `npm run ecology:scale -- --knowledge`. [G1 contract and observed results](docs/PHASE_G1_KNOWLEDGE.md). No general beliefs, full tool economy or multigenerational viability claim.
 
-## Household demography v0.4.8 (current)
+## Skills and knowledge v0.4.10 (current)
+
+Five learnable methods with real experiments, wearing storage goods, personal interest, lessons and a shared knowledge panel. Since schema v17 people learn only from paid, uncertain looks of their own, experiments can end unclear or mislead, and G2 worlds give the same results on every Node version tested. In 60-year trials nine unrelated founders reach grandchildren in 6 of 13 seeds, and long droughts or a colder climate end the group. See [Phase G2](docs/PHASE_G2_LEARNING.md); run `npm run learning:trials`, `npm run sensitivity:trials` and `npm run learning:scale`.
+
+## Household demography v0.4.8
 
 Schema v15 opts into individual food expectations, voluntary birth spacing, shared childcare, age-dependent work and household cover for illness and shortage. Nine 30-year growing seeds have no starvation deaths, where v0.4.7 rules starved by year 14 in all three paired seeds. No trial produced a third generation, so multigenerational sustainability remains open. See [Phase F](docs/PHASE_F_DEMOGRAPHY.md); run `npm run household:trials`.
 
