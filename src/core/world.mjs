@@ -135,7 +135,11 @@ export function validateMove(state,id,target){
   return {ok:true,ability:movementCapacity(h)};
 }
 /** Trusted domain entry point, not a player command. */
-export function applyExternalHazard(world,hazard){return resolveExternalHazard(world,hazard,event);}
+export function applyExternalHazard(world,hazard){
+  if(!world.valleys?.list.length)return resolveExternalHazard(world,hazard,event);
+  const n=world.humans.find(h=>h.id===hazard?.id)?.valley??0; // a death also ends what that camp was testing
+  return withValley(world,n,()=>resolveExternalHazard(world,hazard,event));
+}
 /** All user/system actions cross the same validation boundary. Rejection changes nothing. */
 export function dispatch(state,action){
   if(!action||typeof action!=='object')return {ok:false,reason:'Invalid action.'};

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createLivingWorld,advanceDays,serialize,deserialize,dispatch,step} from '../src/core/world.mjs';
+import {createLivingWorld,advanceDays,serialize,deserialize,dispatch,step,applyExternalHazard} from '../src/core/world.mjs';
 import {VALLEY_RULES as R,visitValley,setOut,withValley,viewValley,residents,campOverview,valleyRecord,validValleys} from '../src/core/valleys.mjs';
 import {ecologyBalance,validEcology} from '../src/core/ecology.mjs';
 import {knowsMethod} from '../src/core/knowledge-state.mjs';
@@ -45,6 +45,10 @@ test('valleys: two camps do not crowd, infect or teach each other, and both are 
   assert.equal(dispatch(w,{type:'land.water',id:w.cells[0].id,litres:10,valley:1}).ok,true);assert.ok(valleyRecord(w,1).ecology.ledger.debugWaterL>0&&w.ecology.ledger.debugWaterL===0);
   assert.equal(dispatch(w,{type:'land.water',id:w.cells[0].id,litres:10,valley:7}).ok,false);
 });
+test('valleys: an accident in another valley ends the experiment running there',()=>{
+  const w=settled();advanceDays(w,1);const v=valleyRecord(w,1),h=residents(w,1)[0];v.knowledge.pitTrial={actorId:h.id};
+  assert.ok(applyExternalHazard(w,{id:h.id,cause:'accident',damage:100}).ok);assert.equal(isAlive(h),false);assert.equal(v.knowledge.pitTrial.actorId,null);
+});
 test('valleys: the view shows one camp and changes nothing; overview counts everybody once',()=>{
   const w=settled();advanceDays(w,2);const s=serialize(w),view=viewValley(w,1);assert.equal(view.humans.length,4);assert.equal(view.ecology,valleyRecord(w,1).ecology);assert.notEqual(view.cells[40].geography.profileId+view.cells[41].geography.profileId+view.cells[42].geography.profileId+view.cells[43].geography.profileId,w.cells.slice(40,44).map(c=>c.geography.profileId).join(''));
   assert.equal(viewValley(w,9).humans.length,w.humans.length-4);assert.equal(campOverview(w).reduce((n,c)=>n+c.people,0),w.humans.filter(isAlive).length);assert.equal(serialize(w),s);
@@ -58,6 +62,6 @@ test('valleys: left alone, people spread by themselves; saving halfway changes n
 test('valleys: older rule sets have none; bad records are refused',()=>{
   const old=createLivingWorld({...options,regionalLearning:false});assert.equal(old.valleys,null);assert.equal(old.humans[0].valley,undefined);advanceDays(old,3);assert.equal(old.valleys,null);
   const w=settled();advanceDays(w,1);
-  for(const bad of [x=>x.humans[0].valley=5,x=>x.valleys.here=1,x=>x.valleys.list[0].n=0,x=>x.valleys.list[0].ecology.store.root+=5,x=>x.valleys.news[0][1].kcalM2=-1,x=>x.valleys.list[0].foundedDay=null,x=>x.valleys.moving=[{from:0,to:3,ids:['human:2']}]]){const x=JSON.parse(serialize(w));bad(x);assert.throws(()=>deserialize(JSON.stringify(x)),undefined,bad.toString());}
+  for(const bad of [x=>x.humans[0].valley=5,x=>x.valleys.here=1,x=>x.valleys.list[0].n=0,x=>x.valleys.list[0].ecology.store.root+=5,x=>x.valleys.news[0][1].plantsM2=-1,x=>x.valleys.list[0].foundedDay=null,x=>x.valleys.moving=[{from:0,to:3,ids:['human:2']}]]){const x=JSON.parse(serialize(w));bad(x);assert.throws(()=>deserialize(JSON.stringify(x)),undefined,bad.toString());}
   assert.throws(()=>withValley(w,0,()=>withValley(w,1,()=>0)));assert.equal(w.valleys.here,0);save(w);
 });

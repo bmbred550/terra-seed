@@ -12,7 +12,7 @@ import {ecologyBalance} from '../src/core/ecology.mjs';
 import {knowledgeCensus,methodsIn} from '../src/core/knowledge-state.mjs';
 import {addFounders} from '../scripts/founders-fixture.mjs';
 const options={refined:true,regionalBiology:true,regionalAdaptation:true,regionalDisease:true,regionalAgriculture:true,regionalKnowledge:true,regionalEcologyRefinement:true,regionalDemography:true,regionalLearning:true,lifeEvents:true,reproduction:true};
-const GOLDEN_MATH=3587500931,GOLDEN_WORLD='cc390838175b';
+const GOLDEN_MATH=3587500931,GOLDEN_WORLD='cf416dc2f123';
 const digest=s=>createHash('sha1').update(s).digest('hex').slice(0,12);
 const grown=(days,extra={},ages=[19,22,24,27,30,33])=>{const w=createLivingWorld({...options,seed:1,...extra});addFounders(w,ages);while(w.ecology.day<days)advanceDays(w,Math.min(365,days-w.ecology.day));return w;};
 const base=serialize(grown(1200)),world=()=>deserialize(base);

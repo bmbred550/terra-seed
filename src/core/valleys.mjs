@@ -21,7 +21,7 @@ import {abandonKnowledgeTrial} from './knowledge.mjs';
 import {initialAgriculture} from './agriculture.mjs';
 import {fieldMemory,patchImpression,lookSpread} from './observation.mjs';
 import {childOutlook,householdCensus,householdProjection} from './household.mjs';
-import {knownWildFood,wildKcal,workCapacity,travelToCamp} from './subsistence.mjs';
+import {workCapacity,travelToCamp} from './subsistence.mjs';
 import {kin} from './population.mjs';
 
 export const VALLEY_RULES=Object.freeze({
@@ -104,9 +104,9 @@ export function visitValley(world,h,n){
   if(!s||!world.humans.includes(h)||Math.abs(n-here)!==1||!canGo(world,h)||!hasTime(world,h))return null;
   h.subsistence.travelHours+=tripHours;h.subsistence.workHours+=R.lookHours;s.visits++;
   const e=n===0?s.entered?.ecology??world.ecology:reach(world,n,h).ecology,day=world.ecology.day;
-  let kcal=0,area=0;
-  for(const [i,p] of e.patches.slice(0,R.lookPatches).entries()){kcal+=wildKcal(world,p,patchImpression(world.seed,h.id,day,p,500+i,lookSpread(R.lookHours/R.lookPatches)));area+=p.landM2;}
-  const met=livingAt(world,n),seen={day,kcalM2:kcal/area,people:met.length};
+  let plants=0,area=0;
+  for(const [i,p] of e.patches.slice(0,R.lookPatches).entries()){plants+=patchImpression(world.seed,h.id,day,p,500+i,lookSpread(R.lookHours/R.lookPatches)).wildKg;area+=p.landM2;}
+  const met=livingAt(world,n),seen={day,plantsM2:plants/area,people:met.length};
   (s.news[here]??={})[n]=seen;return {...seen,met};
 }
 /** A person with the children who depend on them and whoever shares those children. */
@@ -135,7 +135,7 @@ export function considerValleys(world){
     if(doubters.length){
       const unseen=sides.filter(n=>!news[n]||day-news[n].day>=R.staleDays).sort((a,b)=>(news[a]?.day??-1)-(news[b]?.day??-1)||Math.abs(a)-Math.abs(b)||b-a)[0];
       if(unseen!==undefined){const scout=doubters.find(h=>hasTime(world,h));if(scout)visitValley(world,scout,unseen);}
-      if(day%365>=R.setOutFirst&&day%365<=R.setOutLast)chooseToMove(world,doubters,projections);
+      if(day%365>=R.setOutFirst&&day%365<=R.setOutLast)chooseToMove(world,doubters);
     }
   }
   // The last grown person in a camp goes to live with people they know next door.
@@ -156,21 +156,29 @@ const couldPair=(world,a,b)=>{
   return a!==b&&ok(a)&&ok(b)&&a.demography.role!==b.demography.role&&!kin(a,b);
 };
 const seeksPartner=(world,h)=>h.demography.wantsChild&&age(world,h)<=(h.demography.role==='gestational'?45:65)&&!h.demography.pregnancy&&!world.humans.some(o=>isAlive(o)&&couldPair(world,h,o))&&household(world,h).length===1;
+/** Food plants per m² as this camp remembers its own valley. People judge land by
+ * what grows on it, not by the ripe food left standing: a place just picked over
+ * fills again, and anyone who lives by gathering knows that. */
+function rememberedPlants(world){
+  const e=world.ecology;let kg=0,area=0;
+  for(const p of e.patches){const seen=e.observed[p.id];if(seen&&seen.wildKg!==null){kg+=seen.wildKg;area+=p.landM2;}}
+  return area?kg/area:0;
+}
 /** Every adult weighs their own likely share there against their share here, given
  * who has already said they will go. The first to go make staying better for the
  * rest, so a camp divides rather than emptying. Parents of a child under 18 go
  * together or not at all. */
-function chooseToMove(world,doubters,projections){
-  const s=world.valleys,here=s.here,day=world.ecology.day,news=s.news[here]??{},wild=knownWildFood(world),living=world.humans.filter(isAlive).length;
-  const choices=[here-1,here+1].filter(n=>news[n]&&day-news[n].day<=R.forgetDays).sort((a,b)=>news[b].kcalM2/(news[b].people+1)-news[a].kcalM2/(news[a].people+1)||b-a);
-  if(!choices.length||!wild.areaM2)return;
-  const n=choices[0],there=news[n].kcalM2*wild.areaM2,grain=365*[...projections.values()].reduce((v,p)=>v+p.pooled.grainKcalDay,0),stay=wild.kcal+grain,going=leaving(world),party=new Set(),willing=new Set(doubters);
+function chooseToMove(world,doubters){
+  const s=world.valleys,here=s.here,day=world.ecology.day,news=s.news[here]??{},plantsHere=rememberedPlants(world),living=world.humans.filter(isAlive).length;
+  const choices=[here-1,here+1].filter(n=>news[n]&&day-news[n].day<=R.forgetDays).sort((a,b)=>news[b].plantsM2/(news[b].people+1)-news[a].plantsM2/(news[a].people+1)||b-a);
+  if(!choices.length||!(plantsHere>0))return;
+  const n=choices[0],there=news[n].plantsM2,going=leaving(world),party=new Set(),willing=new Set(doubters);
   let adults=0;
   for(const h of doubters){
     if(party.has(h)||going.has(h.id))continue;
     const unit=household(world,h),grown=unit.filter(x=>age(world,x)>=18);
     if(unit.some(x=>going.has(x.id)||party.has(x))||!grown.every(x=>willing.has(x)))continue;
-    const share=there/(news[n].people+party.size+unit.length),now=stay/Math.max(1,living-party.size);
+    const share=there/(news[n].people+party.size+unit.length),now=plantsHere/Math.max(1,living-party.size);
     if(!grown.every(x=>share>now*(1+R.baseMargin+R.cautionMargin*x.outlook.caution)))continue;
     for(const x of unit)party.add(x);adults+=grown.length;
   }
@@ -212,10 +220,10 @@ export function setOut(world,emit){
       h.valley=m.to;h.position={...places[i]};h.target=null;h.subsistence.lastPatchId=null;
       h.outlook.land={elapsed:0,visits:0,sum:0,last:null,trend:null};h.outlook.crop={today:0,now:0,last:0,previous:0}; // the old field stays behind
     });
-    const day=world.ecology.day,v=valleyRecord(world,m.to),wild=n=>withValley(world,n,()=>{const w=knownWildFood(world);return w.areaM2?w.kcal/w.areaM2:0;});
+    const day=world.ecology.day,v=valleyRecord(world,m.to),plants=n=>withValley(world,n,()=>rememberedPlants(world));
     const founded=v&&v.foundedDay===null;if(founded)v.foundedDay=day;
-    (s.news[m.to]??={})[m.from]={day,kcalM2:wild(m.from),people:people(world,m.from)};
-    (s.news[m.from]??={})[m.to]={day,kcalM2:s.news[m.from]?.[m.to]?.kcalM2??0,people:people(world,m.to)};
+    (s.news[m.to]??={})[m.from]={day,plantsM2:plants(m.from),people:people(world,m.from)};
+    (s.news[m.from]??={})[m.to]={day,plantsM2:s.news[m.from]?.[m.to]?.plantsM2??0,people:people(world,m.to)};
     s.moves+=party.length;emit(world,founded?'camp.founded':'camp.joined',{valley:m.to,from:m.from,people:party.length});
   }
 }
@@ -234,7 +242,7 @@ export function validValleys(world){
   }
   let last=-1;for(const c of s.climates){if(!int(c.day)||c.day<=last||!['temperatureC','rainMmPerHour','sunlight'].every(k=>Number.isFinite(c[k])))return false;last=c.day;}
   if(!world.humans.every(h=>numbers.has(h.valley)&&(h.valley===0||valleyRecord(world,h.valley).foundedDay!==null)))return false;
-  if(!Object.entries(s.news).every(([a,b])=>numbers.has(Number(a))&&Object.entries(b).every(([n,x])=>numbers.has(Number(n))&&Math.abs(n-a)===1&&int(x.day)&&x.day<=day&&nn(x.kcalM2)&&int(x.people)&&x.people>=0)))return false;
+  if(!Object.entries(s.news).every(([a,b])=>numbers.has(Number(a))&&Object.entries(b).every(([n,x])=>numbers.has(Number(n))&&Math.abs(n-a)===1&&int(x.day)&&x.day<=day&&nn(x.plantsM2)&&int(x.people)&&x.people>=0)))return false;
   const ids=new Set(world.humans.map(h=>h.id)),used=new Set();
   return s.moving.every(m=>numbers.has(m.from)&&numbers.has(m.to)&&Math.abs(m.from-m.to)===1&&Array.isArray(m.ids)&&m.ids.length>0&&m.ids.every(id=>ids.has(id)&&!used.has(id)&&used.add(id)));
 }
