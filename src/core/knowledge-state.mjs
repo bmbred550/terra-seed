@@ -184,12 +184,12 @@ export function validKnowledge(world){
 /** Nobody knows more than was discovered or taught somewhere. People carry what they
  * know between camps, so with several camps this holds for all of them together. */
 export function validLearningTotals(world,camps){
-  const methods=methodsIn(world),credit=world.regionalLearning?CLARITY_MAX:1,total=f=>camps.reduce((n,k)=>n+f(k),0),taught=total(k=>k.instructionHours);
-  if(methods.reduce((n,id)=>n+total(k=>k.transmissions[id]),0)*R.requiredInstructionHours>taught*credit+1e-8)return false;
+  const methods=methodsIn(world),credit=world.regionalLearning?CLARITY_MAX:1,total=f=>camps.reduce((n,k)=>n+f(k),0),taught=total(k=>k.instructionHours),slack=1e-8+1e-10*taught; // adding many hours in another order rounds differently
+  if(methods.reduce((n,id)=>n+total(k=>k.transmissions[id]),0)*R.requiredInstructionHours>taught*credit+slack)return false;
   const counts=Object.fromEntries(methods.map(id=>[id,{experiment:0,instruction:0}]));
   let hours=0;
   for(const h of world.humans)for(const id of methods){const m=h.learning.methods[id];if(m.source)counts[id][m.source]++;hours+=m.instructionHours;}
-  return methods.every(id=>counts[id].experiment<=total(k=>k.discoveries[id])&&counts[id].instruction<=total(k=>k.transmissions[id]))&&hours<=taught+1e-8;
+  return methods.every(id=>counts[id].experiment<=total(k=>k.discoveries[id])&&counts[id].instruction<=total(k=>k.transmissions[id]))&&hours<=taught+slack;
 }
 const VERDICTS=['worked','no-benefit','inconclusive','abandoned'];
 function validCraftTrials(world){

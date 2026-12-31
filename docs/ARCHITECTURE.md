@@ -130,3 +130,7 @@ Schema v18. The founding valley stays on the world object; every other valley is
 ## Minds — v0.5.0
 
 Schema v19. Each person has `mind` (`emotions`, `causes`, `satisfaction`, `ties`); `world.minds` holds four counters for trials. `mind.mjs` is the only writer. `updateMinds` runs once per camp after work, meals, illness and deaths and before births; events (care, lessons, discoveries, births, deaths, visits, moves) call it directly. Ties fade lazily: a stored tie is valid for its `day`, and `tieTo()` gives today's value. Daily choices use hashes of seed, people and day, so the event RNG is untouched. Each person has about three meetings a day and at most 20 ties, so cost grows with people, not pairs. Modes without `regionalPsychology` store no mind.
+
+## Culture — v0.6.0
+
+Schema v20. With `regionalCulture`, `mind` also has `heard` (person → view, sureness, day, teller; at most 12) and `values` (four numbers from -1 to 1), and each tie has `row`, the day of an unsettled quarrel. `world.culture` holds four counters for trials. `culture.mjs` is the only writer of these; `mind.mjs` calls it from meetings, the daily update and moves. Choices use hashes of seed, people and day, never the event generator. `customs` and `standing` are read-only sums for the page. `household.mjs` reads thrift for the reserve and `valleys.mjs` reads place and welcome for moving.

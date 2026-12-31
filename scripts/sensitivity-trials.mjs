@@ -8,7 +8,8 @@ import {ecologyBalance} from '../src/core/ecology.mjs';
 import {methodOverview} from '../src/core/knowledge-state.mjs';
 import {isAlive} from '../src/core/biology.mjs';
 import {ageYears} from '../src/core/life-events.mjs';
-import {campOverview} from '../src/core/valleys.mjs';
+import {customs} from '../src/core/culture.mjs';
+import {campOverview,viewValley} from '../src/core/valleys.mjs';
 import {tieTo,overallContentment} from '../src/core/mind.mjs';
 import {addFounders} from './founders-fixture.mjs';
 const options={refined:true,regionalBiology:true,regionalAdaptation:true,regionalDisease:true,regionalAgriculture:true,regionalKnowledge:true,regionalEcologyRefinement:true,regionalDemography:true,lifeEvents:true,reproduction:true};
@@ -16,8 +17,8 @@ const options={refined:true,regionalBiology:true,regionalAdaptation:true,regiona
 function bonds(w){let both=0,one=0,grudges=0;const people=w.humans.filter(isAlive);for(const a of people)for(const b of people)if(a.id<b.id){const x=tieTo(w,a,b.id),y=tieTo(w,b,a.id),s=(x?.attachment>.4)+(y?.attachment>.4);if(s===2)both++;else if(s===1)one++;if(x?.resentment>.5||y?.resentment>.5)grudges++;}return {closeBothWays:both,closeOneWay:one,grudges};}
 const NINE=[19,22,24,27,30,33];
 /** dry: [first year, years, share of normal rain]; climate: fixed offsets. */
-export function run(label,seed,years,{founders=NINE,sensitivity=null,learning=true,psychology=false,dry=null,climate={}}={}){
-  const w=createLivingWorld({...options,regionalLearning:learning,regionalPsychology:psychology,seed,sensitivity});
+export function run(label,seed,years,{founders=NINE,sensitivity=null,learning=true,psychology=false,culture=false,dry=null,climate={}}={}){
+  const w=createLivingWorld({...options,regionalLearning:learning,regionalPsychology:psychology,regionalCulture:culture,seed,sensitivity});
   if(founders.length)addFounders(w,founders);
   Object.assign(w.climate,climate);
   const rain=w.climate.rainMmPerHour,first=new Set(w.humans.map(h=>h.id)),third=new Set(),living=[],startStock={},e0=w.ecology;
@@ -37,7 +38,7 @@ export function run(label,seed,years,{founders=NINE,sensitivity=null,learning=tr
   const e=w.ecology,p=w.population,balance=ecologyBalance(e),places=[e,...w.valleys?.list.map(v=>v.ecology)??[]],m={};
   for(const x of places){for(const [k,v] of Object.entries(x.metrics))m[k]=(m[k]??0)+v;const b=ecologyBalance(x);if(Math.abs(b.dryKg)>.005||Math.abs(b.nitrogenKg)>.005||Math.abs(b.waterL)>.05)throw Error('Conservation residual '+JSON.stringify(b));}
   const round=(v,d=2)=>+v.toFixed(d),ages=w.humans.filter(isAlive).map(h=>Math.round(ageYears(h,w.tick))).sort((a,b)=>a-b);
-  const out={label,seed,years,learning,psychology:psychology?{...w.minds,contentment:round(w.humans.filter(isAlive).reduce((n,h,_,a)=>n+overallContentment(h)/a.length,0)),ties:round(w.humans.filter(isAlive).reduce((n,h,_,a)=>n+Object.keys(h.mind.ties).length/a.length,0),1),pairs:bonds(w)}:undefined,founders:first.size,sensitivity,dry,climate:Object.keys(climate).length?climate:undefined,extinct,living:living.at(-1),peak:Math.max(...living),every10:living.filter((_,i)=>i%10===9),births:p.births,grandchildren:third.size,deaths:p.deathsByCause,ages,
+  const out={label,seed,years,learning,psychology:psychology?{...w.minds,contentment:round(w.humans.filter(isAlive).reduce((n,h,_,a)=>n+overallContentment(h)/a.length,0)),ties:round(w.humans.filter(isAlive).reduce((n,h,_,a)=>n+Object.keys(h.mind.ties).length/a.length,0),1),pairs:bonds(w)}:undefined,culture:culture?{...w.culture,customs:campOverview(w).filter(c=>c.people).map(c=>customs(viewValley(w,c.n)).map(x=>(x.mean>0?'+':'-')+x.key))}:undefined,founders:first.size,sensitivity,dry,climate:Object.keys(climate).length?climate:undefined,extinct,living:living.at(-1),peak:Math.max(...living),every10:living.filter((_,i)=>i%10===9),births:p.births,grandchildren:third.size,deaths:p.deathsByCause,ages,
     shortDays:{food:m.shortfallDays,protein:m.proteinShortfallDays,fat:m.fatShortfallDays,water:m.waterShortfallDays,persons:m.personDays},reserveHunted:m.reserveHunted,
     cropKgHa:e.farming.completedAreaM2?Math.round(e.farming.completedHarvestKg/e.farming.completedAreaM2*1e4):null,spoiledShare:round(e.ledger.spoiledKg/Math.max(1,e.ledger.harvestedKg),3),
     stockVsStart:Object.fromEntries(Object.entries(startStock).map(([k,v])=>[k,round(e.patches.reduce((n,p)=>n+p[k],0)/v)])),leanestKnownSeedGm2:round(lowSeed*1000,3),
@@ -60,6 +61,8 @@ const GROUPS={
   cohorts:(s,y)=>{run('six founders',s,y,{founders:[21,24,27]});run('fifteen founders',s,y,{founders:[18,19,20,22,23,24,26,27,29,30,32,34]});run('nine older founders',s,y,{founders:[34,37,40,42,44,46]});run('nine young founders',s,y,{founders:[18,18,19,19,20,20]});},
   psychology:(s,y)=>{for(const psychology of [true,false])run(psychology?'psychology and relationships':'G2 rules',s,y,{psychology});},
   'psychology-drought':(s,y)=>{for(const psychology of [true,false])run('two years at a quarter of the rain from year 10'+(psychology?', psychology':', G2 rules'),s,y,{psychology,dry:[10,2,.25]});},
+  culture:(s,y)=>{for(const culture of [true,false])run(culture?'making up, hearsay and shared beliefs':'v0.5.0 rules',s,y,{psychology:true,culture});},
+  'culture-drought':(s,y)=>{for(const culture of [true,false])run('two years at a quarter of the rain from year 10'+(culture?', shared beliefs':', v0.5.0 rules'),s,y,{psychology:true,culture,dry:[10,2,.25]});},
   phasef:(s,y)=>run('Phase F rules',s,y,{learning:false}),
   three:(s,y)=>run('default three founders',s,y,{founders:[]})
 };

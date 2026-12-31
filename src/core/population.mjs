@@ -77,7 +77,7 @@ export function compactHistory(world,retentionDays=30){
   // People kept only as someone's parent need no private working memory. Who they
   // were, when and how they died and what they knew stays; the rest is let go.
   if(world.regionalLearning)for(const h of world.humans)if(!isAlive(h)&&world.tick-h.biology.death.tick>=retentionDays*DAY){
-    h.outlook=initialOutlook(world.seed,h.id,true);const fresh=initialLearning(world.ecology.day,true);h.learning.study=fresh.study;h.learning.field=fresh.field;h.learning.beliefs={};if(world.regionalPsychology)h.mind=initialMind();
+    h.outlook=initialOutlook(world.seed,h.id,true);const fresh=initialLearning(world.ecology.day,true);h.learning.study=fresh.study;h.learning.field=fresh.field;h.learning.beliefs={};if(world.regionalPsychology)h.mind=initialMind(world.regionalCulture);
   }
   const retained=new Set(world.humans.map(h=>h.id));
   for(const h of world.humans)if(!isAlive(h))h.demography.parentIds=h.demography.parentIds.filter(id=>retained.has(id));
@@ -127,7 +127,7 @@ export function updateDemography(world,emit){
     const position=birthPosition(world,h,.08);if(!position)continue;
     const id='human:'+p.nextHumanId++,role=nextRandom(world)<.5?'gestational':'sperm';
     const child={id,name:'Human '+id.split(':')[1],clanId:h.clanId,...(world.valleys?{valley:h.valley}:{}),position,radiusM:.08,target:null,needs:initialNeeds(id),
-      biology:{...initialBiology(),ageAtStartYears:0,ageReferenceTick:world.tick,...(world.regionalBiology?{nutrition:initialNutrition()}:{})},subsistence:initialSubsistence(world.regionalAgriculture),...(world.regionalAdaptation?{adaptation:initialAdaptation(day)}:{}),...(world.regionalDisease?{immuneHistory:initialImmuneHistory()}:{}),...(world.regionalKnowledge?{learning:initialLearning(day,world.regionalLearning)}:{}),...(world.regionalDemography?{outlook:initialOutlook(world.seed,id,world.regionalLearning)}:{}),...(world.regionalPsychology?{mind:initialMind()}:{}),
+      biology:{...initialBiology(),ageAtStartYears:0,ageReferenceTick:world.tick,...(world.regionalBiology?{nutrition:initialNutrition()}:{})},subsistence:initialSubsistence(world.regionalAgriculture),...(world.regionalAdaptation?{adaptation:initialAdaptation(day)}:{}),...(world.regionalDisease?{immuneHistory:initialImmuneHistory()}:{}),...(world.regionalKnowledge?{learning:initialLearning(day,world.regionalLearning)}:{}),...(world.regionalDemography?{outlook:initialOutlook(world.seed,id,world.regionalLearning)}:{}),...(world.regionalPsychology?{mind:initialMind(world.regionalCulture)}:{}),
       demography:{...initialDemography(role,false,[h.id,g.partnerId]),preferenceSet:false}};
     world.humans.push(child);p.births++;bornTo(world,child,[h,world.humans.find(o=>o.id===g.partnerId)].filter(Boolean));h.demography.pregnancy=null;h.demography.lastBirthDay=day;
     emit(world,'human.born',{entityId:id});

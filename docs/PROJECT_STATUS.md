@@ -86,3 +86,7 @@ Schema v18. Starving people may hunt the animals usually left to breed, and plan
 ## v0.5.0 — Phase H, first part: feelings, contentment and relationships
 
 Schema v19, new mode `regionalPsychology`. Emotions that fade, contentment against personal expectations and one-sided ties that grow from shared work, talk, care and lessons now affect work order, care, teaching, moving and mutual consent. **231 tests pass**; older modes give the same results. Nine founders, 60 years, 13 seeds: median 11 living with grandchildren in 5 seeds, against 13 and 10 under the v0.4.12 rules. See [PHASE_H_MINDS.md](PHASE_H_MINDS.md).
+
+## v0.6.0 — Phase H, second part: making up, reputation and shared beliefs
+
+Schema v20, new mode `regionalCulture`. Quarrels stay open until both agree to end them, people hear about each other through talk that can be wrong, and views on work, food, newcomers and place grow from experience and talk. **243 tests pass**; older modes give the same results. Nine founders, 60 years, 13 seeds: median 10 living with grandchildren in 5 seeds, against 11 and 5 in v0.5.0. The page was reworked for phones and checked in Chromium's phone emulation. See [PHASE_H_CULTURE.md](PHASE_H_CULTURE.md).

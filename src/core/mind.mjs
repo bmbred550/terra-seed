@@ -14,6 +14,7 @@ import {unit} from './environment.mjs';
 import {kin} from './population.mjs';
 import {needsFor} from './subsistence.mjs';
 import {FOOD_TYPES} from './ecology.mjs';
+import {initialCulture,validCulture,firstImpression,hearsay,shareAnger,talk,tryToMakeUp,liveAndLearn,monthPasses,lostHere,movedAway,placeMargin,CULTURE_RULES} from './culture.mjs';
 
 export const EMOTIONS=Object.freeze(['joy','anger','fear','sadness']);
 export const DOMAINS=Object.freeze(['needs','safety','belonging','autonomy','fairness','achievement']);
@@ -42,11 +43,11 @@ function fade(world,days,half){
  * people can meet the same event and feel it differently. */
 export const temperament=(world,h)=>({warmth:unit(world.seed,num(h.id),60,900),sensitivity:unit(world.seed,num(h.id),61,900),patience:unit(world.seed,num(h.id),62,900)});
 /** How one person happens to take to another. Not the same in both directions. */
-const liking=(world,a,b)=>unit(world.seed,num(a.id),num(b.id),901)-.2;
+export const liking=(world,a,b)=>unit(world.seed,num(a.id),num(b.id),901)-.2;
 const taste=(world,a,b)=>unit(world.seed,num(a.id),num(b.id),902);
 
-export const initialMind=()=>({emotions:Object.fromEntries(EMOTIONS.map(k=>[k,0])),causes:{},
-  satisfaction:Object.fromEntries(DOMAINS.map(k=>[k,{now:R.startLevel,expect:R.startLevel}])),ties:{}});
+export const initialMind=(culture=false)=>({emotions:Object.fromEntries(EMOTIONS.map(k=>[k,0])),causes:{},
+  satisfaction:Object.fromEntries(DOMAINS.map(k=>[k,{now:R.startLevel,expect:R.startLevel}])),ties:{},...(culture?initialCulture():{})});
 export const initialMinds=()=>({quarrels:0,refusals:0,reunions:0,mourned:0});
 
 // --- emotions
@@ -61,7 +62,7 @@ export const contentment=(h,domain)=>{const s=h.mind.satisfaction[domain];return
 export const overallContentment=h=>DOMAINS.reduce((n,k)=>n+contentment(h,k),0)/DOMAINS.length;
 
 // --- ties
-const blank=world=>({...Object.fromEntries(FEELINGS.map(k=>[k,0])),day:day(world),at:placeOf(world),raised:false,died:null});
+const blank=world=>({...Object.fromEntries(FEELINGS.map(k=>[k,0])),day:day(world),at:placeOf(world),raised:false,died:null,...(world.regionalCulture?{row:null}:{})});
 /** What a person feels about another today; null for a stranger. Read only. */
 export function tieTo(world,h,id){
   const t=h.mind?.ties[id];if(!t)return null;
@@ -70,8 +71,8 @@ export function tieTo(world,h,id){
 const attachmentTo=(world,h,id)=>{const t=h.mind.ties[id];return t?t.attachment*fade(world,day(world)-t.day,R.tieHalfDays.attachment):0;};
 // Which tie goes first when someone knows too many people. Cheap on purpose.
 const weight=(world,t)=>(2*t.attachment+t.trust+.5*t.familiarity+t.resentment+t.fear+(t.raised?1:0))/(1+(day(world)-t.day)/365);
-function change(world,h,id,by){
-  const ties=h.mind.ties,t=ties[id]?tieTo(world,h,id):blank(world);
+export function change(world,h,id,by){
+  const ties=h.mind.ties,t=ties[id]?tieTo(world,h,id):{...blank(world),...(world.regionalCulture?firstImpression(world,h,id):{})};
   for(const [k,v] of Object.entries(by))t[k]=v>0?t[k]+(1-t[k])*Math.min(1,v):t[k]*(1+Math.max(-1,v)); // gains slow near full, losses are a share
   for(const k of FEELINGS)t[k]=round(clamp(t[k]));
   t.day=day(world);if(t.died===null)t.at=placeOf(world);
@@ -82,7 +83,7 @@ function change(world,h,id,by){
 }
 const markRaised=(h,id)=>{if(h.mind.ties[id])h.mind.ties[id].raised=true;};
 /** Would rather have nothing to do with them. */
-export const refuses=(world,h,other)=>{if(!world.regionalPsychology)return false;const t=tieTo(world,h,other.id);return !!t&&Math.max(t.resentment,t.fear)>R.refuseAbove;};
+export const refuses=(world,h,other)=>{if(!world.regionalPsychology)return false;const t=tieTo(world,h,other.id);return !!t&&Math.max(t.resentment+CULTURE_RULES.hearsayWeight*Math.max(0,-hearsay(world,h,other.id)),t.fear)>R.refuseAbove;};
 
 /** Paid hours spent looking after someone. The bond grows on both sides, and a
  * child raised by someone is never seen as a partner later. */
@@ -112,7 +113,7 @@ function grieve(world,h,id,news){
   const t=tieTo(world,h,id);if(!t||t.died!==null)return;
   Object.assign(h.mind.ties[id],{died:day(world)});
   const loss=Math.min(1,t.attachment+.1*t.familiarity);if(loss<.02)return;
-  feel(world,h,'sadness',loss,news?'news-of-death':'death',id);if(loss>=.2)world.minds.mourned++;
+  feel(world,h,'sadness',loss,news?'news-of-death':'death',id);if(loss>=.2)world.minds.mourned++;if(!news)lostHere(world,h,loss);
 }
 /** A death in this camp. Those who knew the person grieve as far as they were
  * attached; anyone who saw it may be frightened. */
@@ -137,6 +138,7 @@ export function noteMove(world,party,from,to){
   if(!world.regionalPsychology)return;
   const ids=new Set(party.map(h=>h.id));
   for(const h of world.humans)if(isAlive(h)&&(h.valley===from||h.valley===to))for(const [id,t] of Object.entries(h.mind.ties))if(ids.has(id))t.at=to;
+  for(const h of party)movedAway(world,h);
 }
 
 // --- a day among people
@@ -151,12 +153,12 @@ function company(world,a,b,quarrel){
   // People notice who pulls their weight, among those able to.
   let unfair=0;
   if(fit(world,a)&&fit(world,b)){
-    unfair=clamp((effort(a)-effort(b))/8-.25);if(unfair>0)by.resentment=Math.max(0,by.resentment)+.04*unfair*impatience*(1-.7*(t?.attachment??0));
+    unfair=clamp((effort(a)-effort(b))/8-.25);if(unfair>0)by.resentment=Math.max(0,by.resentment)+.04*unfair*impatience*shareAnger(world,a)*(1-.7*(t?.attachment??0));
     by.respect=(Math.min(1,effort(b)/6)-(t?.respect??0))*.01;
   }
   if(couldAttract(world,a,b))by.attraction=Math.max(0,taste(world,a,b)-(t?.attraction??0))*.02;
   if(quarrel){by.resentment=Math.max(0,by.resentment)+.15*impatience;by.trust=-.1;by.attachment=-.03;if(b.mind.emotions.anger>.5)by.fear=.1;}
-  change(world,a,b.id,by);
+  change(world,a,b.id,by);if(quarrel&&world.regionalCulture&&a.mind.ties[b.id])a.mind.ties[b.id].row=day(world);
   // A grown-up who lives alongside a child does not come to see them as a partner, nor the other way round.
   if(ageOf(world,a)<18!==ageOf(world,b)<18)markRaised(a,b.id);
   if(quarrel)feel(world,a,'anger',.25*impatience,'quarrel',b.id);else if(like>.3)feel(world,a,'joy',.012*like,'company',b.id);
@@ -169,7 +171,7 @@ export function meet(world,a,b){
   const hungry=a.subsistence.deficitDays+b.subsistence.deficitDays>0?.02:0,chance=(.003+.04*grudge+.02*(a.mind.emotions.anger+b.mind.emotions.anger)+hungry)*(1-.5*close);
   const quarrel=!small&&unit(world.seed,num(a.id),num(b.id),100000+day(world))<chance;
   if(quarrel)world.minds.quarrels++;
-  return [company(world,a,b,quarrel),company(world,b,a,quarrel)];
+  const unfair=[company(world,a,b,quarrel),company(world,b,a,quarrel)];if(!quarrel)talk(world,a,b);return unfair;
 }
 /** Company someone looks for: people here they care about, not those they avoid. */
 function favourite(world,h,present){
@@ -201,6 +203,7 @@ export function updateMinds(world){
     if(meal<.95){feel(world,h,'fear',.1*(1-meal),'hunger');feel(world,h,'anger',.1*(1-meal),'hunger');}
     if(isSymptomatic(h))feel(world,h,'fear',.02*h.biology.disease.severity,'illness');
     if(today%R.tidyDays===num(h.id)%R.tidyDays)for(const id of Object.keys(m.ties)){const t=tieTo(world,h,id);if(FEELINGS.every(k=>t[k]<R.forgetBelow))delete m.ties[id];}
+    if(today%R.tidyDays===num(h.id)%R.tidyDays)monthPasses(world,h,R.tidyDays);
   }
   const unfair=new Map(),sick=new Map(),talkers=people.filter(h=>ageOf(world,h)>=R.talkAge);
   const spend=(a,b)=>{
@@ -214,6 +217,7 @@ export function updateMinds(world){
     spend(h,favourite(world,h,present));
     if(talkers.length>1)spend(h,talkers[(i+1+Math.floor(unit(world.seed,num(h.id),today,903)*(talkers.length-1)))%talkers.length]);
   }
+  if(world.regionalCulture)for(const h of talkers)tryToMakeUp(world,h,present);
   const usual=e.lastDay?.energyDemandKcal>0?e.lastDay.energyDemandKcal:1,cover=Math.min(1,Object.entries(e.store).reduce((n,[k,kg])=>n+kg*FOOD_TYPES[k].kcal,0)/(7*usual));
   const keep=fade(world,1,R.nowHalfDays),hold=fade(world,1,R.expectHalfDays);
   for(const h of people){
@@ -227,6 +231,7 @@ export function updateMinds(world){
       fairness:unfair.has(h.id)?1-unfair.get(h.id):m.satisfaction.fairness.now
     };
     for(const [k,v] of Object.entries(signals))experience(m,k,v,keep,hold);
+    if(world.regionalCulture)liveAndLearn(world,h,{meal:Math.min(1,s.energyKcal/req.energyKcal,s.proteinKg/req.proteinKg,s.fatKg/req.fatKg),cover,unfair:unfair.get(h.id)??0});
   }
 }
 
@@ -245,7 +250,7 @@ export const byReadiness=(world,people)=>{
 export function inclination(world,a,b){
   if(ageOf(world,a)<18||ageOf(world,b)<18||kin(a,b)||a.mind.ties[b.id]?.raised||b.mind.ties[a.id]?.raised||refuses(world,a,b))return 0;
   const t=tieTo(world,a,b.id),e=a.mind.emotions;
-  return clamp(R.strangerOpenness+(t?.5*t.attraction+.25*t.attachment+.15*t.trust-.8*t.resentment-.8*t.fear:0)-.3*e.sadness-.2*e.anger-.2*e.fear);
+  return clamp(R.strangerOpenness+(t?.5*t.attraction+.25*t.attachment+.15*t.trust-.8*t.resentment-.8*t.fear:0)+CULTURE_RULES.hearsayWeight*hearsay(world,a,b.id)-.3*e.sadness-.2*e.anger-.2*e.fear);
 }
 /** One person's own answer today. Each side is asked separately; nobody's answer is
  * read from the other's, from a bond, or from yesterday. */
@@ -255,12 +260,12 @@ export const mutualConsent=(world,a,b)=>{const x=consents(world,a,b),y=consents(
 export const childMargins=(world,h)=>world.regionalPsychology?{fear:R.fearMargin*h.mind.emotions.fear,grief:R.griefMargin*h.mind.emotions.sadness}:{};
 /** People who matter here hold someone back; people who matter there, and a life
  * worse than they expect, draw them away. `leaves` says who is going or lives there. */
-export function pullToStay(world,h,leaves){
+export function pullToStay(world,h,leaves,inhabited=false){
   if(!world.regionalPsychology)return 0;
   let stay=0,go=0;
   for(const [id,t] of Object.entries(h.mind.ties))if(t.died===null){const v=attachmentTo(world,h,id)-.5*t.resentment;if(leaves(id,t))go+=v;else if(t.at===placeOf(world))stay+=v;}
   stay=Math.max(0,stay);go=Math.max(0,go);
-  return R.bondMargin*(stay-go)/(1+stay+go)-R.unhappyMargin*Math.max(0,.5-overallContentment(h));
+  return R.bondMargin*(stay-go)/(1+stay+go)-R.unhappyMargin*Math.max(0,.5-overallContentment(h))+placeMargin(world,h,inhabited);
 }
 /** Someone lonely here whose closest living person is, as far as they know, next door. */
 export function misses(world,h){
@@ -278,13 +283,13 @@ export function mood(h){
   if(e[k]>=.15)return {word:{joy:'Happy',anger:'Angry',fear:'Afraid',sadness:'Grieving'}[k]==='Grieving'&&!/death/.test(h.mind.causes.sadness?.why??'')?'Sad':{joy:'Happy',anger:'Angry',fear:'Afraid',sadness:'Grieving'}[k],emotion:k,cause:h.mind.causes[k]??null};
   const c=overallContentment(h);return {word:c<.42?'Discontented':c>.55?'Content':'Calm',emotion:null,cause:null};
 }
-const ratio=v=>Number.isFinite(v)&&v>=0&&v<=1,count=v=>Number.isSafeInteger(v)&&v>=0,WHY=['death','news-of-death','birth','learned','discovered','company','quarrel','hunger','illness'];
+const ratio=v=>Number.isFinite(v)&&v>=0&&v<=1,count=v=>Number.isSafeInteger(v)&&v>=0,WHY=['death','news-of-death','birth','learned','discovered','company','quarrel','hunger','illness','made-up','rebuffed'];
 export function validMind(h,world){
   if(!world.regionalPsychology)return h.mind===undefined;
   const m=h.mind,today=world.ecology.day,person=id=>/^human:[1-9]\d*$/.test(id)&&id!==h.id&&num(id)<world.population.nextHumanId,when=d=>count(d)&&d<=today,valley=n=>n===0||world.valleys.list.some(v=>v.n===n);
-  return !!m&&Object.keys(m).length===4&&!!m.emotions&&Object.keys(m.emotions).length===EMOTIONS.length&&EMOTIONS.every(k=>ratio(m.emotions[k]))&&
+  return !!m&&Object.keys(m).length===(world.regionalCulture?6:4)&&validCulture(world,h,person,when)&&!!m.emotions&&Object.keys(m.emotions).length===EMOTIONS.length&&EMOTIONS.every(k=>ratio(m.emotions[k]))&&
     !!m.causes&&Object.entries(m.causes).every(([k,c])=>EMOTIONS.includes(k)&&m.emotions[k]>0&&!!c&&WHY.includes(c.why)&&(c.id===null||person(c.id))&&when(c.day))&&
     !!m.satisfaction&&Object.keys(m.satisfaction).length===DOMAINS.length&&DOMAINS.every(k=>ratio(m.satisfaction[k]?.now)&&ratio(m.satisfaction[k].expect))&&
-    !!m.ties&&Object.keys(m.ties).length<=R.tieLimit&&Object.entries(m.ties).every(([id,t])=>person(id)&&!!t&&Object.keys(t).length===FEELINGS.length+4&&FEELINGS.every(k=>ratio(t[k]))&&when(t.day)&&valley(t.at)&&typeof t.raised==='boolean'&&(t.died===null||when(t.died)));
+    !!m.ties&&Object.keys(m.ties).length<=R.tieLimit&&Object.entries(m.ties).every(([id,t])=>person(id)&&!!t&&Object.keys(t).length===FEELINGS.length+(world.regionalCulture?5:4)&&(world.regionalCulture?t.row===null||when(t.row):t.row===undefined)&&FEELINGS.every(k=>ratio(t[k]))&&when(t.day)&&valley(t.at)&&typeof t.raised==='boolean'&&(t.died===null||when(t.died)));
 }
 export const validMinds=world=>world.regionalPsychology?!!world.minds&&Object.keys(world.minds).length===4&&Object.keys(initialMinds()).every(k=>count(world.minds[k])):world.minds===null;
