@@ -122,3 +122,7 @@ Schema v17. `observation.mjs` is the only way from exact stocks to a person's es
 ## Founders and gender — v0.4.11
 
 Still schema v17. `founders.mjs` adds six unrelated adults at creation (`createLivingWorld({community:true})`, the browser default; the core default stays at three) and refuses worlds that have started. `gender.mjs` derives female or male from the stored reproductive role, so nothing is kept twice and every save that has roles already shows it. It is used for display and marker colors only; reproduction keeps reading the role.
+
+## Several camps — v0.4.12
+
+Schema v18. The founding valley stays on the world object; every other valley is a record in `world.valleys.list` with its own `ecology`, `agriculture`, `knowledge` and stream source. `withValley(world,n,fn)` swaps those onto the world, with only that valley's people in `world.humans`, runs `fn` and puts everything back; calls do not nest. `livingDay` runs each valley's day in order, then compacts history once for everybody. The event RNG, case ledger, population counts and weather are shared. Detailed ground tiles of other valleys are rebuilt from position and ecology and never saved. `viewValley` gives the interface a read-only picture of one camp. Checks that compare people with counters (who learned what, who was ever ill) hold for all camps together; stocks and mass balance hold per valley, with `arrivedKg` and `departedKg` for carried food. See [CAMPS.md](CAMPS.md).
