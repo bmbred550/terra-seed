@@ -42,3 +42,7 @@ Implemented the narrow E1–E10 scope in [ECOLOGY_IMPLEMENTATION.md](ECOLOGY_IMP
 
 ## v0.4.1 — watershed and performance refinement
 Implemented [ECOLOGY_REFINEMENT.md](ECOLOGY_REFINEMENT.md). Next: empirical and scenario sensitivity calibration; landscape elevation/catchment discharge and water quality, realistic seasonal terrestrial cohort demography and nutritional variety; validated knowledge/time-driven fishing and farming; storage and multiple settlements with spatially distinct resource access; real browser profiling. The 25 kg single-camp stash and one access point are experimental bottlenecks, not demographic caps. Conflict, societal transitions and far-future migration remain deferred.
+
+## v0.4.2 — Phase B regional biology refinement
+
+[PHASE_B_REGIONAL_BIOLOGY.md](PHASE_B_REGIONAL_BIOLOGY.md) connects the daily watershed food and water ledger to accumulated deficits, ability, recovery and mortality. The next scoped C/D work is geography-specific adaptation and exposure/condition mechanisms, not a new phase numbering. Before broader demographic plans, investigate the measured long-term dependent-care and finite labor/food bottleneck under existing reproduction; retain voluntary decisions, finite resources, exact population accounting and natural failure. No arbitrary population cap, combat, social institutions, psychology or interstellar migration implemented.

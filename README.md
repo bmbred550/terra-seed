@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.4.1 — watershed ecology, renewable subsistence and performance refinement.**
+**Version 0.4.2 — Phase B regional biological survival and population stress trials.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
@@ -68,5 +68,10 @@ New worlds preserve the three founders, one river access tile, 1 m² hex resolut
 ## Regional ecology v0.4.0
 The browser default now runs the E1–E10 narrow prototype described in [ECOLOGY_IMPLEMENTATION.md](docs/ECOLOGY_IMPLEMENTATION.md). Select a scenario before **New world**: regional ecology + population, sustainability control, agriculture trial, or E0 local fixture. Version 7 saves preserve v1–v6 legacy scenarios without retroactively assigning ecology or demographics. Use `npm run ecology:trials` and `npm run ecology:scale` for repeatable test measurements. Earlier scope notes describe the historical local fixture. Do not infer field calibration, complete ecology, visual verification or million-person scale from these trials.
 
-## Watershed refinement v0.4.1 (current)
+## Watershed refinement v0.4.1
 New browser worlds now run the refined scenario; schema v8 preserves old regional mechanics and saves. Use **Legacy regional (v0.4.0 rules)** to start the older scenario. The same 1 km² basin now includes a connected ten-reach stream, finite groundwater, variable weather, soil-specific plant-available water, aquatic cohorts, observed-site revisits and proportional camp rationing. Select stream tiles to inspect depth, flow, habitat and fish. Fish are habitat only, not a new harvest method. See [ECOLOGY_REFINEMENT.md](docs/ECOLOGY_REFINEMENT.md) for assumptions, tests, limitations and results. Run `npm run ecology:refined-trials` and `npm run ecology:scale -- --refined` for the new trials.
+
+
+## Phase B regional survival v0.4.2 (current)
+
+The browser defaults to **Watershed ecology + Phase B**; core callers opt in with `createLivingWorld({refined:true,regionalBiology:true})`. Select a human to see accumulated energy, water, protein and fat stress, the nutrition capacity factor, health and the existing daily consumption. Partial shortages persist and recovery takes adequately supplied time. Existing old scenarios and v8 saves retain the prior rules. Generic life-event risk is now expressed as provisional annual game probabilities in the new mode only. Run `npm run biology:trials` and `npm run ecology:scale -- --biology`. See [Phase B regional biology](docs/PHASE_B_REGIONAL_BIOLOGY.md) for numerical assumptions, actual controls and unresolved long-term care/food feedback. No clinical calibration or verified million-person scale.

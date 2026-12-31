@@ -85,3 +85,7 @@ The historical one-/two-hex baseline above remains available via core fixtures, 
 
 ## v0.4.1 refined mode
 Schema v8 adds optional hydrology and refined soil/observation fields to canonical regional state. See [ECOLOGY_REFINEMENT.md](ECOLOGY_REFINEMENT.md) for single stock ownership, daily order, water and nitrogen boundaries, proportional camp allocation, paid observations, transient movement broad phase and atomic chunked save contract. Existing v7 saves set hydrology to null and keep their original dynamics.
+
+## Phase B regional biology — v0.4.2
+
+Schema v9 adds an explicit `regionalBiology` mode to the existing refined watershed scenario. The daily scheduler remains environment → finite subsistence/production → biology from actual allocated intake (inside subsistence) → life events → demography → periodic retention → detail projection. Biology owns nutrition stress, health, capacity and terminal events; ecology owns resource stocks and consumption. Movement and daily work read a nutrition capacity factor without giving actors extra stock or changing voluntary decisions. New mode only: annualized generic event probabilities; v8 and earlier migrations preserve their original dynamics. See [PHASE_B_REGIONAL_BIOLOGY.md](PHASE_B_REGIONAL_BIOLOGY.md).

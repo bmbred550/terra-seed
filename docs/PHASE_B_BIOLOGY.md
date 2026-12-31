@@ -29,3 +29,7 @@ Schema v4 adds biology; v1→v2→v3 migrations retain square geometry, v3→v4 
 The inspector shows health, life state, critical-exposure counters and movement capacity; dead records show cause/time and no action controls. Step 1 hr advances 60 existing minute boundaries, not a different time model. Finite founder supplies are deliberately not replenished; the tiny test world eventually fails. To study a stable population, implement sustainable production and an adequately sized habitat later.
 
 Test gate: npm run check (52 Node tests, 11 added). Controls cover individual deprivation and grace, real resource use, recovery, boundary rescue, external hazards, death exactly once, cleared occupancy, frozen state/commands, deterministic save and reload, v3 migration/validation and full fixture extinction. Existing 41 tests remain. No actual WebGL browser verification in this workspace (Chromium executable absent); do not claim visual verification.
+
+## Regional successor
+
+The accelerated fixture above remains available. The new watershed Phase B revision uses daily nutritional stress and annualized generic life events, detailed in [PHASE_B_REGIONAL_BIOLOGY.md](PHASE_B_REGIONAL_BIOLOGY.md). Earlier saves retain the original rules.

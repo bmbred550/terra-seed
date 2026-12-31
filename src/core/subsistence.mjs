@@ -1,7 +1,7 @@
 /** E4 daily camp excursion, finite production transaction and nutrition.
  * Times and nutrient targets are game hypotheses; not dietary recommendations. */
 import {waterAvailableAtCamp,drinkFromWatershed,refillCampBuffer} from './hydrology.mjs';
-import {isAlive,damageHealth} from './biology.mjs';
+import {isAlive,damageHealth,nutritionCapacity,updateRegionalBiology} from './biology.mjs';
 import {ageYears} from './life-events.mjs';
 import {tileCenter} from './grid.mjs';
 import {FOOD_TYPES,patchDistance,storeRoom,SMALL_ANIMAL_BODY_DRY_KG,SMALL_ANIMAL_EDIBLE_DRY_KG} from './ecology.mjs';
@@ -40,7 +40,7 @@ export function workCapacity(world,h){
   if(!isAlive(h)||age<18||h.target||h.biology.disease)return 0;
   const cached=dependentCache.get(world);
   const dependants=cached?.day===world.ecology.day?(cached.counts.get(h.id)??0):world.humans.filter(c=>isAlive(c)&&ageYears(c,world.tick)<6&&c.demography?.parentIds.includes(h.id)).length;
-  return Math.max(0,WORK_H*h.biology.health/100-Math.min(4,dependants*1.5));
+  return Math.max(0,WORK_H*h.biology.health/100*nutritionCapacity(h)-Math.min(4,dependants*1.5));
 }
 function observed(e,p){e.observed[p.id]={seedKg:p.seedKg,rootKg:p.rootKg,herbivores:p.herbivores,...(e.hydrology?{day:e.day}:{})};}
 function feasible(world,h,p,hours){
@@ -185,6 +185,10 @@ export function dailySubsistence(world,emit,beforeGather=()=>{}){
     if(waterFrac<.95)m.waterShortfallDays++;
     m.travelHours+=s.travelHours;m.labourHours+=s.workHours;
     start.energyDemandKcal+=req.energyKcal;start.energyIntakeKcal+=s.energyKcal;
+    if(world.regionalBiology){
+      updateRegionalBiology(world,h,{energy:foodFrac,water:waterFrac,protein:s.proteinKg/req.proteinKg,fat:s.fatKg/req.fatKg},emit);
+      continue;
+    }
     if(s.waterDeficitDays>=3)damageHealth(world,h,Math.max(1,Math.ceil((1-waterFrac)*12)),'dehydration',emit);
     if(isAlive(h)&&s.deficitDays>=7)damageHealth(world,h,Math.max(1,Math.ceil((1-foodFrac)*5)),'starvation',emit);
     if(isAlive(h)&&s.nutrientDeficitDays>=14)damageHealth(world,h,1,'malnutrition',emit);
