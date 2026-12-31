@@ -3,7 +3,7 @@
  * calibrated human data. There is no population target, quota or ceiling here:
  * every rule reads a person's own experience or the actual household. */
 import {powerIn} from './dmath.mjs';
-import {isAlive} from './biology.mjs';
+import {isAlive,NUTRITION_RULES} from './biology.mjs';
 import {isSymptomatic} from './disease-state.mjs';
 import {ageYears} from './life-events.mjs';
 import {dailyCareDemand} from './care.mjs';
@@ -19,6 +19,9 @@ export const HOUSEHOLD_RULES=Object.freeze({
   horizonsYears:Object.freeze([1,3,6,10]),expectedLifeYears:75,illnessCoverDays:7,
   parentShare:.5,youthCareShare:.5,infantAge:2,
   nursingHours:Object.freeze({1:0,2:.5,3:1.5}),nursingRelief:.25,
+  // G2: how far run down, as a share of the worst a body can bear, before someone
+  // hunts animals usually left to breed.
+  huntPatience:.1,huntPatienceRange:.6,
   // G2 household view (schema v17): shared productivity, seasons, own load.
   minPooledHours:120,minSeasonHours:40,cropYearEndDay:280,surePooledHours:2000,doubtMargin:.2,
   loadMemoryDays:60,easyLoad:.6,loadMargin:.6,healthMargin:.5,raiseYears:18,
@@ -98,6 +101,16 @@ export function updateOutlooks(world,people){
     rememberLand(o.land,s.lastPatchId!==null,wild.kcal/wild.areaM2);
     const k=fade(R.strainMemoryDays,power);o.careStrain=Math.min(1,o.careStrain*k+unmet*(1-k));
   }
+}
+
+/** G2: in ordinary times hunters leave some animals to breed. Someone whose body
+ * has run down from days of going short may decide that eating now matters more.
+ * The more cautious a person is about the future, the longer they hold out. It
+ * rests on what they feel themselves; the price is fewer animals later. One lucky
+ * meal does not end the need, since the body recovers slowly. */
+export function huntsReserve(world,h){
+  if(!world.regionalLearning||world.sensitivity?.crisisHunting===false)return false;
+  const n=h.biology.nutrition;return Math.max(...['energy','protein','fat'].map(k=>n[k]/NUTRITION_RULES[k].cap))>=R.huntPatience+R.huntPatienceRange*h.outlook.caution;
 }
 
 /** Voluntary allocation. Parents carry infants and at least half of later care;

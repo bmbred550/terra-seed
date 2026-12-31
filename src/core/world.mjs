@@ -21,7 +21,7 @@ import {configureChannelCell,isStreamCoordinate,isChannelCell} from './hydrology
 import {initialAdaptation,validAdaptation,updateThermalAdaptation} from './adaptation.mjs';
 import {initialImmuneHistory,validImmuneHistory} from './disease-state.mjs';
 import {initialEpidemiology,validEpidemiology,recordDiseaseDeath,seedContactOutbreak,updateDisease} from './disease.mjs';
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 export const TICK_SECONDS = 0.25;
 export const ECOLOGY_INTERVAL = 240; // one simulated minute
 export const HUMAN_RADIUS_M = 0.135; // symbolic marker, not anatomical scale
@@ -75,8 +75,8 @@ export function createEcologyTestWorld({seed=20261230}={}){
  * leave standing, as a multiple of the usual reserve. Always null in the browser. */
 function validSensitivity(s,regionalLearning){
   if(s===null)return true;
-  return !!regionalLearning&&!!s&&typeof s==='object'&&Object.keys(s).every(k=>['tending','wildRegrowth','reserve'].includes(k))&&(s.tending===undefined||typeof s.tending==='boolean')&&
-    (s.wildRegrowth===undefined||inRange(s.wildRegrowth,.1,4))&&(s.reserve===undefined||inRange(s.reserve,0,20));
+  return !!regionalLearning&&!!s&&typeof s==='object'&&Object.keys(s).every(k=>['tending','wildRegrowth','reserve','crisisHunting','peakShare','digLoss'].includes(k))&&['tending','crisisHunting'].every(k=>s[k]===undefined||typeof s[k]==='boolean')&&
+    (s.wildRegrowth===undefined||inRange(s.wildRegrowth,.1,4))&&(s.peakShare===undefined||inRange(s.peakShare,.05,1))&&(s.digLoss===undefined||inRange(s.digLoss,0,1))&&(s.reserve===undefined||inRange(s.reserve,0,20));
 }
 /** Opt-in regional ecology, biology, adaptation and disease modes; legacy/E0 fixtures retain their semantics. */
 export function createLivingWorld({seed=20261230,lifeEvents=true,reproduction=false,agricultureExperiment=false,refined=false,regionalBiology=false,regionalAdaptation=false,regionalDisease=false,regionalAgriculture=false,regionalKnowledge=false,regionalEcologyRefinement=false,regionalDemography=false,regionalLearning=false,outbreakExperiment=false,community=false,sensitivity=null}={}){
@@ -347,6 +347,8 @@ export function deserialize(json){
     if(s.regionalLearning)migrateFirstLearning(s);
     s.sensitivity=null;s.schemaVersion=17;
   }
+  // v0.4.12 counts animals taken from the breeding reserve in a crisis.
+  if(s?.schemaVersion===17){if(s.regionalLearning)s.ecology.metrics.reserveHunted=0;s.schemaVersion=18;}
   if(!s||s.schemaVersion!==SCHEMA_VERSION||!validSensitivity(s.sensitivity,s.regionalLearning)||typeof s.regionalLearning!=='boolean'||s.regionalLearning&&!s.regionalDemography||typeof s.regionalDemography!=='boolean'||s.regionalDemography&&!s.regionalEcologyRefinement||typeof s.regionalEcologyRefinement!=='boolean'||s.regionalEcologyRefinement&&!s.regionalKnowledge||typeof s.regionalKnowledge!=='boolean'||s.regionalKnowledge&&!s.regionalAgriculture||typeof s.regionalAgriculture!=='boolean'||s.regionalAgriculture&&!s.regionalDisease||typeof s.regionalDisease!=='boolean'||s.regionalDisease&&!s.regionalAdaptation||typeof s.regionalAdaptation!=='boolean'||s.regionalAdaptation&&!s.regionalBiology||typeof s.regionalBiology!=='boolean'||s.regionalBiology&&!s.ecology?.hydrology||typeof s.lifeEvents!=='boolean'||!integer(s.rngState)||s.rngState<0||s.rngState>0xffffffff)throw new Error('Unsupported world schema');
   const d=s.dimensions,g=s.grid;
   if(!g||!['hex','square'].includes(g.kind)||!integer(g.columns)||!integer(g.rows)||g.columns<1||g.rows<1||g.columns*g.rows>MAX_DENSE_CELLS||g.tileAreaM2!==TILE_AREA_M2)throw new Error('Invalid grid');

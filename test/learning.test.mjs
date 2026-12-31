@@ -169,6 +169,7 @@ test('G2: people with plenty do not tend; pressure leads to a two-year test judg
   const calm=world(2200);assert.equal(wildFoodLooksShort(calm),false);assert.equal(calm.knowledge.craftTrials['wild-tending'].started,0);
   const w=testing(),t=w.knowledge.tendingTrial,start=t.startDay,h=w.humans.find(h=>h.id===t.actorId);
   assert.notEqual(t.patchId,t.controlId);assert.equal(wildFoodLooksShort(w),true);save(w);
+  t.tendedSeen=1; // had already seen much more on tended ground: a third more growth is easily missed
   while(w.knowledge.tendingTrial){const before={...w.knowledge.tendingTrial};advanceDays(w,1);const now=w.knowledge.tendingTrial;if(now?.looks>before.looks)assert.ok(h.subsistence.workHours>=2*C.lookHours&&h.subsistence.travelHours>0);}
   assert.ok(w.ecology.day-start>365+C.tendLookStart);assert.equal(w.knowledge.discoveries['wild-tending'],1);assert.ok(h.subsistence.workHours>=2*C.lookHours);save(w);balance(w);
 });
@@ -191,7 +192,7 @@ test('G2: a claim without a genuine finished experiment teaches nothing and chan
   // Every ready person, no experiment on record: neither evidence nor eligibility is enough.
   const ready=world(1100);for(const p of ready.humans){p.learning.methods['woven-storage'].learnedDay=null;p.subsistence.workHours=1;for(const id of methodsIn(ready))if(!knowsMethod(ready,p,id))refuse(ready,p,id);}
   // A complete record still needs today's own paid look by the person who ran it.
-  const full=testing(),q=full.humans.find(x=>x.id===h.id);while(!(full.knowledge.tendingTrial.years===1&&full.knowledge.tendingTrial.looks===2))advanceDays(full,1);advanceDays(full,1);
+  const full=testing(),q=full.humans.find(x=>x.id===h.id);full.knowledge.tendingTrial.tendedSeen=1;while(!(full.knowledge.tendingTrial.years===1&&full.knowledge.tendingTrial.looks===2))advanceDays(full,1);advanceDays(full,1);
   Object.assign(full.knowledge.tendingTrial,{looks:3});q.subsistence.workHours=1;refuse(full,q,'wild-tending');
   full.knowledge.tendingTrial.lastLookDay=full.ecology.day;for(const p of full.humans)if(p!==q){p.subsistence.workHours=1;refuse(full,p,'wild-tending');}
   q.subsistence.workHours=0;refuse(full,q,'wild-tending');q.subsistence.workHours=1;assert.equal(learnFromCompletedExperiment(full,q,'wild-tending'),true);

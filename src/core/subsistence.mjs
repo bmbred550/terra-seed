@@ -3,7 +3,7 @@ import {recordPlantStudy} from './knowledge-state.mjs';
 /** E4 daily camp excursion, finite production transaction and nutrition.
  * Times and nutrient targets are game hypotheses; not dietary recommendations. */
 import {allocateCare} from './care.mjs';
-import {productiveFraction,recordReturn,updateOutlooks,mealShares,reserveDays} from './household.mjs';
+import {productiveFraction,recordReturn,updateOutlooks,mealShares,reserveDays,huntsReserve} from './household.mjs';
 import {releasePlantingSeed,plannedCropKg} from './farm-state.mjs';
 import {patchImpression,lookSpread,OBSERVATION_RULES} from './observation.mjs';
 import {diseaseWorkFactor} from './disease-state.mjs';
@@ -13,7 +13,7 @@ import {isAlive,damageHealth,nutritionCapacity,updateRegionalBiology} from './bi
 import {ageYears} from './life-events.mjs';
 import {tileCenter} from './grid.mjs';
 import {isMember} from './members.mjs';
-import {FOOD_TYPES,patchDistance,storeRoom,SMALL_ANIMAL_BODY_DRY_KG,SMALL_ANIMAL_EDIBLE_DRY_KG} from './ecology.mjs';
+import {loseDugPlants,FOOD_TYPES,patchDistance,storeRoom,SMALL_ANIMAL_BODY_DRY_KG,SMALL_ANIMAL_EDIBLE_DRY_KG} from './ecology.mjs';
 import {productionAction,createActionRegistry} from './decision/registry.mjs';
 import {evaluatePlans} from './decision/engine.mjs';
 
@@ -92,7 +92,7 @@ export function gather(world,h,p,kind,hours,{reserveCount=0}={}){
   if(kind==='meat'){
     const taken=Math.min(Math.max(0,p.herbivores-reserveCount),Math.floor(hours/2+1e-8),Math.floor(storeRoom(e)/SMALL_ANIMAL_EDIBLE_DRY_KG+1e-8));p.herbivores-=taken;got=taken*SMALL_ANIMAL_EDIBLE_DRY_KG;p.detritusKg+=taken*(SMALL_ANIMAL_BODY_DRY_KG-SMALL_ANIMAL_EDIBLE_DRY_KG);
     if(!p.herbivores){p.detritusKg+=p.herbivoreRecruitment*.8;p.herbivoreRecruitment=0;}
-  }else{got=Math.min(p[key],hours*rate,storeRoom(e));p[key]-=got;}
+  }else{got=Math.min(p[key],hours*rate,storeRoom(e));p[key]-=got;if(kind==='root')loseDugPlants(world,p,got);}
   h.subsistence.workHours+=hours;h.subsistence.travelHours+=travelToPatch(world,h,p);h.subsistence.lastPatchId=p.id;
   if(kind!=='meat'){recordLandPractice(world,h,p,hours);recordPlantStudy(world,h,kind,hours,got);}
   e.store[kind]+=got;recordReturn(world,h,kind,got);e.ledger.harvestedKg+=got;e.metrics.harvestKg+=got;noticePatch(world,h,p);
@@ -149,9 +149,9 @@ const preyReserve=p=>Math.floor(p.landM2/2500);
 // What gatherers leave standing. The multiplier is 1 except in sensitivity trials,
 // where people leave more, roots included, or strip a place bare.
 const reserveOf=world=>world.sensitivity?.reserve??1;
-const leftBehind=(p,kind,reserve)=>kind==='meat'?Math.floor(preyReserve(p)*reserve):kind==='seed'?seedBankKg(p)*reserve:seedBankKg(p)*Math.max(0,reserve-1);
-function gatherable(p,kind,stock,emergency,reserve=1){
-  if(kind==='meat')return Math.max(0,stock.herbivores-leftBehind(p,kind,reserve))*SMALL_ANIMAL_EDIBLE_DRY_KG;
+const leftBehind=(p,kind,reserve,crisis=false)=>kind==='meat'?crisis?0:Math.floor(preyReserve(p)*reserve):kind==='seed'?seedBankKg(p)*reserve:seedBankKg(p)*Math.max(0,reserve-1);
+function gatherable(p,kind,stock,emergency,reserve=1,crisis=false){
+  if(kind==='meat')return Math.max(0,stock.herbivores-leftBehind(p,kind,reserve,crisis))*SMALL_ANIMAL_EDIBLE_DRY_KG;
   return Math.max(0,stock[kind+'Kg']-(emergency?0:leftBehind(p,kind,reserve)));
 }
 /** Remembered (possibly stale) routine wild food on patches the camp has visited. */
@@ -164,9 +164,9 @@ export function knownWildFood(world){
 }
 /** Committed multi-food excursion: same time/stock/storage validation for all
  * components. No actual stock is consulted by the planner; failed visits cost time. */
-export function gatherMixed(world,h,p,jobs,{emergency=false}={}){
+export function gatherMixed(world,h,p,jobs,{emergency=false,crisis=false}={}){
   const e=world.ecology;
-  if(!world.regionalEcologyRefinement||!isMember(world,h)||!isAlive(h)||h.needs.intent!=='auto'||!e.patches.includes(p)||!e.knownPatches.includes(p.id)||!Array.isArray(jobs)||jobs.length<1||jobs.length>3||new Set(jobs.map(j=>j?.kind)).size!==jobs.length||jobs.some(j=>!j||!foragingKinds.includes(j.kind)||!Number.isFinite(j.hours)||j.hours<=0||j.kind==='meat'&&Math.abs(j.hours/2-Math.round(j.hours/2))>1e-8)||typeof emergency!=='boolean')return {ok:false};
+  if(!world.regionalEcologyRefinement||!isMember(world,h)||!isAlive(h)||h.needs.intent!=='auto'||!e.patches.includes(p)||!e.knownPatches.includes(p.id)||!Array.isArray(jobs)||jobs.length<1||jobs.length>3||new Set(jobs.map(j=>j?.kind)).size!==jobs.length||jobs.some(j=>!j||!foragingKinds.includes(j.kind)||!Number.isFinite(j.hours)||j.hours<=0||j.kind==='meat'&&Math.abs(j.hours/2-Math.round(j.hours/2))>1e-8)||typeof emergency!=='boolean'||typeof crisis!=='boolean'||crisis&&!huntsReserve(world,h))return {ok:false};
   const hours=jobs.reduce((v,j)=>v+j.hours,0);
   if(!feasible(world,h,p,hours))return {ok:false};
   h.subsistence.workHours+=hours;h.subsistence.travelHours+=travelToPatch(world,h,p);h.subsistence.lastPatchId=p.id;
@@ -175,14 +175,16 @@ export function gatherMixed(world,h,p,jobs,{emergency=false}={}){
     const rate=gatheringRate(world,h,p,kind);
     let got;
     if(kind==='meat'){
-      const count=Math.min(Math.floor(paid/2+1e-8),Math.max(0,p.herbivores-leftBehind(p,'meat',reserveOf(world))),Math.floor(storeRoom(e)/SMALL_ANIMAL_EDIBLE_DRY_KG+1e-8));
+      const count=Math.min(Math.floor(paid/2+1e-8),Math.max(0,p.herbivores-leftBehind(p,'meat',reserveOf(world),crisis)),Math.floor(storeRoom(e)/SMALL_ANIMAL_EDIBLE_DRY_KG+1e-8));
+      if(crisis)e.metrics.reserveHunted+=Math.max(0,Math.min(count,leftBehind(p,'meat',reserveOf(world))-(p.herbivores-count)));
       got=count*SMALL_ANIMAL_EDIBLE_DRY_KG;p.herbivores-=count;p.detritusKg+=count*(SMALL_ANIMAL_BODY_DRY_KG-SMALL_ANIMAL_EDIBLE_DRY_KG);
       if(!p.herbivores){p.detritusKg+=p.herbivoreRecruitment*.8;p.herbivoreRecruitment=0;}
     }else{
       got=Math.min(gatherable(p,kind,p,emergency,reserveOf(world)),paid*rate,storeRoom(e));p[kind+'Kg']-=got;
+      if(kind==='root')loseDugPlants(world,p,got);
       recordLandPractice(world,h,p,paid);recordPlantStudy(world,h,kind,paid,got);
     }
-    if(world.regionalLearning&&gatherable(p,kind,p,emergency,reserveOf(world))<1e-9)pickedOver[kind==='meat'?'herbivores':kind+'Kg']=emergency&&kind!=='meat'?0:leftBehind(p,kind,reserveOf(world));
+    if(world.regionalLearning&&gatherable(p,kind,p,emergency,reserveOf(world),crisis)<1e-9)pickedOver[kind==='meat'?'herbivores':kind+'Kg']=emergency&&kind!=='meat'?0:leftBehind(p,kind,reserveOf(world),crisis);
     e.store[kind]+=got;harvestedKg+=got;recordReturn(world,h,kind,got);
   }
   e.ledger.harvestedKg+=harvestedKg;e.metrics.harvestKg+=harvestedKg;noticePatch(world,h,p,pickedOver);
@@ -196,8 +198,17 @@ function stockValue(n,req,days){
   return 8*(coverage('energy',1)+.18*coverage('protein',1)+.38*coverage('fat',1))+
     coverage('energy',days)+.18*coverage('protein',days)+.38*coverage('fat',days);
 }
-function mixedPlan(world,h,req,days,emergency=false){
-  const e=world.ecology,s=h.subsistence,room=storeRoom(e),crop=Math.min(e.store.crop,plannedCropKg(e)*days),stock=nutrientStock(e.store,crop);
+/** G2: the best single meal today's store allows. A heap of roots holds plenty of
+ * fat in total, but nobody can eat a heap; only the meal says what is missing. */
+function mealToday(e,req){
+  const meal=balancedMeal(e,{energyKcal:req.energy,proteinKg:req.protein,fatKg:req.fat});
+  return nutrientStock(meal,meal.crop);
+}
+function mixedPlan(world,h,req,days,emergency=false,crisis=false,meal=null){
+  const e=world.ecology,s=h.subsistence,room=storeRoom(e),crop=Math.min(e.store.crop,plannedCropKg(e)*days),stock=meal??nutrientStock(e.store,crop);
+  // With enough to fill everyone, new food replaces some of the meal instead of
+  // adding to it, so it only helps as far as it is richer than what it replaces.
+  const full=meal&&meal.energy>=req.energy*.95,gain=(f,k)=>full?Math.max(0,f[k+'Kg']-f.kcal*meal[k]/meal.energy):f[k+'Kg'];
   const start=stockValue(stock,req,days),max=stockValue({energy:Infinity,protein:Infinity,fat:Infinity},req,days);
   if(room<=1e-8||start>=max-1e-9)return null;
   let best=null;const power=powerIn(world);
@@ -207,7 +218,7 @@ function mixedPlan(world,h,req,days,emergency=false){
     const travel=travelToPatch(world,h,p),free=workCapacity(world,h)-s.workHours-s.travelHours-travel-travelToCamp(world,h);
     if(free<=1e-8)continue;
     const here=efficiency(p),rates=Object.fromEntries(foragingKinds.map(k=>[k,gatheringRate(world,h,p,k,here)]));
-    const available=Object.fromEntries(foragingKinds.map(k=>[k,gatherable(p,k,e.observed[p.id],emergency,reserveOf(world))]));
+    const available=Object.fromEntries(foragingKinds.map(k=>[k,gatherable(p,k,e.observed[p.id],emergency,reserveOf(world),crisis)]));
     if(!foragingKinds.some(k=>available[k]>1e-8))continue;
     for(const order of orders){
       const n={...stock},jobs=[];let time=free,space=room;
@@ -216,16 +227,17 @@ function mixedPlan(world,h,req,days,emergency=false){
         // Meat is highly perishable: at most a day's modeled energy in stock,
         // while seeds and roots can build a reserve. No forced nutrient exchange.
         const cap=kind==='meat'?Math.max(0,req.energy/f.kcal-e.store.meat):Infinity;
-        const need=Math.max((req.energy*days-n.energy)/f.kcal,(req.protein*days-n.protein)/f.proteinKg,(req.fat*days-n.fat)/f.fatKg,0);
+        const protein=gain(f,'protein'),fat=gain(f,'fat'),wants=(k,v)=>v>1e-9?(req[k]*days-n[k])/v:0;
+        const need=Math.max((req.energy*days-n.energy)/f.kcal,wants('protein',protein),wants('fat',fat),0);
         let mass=Math.min(need,cap,space,available[kind],time*rate);
         if(kind==='meat')mass=Math.floor(mass/SMALL_ANIMAL_EDIBLE_DRY_KG+1e-9)*SMALL_ANIMAL_EDIBLE_DRY_KG;
         if(mass<=1e-8)continue;
         const hours=mass/rate;jobs.push({kind,hours});time-=hours;space-=mass;
-        n.energy+=mass*f.kcal;n.protein+=mass*f.proteinKg;n.fat+=mass*f.fatKg;
+        n.energy+=full?0:mass*f.kcal;n.protein+=mass*protein;n.fat+=mass*fat;
       }
       if(!jobs.length)continue;
       const score=(stockValue(n,req,days)-start)/power(Math.max(.25,travel+free-time),.45);
-      if(score>1e-10&&(!best||score>best.score+1e-12))best={p,jobs,score,emergency};
+      if(score>1e-10&&(!best||score>best.score+1e-12))best={p,jobs,score,emergency,crisis};
     }
   }
   return best;
@@ -249,17 +261,18 @@ function refinedGathering(world,people,requirements){
     // multi-day reserves. Actual meal and emergency seed release remain later.
     if(e.day%7===1&&h===people[0]){if(!scout(world,h))refreshKnown(world,h);}
     for(let trip=0;trip<2;trip++){
-      const today=nutrientStock(e.store,plannedCropKg(e));
+      const meal=world.regionalLearning?mealToday(e,req):null,today=meal??nutrientStock(e.store,plannedCropKg(e));
       const urgent=today.energy<req.energy-1e-7||today.protein<req.protein-1e-7||today.fat<req.fat-1e-7;
-      let plan=urgent?mixedPlan(world,h,req,1):mixedPlan(world,h,req,days);
-      if(!plan&&urgent)plan=mixedPlan(world,h,req,1,true);
+      const crisis=urgent&&huntsReserve(world,h),tryPlan=emergency=>mixedPlan(world,h,req,1,emergency,crisis,meal);
+      let plan=urgent?tryPlan(false):mixedPlan(world,h,req,days);
+      if(!plan&&urgent)plan=tryPlan(true);
       // G2 memories are rough, so a place already worked can seem to hold a last
       // handful. Hungry people look at new ground before walking for less than one
       // person's food.
-      if(world.regionalLearning&&urgent&&plan&&plan.jobs.reduce((n,j)=>n+j.hours*baseGatherRate(j.kind)*FOOD_TYPES[j.kind].kcal,0)<req.energy/people.length&&scout(world,h))plan=mixedPlan(world,h,req,1)||plan;
-      if(!plan&&urgent&&(refreshKnown(world,h)||scout(world,h)))plan=mixedPlan(world,h,req,1)||mixedPlan(world,h,req,1,true);
+      if(world.regionalLearning&&urgent&&plan&&plan.jobs.reduce((n,j)=>n+j.hours*baseGatherRate(j.kind)*FOOD_TYPES[j.kind].kcal,0)<req.energy/people.length&&scout(world,h))plan=tryPlan(false)||plan;
+      if(!plan&&urgent&&(refreshKnown(world,h)||scout(world,h)))plan=tryPlan(false)||tryPlan(true);
       if(!plan)break;
-      gatherMixed(world,h,plan.p,plan.jobs,{emergency:plan.emergency});
+      gatherMixed(world,h,plan.p,plan.jobs,{emergency:plan.emergency,crisis:plan.crisis});
     }
   }
   const actual=nutrientStock(e.store,e.store.crop);
