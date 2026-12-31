@@ -108,3 +108,7 @@ Phase E now has a scoped implementation: [PHASE_E_AGRICULTURE.md](PHASE_E_AGRICU
 
 
 G1 is implemented in v0.4.6: [PHASE_G1_KNOWLEDGE.md](PHASE_G1_KNOWLEDGE.md). Distinct individual method, skill, observations, physical inputs and contextual adaptation replace experimental grants for two methods in the new mode. Beliefs and complex tool chains remain unimplemented; no change to earlier reproductive or psychological policy. The first viable-community gate remains open.
+
+### v0.4.7 E refinement
+
+See [ECOLOGY_SUSTAINABILITY_REFINEMENT.md](ECOLOGY_SUSTAINABILITY_REFINEMENT.md) for actual new mode. Resource/regrowth and completed-season counters remain ecology-owned; mixed paid excursions and actual food composition remain subsistence-owned; observed yields guide agriculture planning without changing biophysical yield. F voluntary expected security remains separate, as do G1 study/skill, adaptation and physical tools.

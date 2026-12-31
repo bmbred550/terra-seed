@@ -64,3 +64,7 @@ Implemented [ECOLOGY_REFINEMENT.md](ECOLOGY_REFINEMENT.md). Next: empirical and 
 ## v0.4.6 — G1 discovery and transmission implemented
 
 [PHASE_G1_KNOWLEDGE.md](PHASE_G1_KNOWLEDGE.md) implements authentic seed/fiber experiments, individual knowledge, paid teaching and slow practical proficiency for the two currently supported methods; G1 ordinary worlds receive no experimental grant. E agriculture can now emerge and survive original inventor death through taught successors. The ten-year trial improvements are real but extended starvation shows the Founding Community gate remains open. Next scoped priority: E/F labor and sustainable production/care/demography refinement with genuine material tool access and appropriate voluntary willingness seams; further G belief and knowledge categories only where mechanics warrant.
+
+## v0.4.7 — E sustainability refinement implemented
+
+[E refinement](ECOLOGY_SUSTAINABILITY_REFINEMENT.md) addresses gathering logistics, regenerative resource access, meal selection and measured season planning. All three growing 10y trials survive and a fixed-population 30y control maintains food/water/nutrients; growing 30y extensions still collapse (years 12–14). Next scoped dependency: F voluntary reproduction security/care and age-labor feedback. Tools, regional fields and other food webs are future physical/knowledge dependencies; not arbitrary productivity or fertility changes.

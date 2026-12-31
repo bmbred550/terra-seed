@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.4.6 — Phase G1 individual discovery, skill and teaching.**
+**Version 0.4.7 — Phase E ecological sustainability refinement.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
@@ -92,6 +92,10 @@ Select **Phase D (v0.4.4 rules)** for the prior scenario. Select **Contact illne
 Select **Phase E (v0.4.5 rules)** for the earlier no-grant subsistence control. Select **Growing agricultural clan (method grant)** for the explicit farm + birth + life-event trial, or **Agriculture trial (method grant)** to isolate agriculture. Inspect a human's care and sowable area; inspect the home patch for natural arable land, actual planting, seed reserve, bins and cumulative harvest. Grain is grown and stored through finite seasonal transactions, and earlier adaptation pace is unchanged. Run `npm run agriculture:trials` and `npm run ecology:scale -- --agriculture`. See [Phase E](docs/PHASE_E_AGRICULTURE.md)—two ten-year farm seeds survive, but the extended trial collapses. No claim of multi-generation viability or actual browser validation.
 
 
-## Phase G1 knowledge and skill v0.4.6 (current)
+## Phase G1 knowledge and skill v0.4.6 (historical)
 
-New worlds default to **Emergent community + Phase G1** without starting method grants. Select **Knowledge trial (fixed population)** to isolate learning from births and random life events. Inspect learning progress, method provenance and distinct proficiency on the human, and field/bin state at the home patch. Cultivation requires genuine planted/observed/harvested evidence; woven storage requires real material construction; transfer requires paid co-present teaching. Phase E and historical method-grant farm cases remain selectable. Run `npm run knowledge:trials` and `npm run ecology:scale -- --knowledge`. [G1 contract and observed results](docs/PHASE_G1_KNOWLEDGE.md). No general beliefs, full tool economy or multigenerational viability claim.
+The historical **Phase G1 (v0.4.6 rules)** scenario remains selectable without starting method grants. Inspect learning progress, method provenance and distinct proficiency on the human, and field/bin state at the home patch. Cultivation requires genuine planted/observed/harvested evidence; woven storage requires real material construction; transfer requires paid co-present teaching. Phase E and historical method-grant farm cases remain selectable. Run `npm run knowledge:trials` and `npm run ecology:scale -- --knowledge`. [G1 contract and observed results](docs/PHASE_G1_KNOWLEDGE.md). No general beliefs, full tool economy or multigenerational viability claim.
+
+## Ecology sustainability refinement v0.4.7 (current)
+
+New worlds default to **Emergent community · refined ecology** without a method grant; choose **Refined ecology (fixed population)** for controls. Mixed paid excursions, voluntary seed-bank retention, finite root-supported regrowth, nutrient-aware allocation and harvest-based planning improve real access without faster skill or crop growth. All three 10-year growing trials reach ten people without modeled shortfalls; one constant-population control sustains three founders for 30 years, but all three growing extensions eventually fail. See [sustainability contract and evidence](docs/ECOLOGY_SUSTAINABILITY_REFINEMENT.md). Run `npm run ecology:sustainability-trials`. v13 saves preserve the older rules.

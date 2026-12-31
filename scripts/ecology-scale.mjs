@@ -11,8 +11,8 @@ import {initialNeeds} from '../src/core/survival.mjs';
 import {initialSubsistence} from '../src/core/subsistence.mjs';
 import {tileCenter} from '../src/core/grid.mjs';
 for(const count of [100,1000,10000]){
-  const regionalKnowledge=process.argv.includes("--knowledge"),regionalAgriculture=regionalKnowledge||process.argv.includes("--agriculture"),regionalDisease=regionalAgriculture||process.argv.includes("--disease"),regionalAdaptation=regionalDisease||process.argv.includes("--adaptation"),regionalBiology=regionalAdaptation||process.argv.includes("--biology");
-  const w=createLivingWorld({lifeEvents:false,refined:regionalBiology||process.argv.includes("--refined"),regionalBiology,regionalAdaptation,regionalDisease,regionalAgriculture,regionalKnowledge,outbreakExperiment:regionalDisease});
+  const regionalEcologyRefinement=process.argv.includes("--sustainability"),regionalKnowledge=regionalEcologyRefinement||process.argv.includes("--knowledge"),regionalAgriculture=regionalKnowledge||process.argv.includes("--agriculture"),regionalDisease=regionalAgriculture||process.argv.includes("--disease"),regionalAdaptation=regionalDisease||process.argv.includes("--adaptation"),regionalBiology=regionalAdaptation||process.argv.includes("--biology");
+  const w=createLivingWorld({lifeEvents:false,refined:regionalBiology||process.argv.includes("--refined"),regionalBiology,regionalAdaptation,regionalDisease,regionalAgriculture,regionalKnowledge,regionalEcologyRefinement,outbreakExperiment:regionalDisease});
   const seededDisease=w.humans[0].biology.disease;
   const side=Math.max(32,Math.ceil(Math.sqrt(count)));expandWorld(w,side,side);
   w.humans=Array.from({length:count},(_,i)=>{

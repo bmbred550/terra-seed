@@ -105,3 +105,7 @@ Schema v12 enables E only atop D and preserves earlier modes on migration. See [
 ## Phase G1 individual method discovery — v0.4.6
 
 [PHASE_G1_KNOWLEDGE.md](PHASE_G1_KNOWLEDGE.md) compacts individual observed evidence, learned method/provenance and practical skill, without globally available technology labels. Real bounded crop/fiber experiments and paid co-present instruction are the only G1 learning paths. Skill credit comes from actual paid method work with next-day effectiveness and slow decay. Physical agriculture/storage remains an independent validated system; paid knowledge work shares the same care/travel/labor budget. Schema v13 migrates v12/earlier to G-disabled; births initialize empty learning and dead inventor abandonment preserves crop residue and ledger. Future beliefs, more methods/tools and fuller demographic care remain separate.
+
+## v0.4.7 — Phase E sustainability refinement
+
+Schema v14 enables `regionalEcologyRefinement` only atop G1; older saves migrate with flag false. `subsistence.mjs` owns observed mixed-excursion planning, one paid visit with actual independent stocks and paid work, and pure finite shared meal selection. `ecology.mjs` transfers stored root to wild plants and rolls completed area/harvest counters at seasonal retirement. `agriculture.mjs` uses measured completed yields only for planning and coordinates knowledgeable adults with the unchanged budget. Domain ownership, daily scheduler, G1 learning rates and adaptation are preserved. [E refinement](ECOLOGY_SUSTAINABILITY_REFINEMENT.md).

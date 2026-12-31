@@ -72,7 +72,7 @@ export function initialEcology(world,{refined=false}={}){
     lastDay:null};
   // Explicit initial predator population in one suitable habitat patch; not a spawn during simulation.
   patches[Math.min(11,patches.length-1)].predators=1;
-  if(world.regionalAgriculture)e.farming=initialFarming();
+  if(world.regionalAgriculture)e.farming=initialFarming(world.regionalEcologyRefinement);
   e.ledger.initial=ecologyTotals(e);
   return e;
 }
@@ -154,7 +154,7 @@ function cohort(e,p,key,recruitKey,bodyKg,foodKg,capacity,deathRate){
   if(!p[key]&&p[recruitKey]){p.detritusKg+=p[recruitKey]*bodyKg;p[recruitKey]=0;}
   const waste=eaten*.35;p.detritusKg+=waste;respire(e,p,eaten-waste);
 }
-export function updatePatchDay(e,p,weather,day){
+export function updatePatchDay(e,p,weather,day,regenerative=false){
   const l=e.ledger,area=p.landM2,rain=weather.rainMm*area;
   p.waterL+=rain;l.rainL+=rain;
   const overflow=Math.max(0,p.waterL-p.capacityL);p.waterL-=overflow;if(!e.hydrology)l.overflowL+=overflow;
@@ -182,6 +182,11 @@ export function updatePatchDay(e,p,weather,day){
   detritus(p,'cropKg',.001);detritus(p,'cropFoodKg',.003);
   // Seed bank recruits slowly if a viable wild plant stock remains or edible seeds exist.
   if(p.wildKg<.027*freeArea*.5){const x=loss(p,'seedKg',Math.min(p.seedKg*.002,Math.max(0,.027*freeArea-p.wildKg)));p.wildKg+=x;}
+  // Existing living root storage can also support regrowth of the wild plant
+  // cohort, as a finite transfer (not atmospheric biomass creation).
+  if(regenerative&&moisture>.1&&p.wildKg<.027*freeArea*.5){
+    const x=loss(p,'rootKg',Math.min(p.rootKg*.001*moisture*temperature,Math.max(0,.027*freeArea*.5-p.wildKg)));p.wildKg+=x;
+  }
   const pastureShare=freeArea>0?p.pastureM2/freeArea:0;
   const wildAvailable=p.grassKg*(1-pastureShare),domesticAvailable=p.grassKg*pastureShare;
   const eaten=loss(p,'grassKg',Math.min(p.herbivores*.018,wildAvailable));
@@ -214,12 +219,13 @@ export function advanceEnvironment(world){
   const e=world.ecology;e.day++;
   const weather=e.hydrology?refinedWeather(world.seed,e.day,world.climate):weatherFor(e.day,world.climate);
   if(e.hydrology)beginRiverDay(e.hydrology);
-  for(const p of e.patches)updatePatchDay(e,p,weather,e.day);
+  for(const p of e.patches)updatePatchDay(e,p,weather,e.day,world.regionalEcologyRefinement);
   if(e.hydrology)advanceRiver(e,weather);else updateAquaticDay(e,weather,world.cells.some(c=>c.river?.inflowLPerMinute>0));
   if(e.farming){
     // The season ends even if no worker can make the harvest. Residue returns to litter.
     const f=e.farming,p=e.patches[0];
     if(f.sownDay!==null&&seasonDay(e.day)>FARM_RULES.harvestEnd){
+      if(world.regionalEcologyRefinement){f.completedAreaM2+=p.farmM2;f.completedHarvestKg+=f.seasonHarvestKg;f.seasonHarvestKg=0;}
       f.cropLostKg+=p.cropFoodKg;p.detritusKg+=p.cropKg+p.cropFoodKg;p.cropKg=0;p.cropFoodKg=0;p.farmM2=0;f.sownDay=null;
     }
     const protectedSeed=Math.min(f.seedReserveKg,f.bins*FARM_RULES.binCapacityKg),spoiled=protectedSeed*.0005+(f.seedReserveKg-protectedSeed)*.001;f.seedReserveKg-=spoiled;f.wildSeedKg=f.seedReserveKg+spoiled>0?f.wildSeedKg*f.seedReserveKg/(f.seedReserveKg+spoiled):0;p.detritusKg+=spoiled;f.seedSpoiledKg+=spoiled;e.ledger.spoiledKg+=spoiled;

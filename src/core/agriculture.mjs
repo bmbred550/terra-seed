@@ -7,7 +7,7 @@ import {landEfficiency,recordLandPractice,substrateWeights} from './adaptation.m
 import {isAlive} from './biology.mjs';
 import {workCapacity,travelToCamp,travelToPatch,needsFor} from './subsistence.mjs';
 import {tileAtPoint} from './grid.mjs';
-import {patchForCell,storeRoom,SMALL_ANIMAL_BODY_DRY_KG,SMALL_ANIMAL_EDIBLE_DRY_KG} from './ecology.mjs';
+import {FOOD_TYPES,patchForCell,storeRoom,SMALL_ANIMAL_BODY_DRY_KG,SMALL_ANIMAL_EDIBLE_DRY_KG} from './ecology.mjs';
 export const METHOD_IDS=['cultivation','domestication','woven-storage'];
 export function initialAgriculture(){return {knownMethods:[],cultivatorId:null,herderId:null,harvestedKg:0,meatHarvestedKg:0,captured:0};}
 export function validAgriculture(world){
@@ -136,9 +136,10 @@ export function harvestSeasonal(world,id,kg,seedKg=0){
   const h=world.humans.find(h=>h.id===id),e=world.ecology,p=home(world),travel=h?travelToPatch(world,h,p):0,hours=kg/(R.harvestKgHour*(h?landEfficiency(world,h,p)*skillFactor(world,h,'cultivation'):1));
   if(!localFarmer(world,h)||!harvestSeason(e.day)||e.farming.sownDay===null||kg>p.cropFoodKg||kg>storeRoom(e)||hours>remainingHours(world,h,travel))return {ok:false};
   p.cropFoodKg-=kg;e.store.crop+=kg-seedKg;e.farming.seedReserveKg+=seedKg;e.farming.seedRecoveredKg+=seedKg;
-  e.ledger.harvestedKg+=kg;e.metrics.harvestKg+=kg;world.agriculture.harvestedKg+=kg;charge(world,h,hours,travel,true,'cultivation');return {ok:true};
+  e.ledger.harvestedKg+=kg;e.metrics.harvestKg+=kg;world.agriculture.harvestedKg+=kg;if(world.regionalEcologyRefinement)e.farming.seasonHarvestKg+=kg;charge(world,h,hours,travel,true,'cultivation');return {ok:true};
 }
 function updateSeasonalFarm(world){
+  if(world.regionalEcologyRefinement)return updateRefinedFarm(world);
   const e=world.ecology,p=home(world),f=e.farming;
   const best=method=>world.humans.filter(h=>localFarmer(world,h,method))
     .map(h=>({h,free:remainingHours(world,h,travelToPatch(world,h,p))}))
@@ -176,6 +177,44 @@ function updateSeasonalFarm(world){
   }
 }
 
+
+/** E-R: plan from completed seasons, not an optimistic fixed yield.
+ * The historical estimate affects requested area only, never living crops. */
+export function expectedCropYield(e){
+  const f=e.farming;
+  return f.completedAreaM2>0?Math.max(.015,Math.min(.12,f.completedHarvestKg/f.completedAreaM2)):.03;
+}
+function updateRefinedFarm(world){
+  const e=world.ecology,p=home(world),f=e.farming;
+  const workers=method=>world.humans.filter(h=>localFarmer(world,h,method)).map(h=>({h,free:remainingHours(world,h,travelToPatch(world,h,p))})).sort((a,b)=>b.free-a.free||(a.h.id<b.h.id?-1:a.h.id>b.h.id?1:0)).map(a=>a.h);
+  const farmers=workers('cultivation'),weaver=workers('woven-storage')[0];
+  const total=world.humans.filter(isAlive).reduce((n,h)=>n+needsFor(h,world.tick).energyKcal,0);
+  const yieldKgM2=expectedCropYield(e),target=farmers.length?Math.min(naturalArableArea(world,p),p.landM2-p.pastureM2,total*365*.25/(3800*yieldKgM2)):0;
+  const seedTarget=target*R.seedKgM2;
+  const actualEnergy=Object.entries(e.store).reduce((n,[k,kg])=>n+kg*FOOD_TYPES[k].kcal,0);
+  const secure=actualEnergy>=total&&(!e.lastDay||e.lastDay.energyIntakeKcal>=.95*e.lastDay.energyDemandKcal);
+  if(secure&&weaver&&storageCapacity(e)<total*7/4000+seedTarget+target*yieldKgM2)buildFoodBin(world,weaver.id);
+  if(harvestSeason(e.day)&&p.cropFoodKg>1e-8){
+    for(const h of farmers){
+      const kg=Math.min(p.cropFoodKg,storeRoom(e),remainingHours(world,h,travelToPatch(world,h,p))*R.harvestKgHour*landEfficiency(world,h,p)*skillFactor(world,h,'cultivation'));
+      if(kg>1e-8)harvestSeasonal(world,h.id,kg,Math.min(kg,Math.max(0,seedTarget-f.seedReserveKg)));
+    }
+    return;
+  }
+  // Optional preparation competes with food and care. Planting takes priority
+  // within its short seasonal window but no work or seed is invented.
+  if(!secure)return;
+  if(!harvestSeason(e.day)&&farmers.length){
+    const h=farmers[0],excess=Math.max(0,e.store.seed-total*.35/4500);
+    const need=Math.max(0,seedTarget-(sowSeason(e.day)?p.farmM2*R.seedKgM2:0)-f.seedReserveKg);
+    const kg=Math.min(excess,need,remainingHours(world,h,travelToCamp(world,h))*R.seedSortKgHour,.5);
+    if(kg>1e-8)reservePlantingSeed(world,h.id,kg);
+  }
+  if(sowSeason(e.day))for(const h of farmers){
+    const q=farmAccess(world,h),area=Math.min(q.accessibleM2,Math.max(0,target-p.farmM2),1.5/q.hoursPerM2);
+    if(area>1e-8)sowSeasonal(world,h.id,area);
+  }
+}
 
 // G1 discovery: bounded physical experiments, no method grant or speculative
 // full-field production. Trial crop shares the existing home field and ledger.
@@ -223,7 +262,7 @@ export function harvestCultivationTrial(world,h){
   if(kg<=1e-8)return false;
   const seed=Math.min(kg,Math.max(0,t.plantedKg-e.farming.seedReserveKg));
   p.cropFoodKg-=kg;e.store.crop+=kg-seed;e.farming.seedReserveKg+=seed;e.farming.seedRecoveredKg+=seed;
-  e.ledger.harvestedKg+=kg;e.metrics.harvestKg+=kg;world.agriculture.harvestedKg+=kg;t.harvestedKg+=kg;
+  e.ledger.harvestedKg+=kg;e.metrics.harvestKg+=kg;world.agriculture.harvestedKg+=kg;if(world.regionalEcologyRefinement)e.farming.seasonHarvestKg+=kg;t.harvestedKg+=kg;
   charge(world,h,kg/rate,travel,true,'cultivation');
   if(t.observations>=K.trialObservations&&t.harvestedKg>=t.plantedKg*K.trialYieldRatio&&learnFromCompletedExperiment(world,h,'cultivation'))world.knowledge.trial=null;
   return true;

@@ -58,3 +58,7 @@ Schema v12 adds opt-in seasonal hand cultivation, physically paid woven dry stor
 ## v0.4.6 — Phase G1 method discovery and instruction
 
 Schema v13, explicit G1 atop E, no initial capability grants in the new default. Paid real plant study, a bounded seed-consuming crop experiment and real fiber-bin prototype establish individual method knowledge; eligible local paid lessons spread it. Practical proficiency is separate and slow; newborns inherit neither. Qualified learners can take over production after inventor death. **144 tests pass**, 11 G1 trials complete; two of three ten-year growing clans discover methods and reach ten people without modeled shortfalls. Extended trial still collapses by year 11, so generational viability remains open. See [PHASE_G1_KNOWLEDGE.md](PHASE_G1_KNOWLEDGE.md).
+
+## v0.4.7 — ecology sustainability refinement
+
+Schema v14 and opt-in E refinement atop G1: mixed paid gathering, routine seed retention and finite root regrowth, balanced physical meal selection, completed-harvest-driven farm planning and multiple paid knowledgeable workers. **152 tests pass**; 12 controlled sustainability trials: all three growing 10y cases reach ten with zero modeled shortfalls; 30y fixed seed 20261230 retains three founders, no shortfalls, 4,313.5 dry kg crop. Growing extensions still fail by years 12–14. No new tools, faster adaptation, fertility change or multigeneration claim. See [ECOLOGY_SUSTAINABILITY_REFINEMENT.md](ECOLOGY_SUSTAINABILITY_REFINEMENT.md); real browser unavailable.
