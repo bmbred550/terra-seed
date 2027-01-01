@@ -90,6 +90,15 @@ function rememberWork(world,h,power){
   o.crop.today=0;
   if(day%365===R.cropYearEndDay)o.crop={today:0,now:0,last:o.crop.now,previous:o.crop.last};
 }
+export function recordLateWork(world,h,oldHours){
+  const s=h.subsistence,o=h.outlook,now=s.workHours+s.travelHours,delta=now-oldHours;
+  if(!world.regionalTechnology||!(delta>0))return;
+  const q=Math.min(3,Math.floor(world.ecology.day%365/91.25));
+  o.returnHours+=delta;o.seasonHours[q]+=delta;
+  const k=fade(R.loadMemoryDays,powerIn(world));
+  o.load=Math.min(1,o.load+(1-k)*(Math.min(1,(now+s.careHours)/R.workHours)-Math.min(1,(oldHours+s.careHours)/R.workHours)));
+  h.needs.energy=Math.max(0,100-(now+s.careHours)*6);
+}
 /** End of day: each person remembers their own work, meals and care strain. */
 export function updateOutlooks(world,people){
   if(!world.regionalDemography)return;

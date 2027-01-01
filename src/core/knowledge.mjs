@@ -1,5 +1,6 @@
 /** G1 local experiments and paid instruction, scheduled once per simulated day.
  * Individual records are authoritative; no clan-wide duplicate unlock. */
+import {traceTechnology} from './technology-state.mjs';
 import {CRAFT_RULES as C} from './methods.mjs';
 import {updateCraftTrials,tryCraftExperiments} from './craft.mjs';
 import {LEARNABLE_METHODS,LEARNING_RULES as R,EXPERIMENTS,runningExperiment,methodsIn,knowsMethod,effectiveSkillHours,canTeach,methodInterest,learningView,lessonGapDays,studyReady,teachingClarity,beliefIn,changeBelief,knowledgeCensus,recordKnowledgeHistory} from './knowledge-state.mjs';
@@ -38,7 +39,7 @@ export function teachMethod(world,teacher,learner,id){
   else m.instructionHours=Math.min(R.requiredInstructionHours,done+hours);
   const progress=g2?m.lessonProgress:m.instructionHours;
   if(R.requiredInstructionHours-progress<1e-9){
-    m[g2?'lessonProgress':'instructionHours']=R.requiredInstructionHours;m.learnedDay=day;m.source='instruction';m.teacherId=teacher.id;world.knowledge.transmissions[id]++;
+    m[g2?'lessonProgress':'instructionHours']=R.requiredInstructionHours;m.learnedDay=day;m.source='instruction';m.teacherId=teacher.id;world.knowledge.transmissions[id]++;traceTechnology(world,'learned',id,{actor:learner.id,teacher:teacher.id,reason:'Completed existing method lessons',hours:m.instructionHours});
     // Learners take on part of their teacher's opinion, good or bad.
     if(g2&&EXPERIMENTS[id])changeBelief(world,learner,id,C.beliefFromTeacher*(beliefIn(world,teacher,id)-beliefIn(world,learner,id)));
   }
@@ -98,7 +99,7 @@ export function updateKnowledge(world){
   if(!world.regionalKnowledge)return;
   const e=world.ecology,k=world.knowledge,day=e.day;if(k.day===day)return;if(k.day!==day-1)throw new Error('Nonconsecutive knowledge day');k.day=day;
   const people=world.humans.filter(h=>localExperimenter(world,h)).sort(sortPeople);
-  if(k.trial&&e.farming.sownDay!==k.trial.sownDay){k.trialsFailed++;k.trial=null;}
+  if(k.trial&&e.farming.sownDay!==k.trial.sownDay){traceTechnology(world,'trial-ended','cultivation',{actor:k.trial.actorId,reason:'Trial field ended without proof'});k.trialsFailed++;k.trial=null;}
   if(k.trial){
     const h=people.find(h=>h.id===k.trial.actorId);
     if(h){observeCultivationTrial(world,h);harvestCultivationTrial(world,h);}

@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.7.3 — paid settlement contact and experimental food outlook.**
+**Version 0.8.0 — emergent material technology and historical tracing.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
@@ -96,7 +96,11 @@ Select **Phase E (v0.4.5 rules)** for the earlier no-grant subsistence control. 
 
 The historical **Phase G1 (v0.4.6 rules)** scenario remains selectable without starting method grants. Inspect learning progress, method provenance and distinct proficiency on the human, and field/bin state at the home patch. Cultivation requires genuine planted/observed/harvested evidence; woven storage requires real material construction; transfer requires paid co-present teaching. Phase E and historical method-grant farm cases remain selectable. Run `npm run knowledge:trials` and `npm run ecology:scale -- --knowledge`. [G1 contract and observed results](docs/PHASE_G1_KNOWLEDGE.md). No general beliefs, full tool economy or multigenerational viability claim.
 
-## You as the assistant v0.7.3 (current)
+## Phase G3–G8 material technology (current)
+
+New normal worlds now have finite usable stone, deadwood and plant fibre, initially no manufactured goods. People may discover, fail, manufacture, wear and repair five physical craft designs, combine existing parts, learn from others or observe a tool on an actual paid visit. A camp can exchange surplus goods where both sides have something needed. Technology does not unlock on dates. Select a camp to inspect **Technology history**: ever-recorded versus living holders, physical items, practice, first milestones, annual records and event filters. Older saves retain their rules; **Regional contact (v0.7.3 rules)** remains selectable. Run `npm run technology:trials -- 2 60 tech normal 9` and read [G3–G8 contract and evidence](docs/PHASE_G3_G8_TECHNOLOGY.md). No full technology tree, historical calibration, universal market or governmental system.
+
+## You as the assistant v0.7.3 (historical)
 
 In normal worlds you no longer give orders. Under **Your advice** you can suggest something to one person or a whole camp, three times in 30 days. Each adult decides, and the page says why. Trust in you grows or falls with how life goes afterwards. See [Phase I, first part](docs/PHASE_I_ADVICE.md). The v0.7.1 maintenance release fixes edge cases in advice, lessons, reconciliation and departures, preserves known caregiving exclusions independently of emotional memory, and reduces camp-wide advice dispatch cost. See [consolidation notes](docs/V071_CONSOLIDATION.md). v0.7.2 adds proportional nutrition damage and actual arrival-day travel time in new normal worlds; previous saves retain their rules and **Assistant (v0.7.1 rules)** remains selectable. See [demographic and ecological audit](docs/V072_BALANCE_AUDIT.md). In v0.7.3 normal newly created worlds support paid two-valley contact and relocation. The experimental food outlook is a separate selectable nine-founder scenario; it requires comparable seasonal observations and keeps uncertainty explicit. Existing saves and **Balance (v0.7.2 rules)** retain their behavior. See [contact and yield audit](docs/V073_CONTACT_YIELD.md).
 

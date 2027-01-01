@@ -1,3 +1,4 @@
+import {technologyReport,TECH_IDS,TECHNOLOGIES,craftExperience} from './core/technology-state.mjs';
 import {EXPERIMENTS,beliefIn,methodsIn,knowledgeReport,methodOverview,learningView,skillProficiency,knowsMethod} from './core/knowledge-state.mjs';
 import {freeToTeach} from './core/knowledge.mjs';
 import {METHODS,CRAFT_RULES} from './core/methods.mjs';
@@ -24,7 +25,7 @@ import {Clock} from './core/clock.mjs';
 import {saveWorldChunked,loadWorldChunked} from './core/storage.mjs';
 import {Renderer,humanColor} from './view/renderer.mjs';
 const $=id=>document.getElementById(id);
-let whole=createLivingWorld({reproduction:true,refined:true,regionalBiology:true,regionalAdaptation:true,regionalDisease:true,regionalAgriculture:true,regionalKnowledge:true,regionalEcologyRefinement:true,regionalDemography:true,regionalLearning:true,regionalPsychology:true,regionalCulture:true,regionalAdvice:true,regionalBalance:true,regionalContact:true,community:true}),shown=0,state=whole,selected={kind:'land',id:whole.cells[0].id},clock=new Clock(),renderer=null,drag=null,mode='select';
+let whole=createLivingWorld({reproduction:true,refined:true,regionalBiology:true,regionalAdaptation:true,regionalDisease:true,regionalAgriculture:true,regionalKnowledge:true,regionalEcologyRefinement:true,regionalDemography:true,regionalLearning:true,regionalPsychology:true,regionalCulture:true,regionalAdvice:true,regionalBalance:true,regionalContact:true,regionalTechnology:true,community:true}),shown=0,state=whole,selected={kind:'land',id:whole.cells[0].id},clock=new Clock(),renderer=null,drag=null,mode='select';
 const button=(id,fn)=>$(id).addEventListener('click',fn);
 const status=message=>{$('status').textContent=message;};
 const el=(tag,cls,content)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(content!==undefined)a.textContent=content;return a;};
@@ -208,6 +209,53 @@ function updateKnowledgePanel(){
     list.append(row);
   }
 }
+let technologyKey='';
+const technologyName=id=>TECHNOLOGIES[id]?.label??METHODS[id]?.label??id;
+const technologyDate=day=>'Y'+(Math.floor(Math.max(0,day-1)/365)+1)+' · day '+((Math.max(0,day-1)%365)+1);
+const eventWords={'discovered':'Discovered','learned':'Learned','failed':'Failed prototype','refined':'Improved specimen','repaired':'Repaired','worn-out':'Wore out','lost':'Lost locally','recovered':'Recovered locally','arrived':'Knowledge arrived','observed':'Examined design','imported':'Imported','exported':'Exported','trial-started':'Experiment began','trial-ended':'Experiment ended'};
+const eventGroups={discovery:['discovered','refined','trial-started','trial-ended'],learning:['learned','observed','arrived','recovered'],loss:['failed','lost','worn-out'],trade:['imported','exported']};
+const showActor=id=>whole.humans.find(h=>h.id===id)?.name??id??'';
+function technologyEvent(x){
+  const li=el('li');li.append(el('strong','',eventWords[x.type]+' · '+technologyName(x.method)),el('div','muted',technologyDate(x.day)+(x.actor?' · '+showActor(x.actor):'')));
+  const notes=[x.reason,x.teacher?'From '+showActor(x.teacher):null,x.hours?x.hours.toFixed(1)+' h':null,x.mass?Object.entries(x.mass).filter(([,g])=>g).map(([m,g])=>g+' g '+m).join(', '):null,x.quality!=null?'Quality '+Math.round(x.quality*100)+'%':null].filter(Boolean);
+  if(notes.length)li.append(el('div','muted',notes.join(' · ')));return li;
+}
+function updateTechnologyPanel(){
+  const panel=$('technology-panel');panel.hidden=!state.regionalTechnology;if(panel.hidden)return;
+  const t=state.ecology.technology,filter=$('technology-filter').value;
+  const key=JSON.stringify([shown,state.ecology.day,t.sequence,t.goods.length,filter,state.humans.length]);if(key===technologyKey)return;technologyKey=key;
+  const r=technologyReport(state),legacy=methodOverview(state),active=r.methods.filter(x=>x.holders).length+legacy.filter(x=>x.holders).length,ever=r.methods.filter(x=>x.firstDay!==null).length+legacy.filter(x=>x.known||x.holders||x.history?.firstDay!=null||t.milestones['arrived:'+x.id]||t.milestones['learned:'+x.id]).length;
+  $('technology-camp').textContent=valleyName(shown)+' · technology belongs to people and objects here.';
+  const summary=$('technology-summary');summary.replaceChildren();
+  for(const [label,value] of [['Ever recorded',ever],['Retained locally',active],['Physical goods',r.goods.length],['Material, craft & lesson work',r.hours.toFixed(0)+' h']]){
+    const b=el('div');b.append(el('small','muted',label),el('strong','',String(value)));summary.append(b);
+  }
+  $('technology-materials').textContent='Raw stock: '+Object.entries(r.stock).map(([k,g])=>(g/1000).toFixed(2)+' kg '+k).join(' · ');
+  const list=$('technology-methods');list.replaceChildren();
+  for(const m of r.methods){
+    const li=el('li'),items=r.goods.filter(g=>g.kind===m.id);li.append(el('strong','',m.label),el('div','muted',m.holders+' holders · '+m.teachers+' qualified teachers · '+items.length+' objects'));
+    li.append(el('div','muted',m.firstDay===null?'Not yet recorded':'First recorded '+technologyDate(m.firstDay)+' · '+showActor(m.firstActor)));
+    if(m.experiments||m.made||m.lessons)li.append(el('div','muted',m.experiments+' attempts · '+m.failures+' failed · '+m.made+' made · '+m.repaired+' repaired · '+m.lost+' local losses'));
+    if(items.length){const life=items.reduce((n,x)=>n+x.remaining,0);li.append(el('div','muted','Quality '+Math.round(100*items.reduce((n,x)=>n+x.quality,0)/items.length)+'%'+(life?' · '+life.toFixed(1)+' service h remaining':'')));}
+    list.append(li);
+  }
+  const annual=$('technology-annual');annual.replaceChildren();
+  const data=r.annual.length>18?r.annual.filter((x,i)=>i===0||i===r.annual.length-1||x.year%Math.ceil(r.annual.length/16)===0):r.annual;
+  for(const a of data){
+    const row=el('div','tech-year'),bars=el('div','tech-bars');row.append(el('span','muted','Y'+a.year));
+    const historic=el('div','tech-bar historical'),retained=el('div','tech-bar retained');historic.style.width=(a.discoveries*10)+'%';retained.style.width=(a.active*10)+'%';bars.append(historic,retained);row.append(bars,el('span','muted',a.active+'/'+a.discoveries));annual.append(row);
+  }
+  if(!data.length)annual.append(el('p','muted','The first annual record will appear after one simulated year.'));
+  const milestones=$('technology-milestones');milestones.replaceChildren(...r.milestones.map(technologyEvent));
+  if(!r.milestones.length)milestones.append(el('li','muted','No recorded experiments yet.'));
+  const events=$('technology-events'),show=r.history.filter(x=>filter==='all'||x.type==='trial-ended'?(filter==='all'||(x.reason==='worked'?filter==='discovery':filter==='loss')):eventGroups[filter].includes(x.type));
+  events.replaceChildren(...show.slice(0,40).map(technologyEvent));if(!show.length)events.append(el('li','muted','No matching recorded event.'));
+  $('technology-history-note').textContent=r.totalEvents+' local events recorded · newest '+Math.min(40,show.length)+' shown · first milestones retained separately.';
+  const workers=$('technology-workers');workers.replaceChildren(...r.craftWorkers.slice(0,12).map(h=>el('li','',h.name+' · '+h.hours.toFixed(1)+' h making or repairing')));
+  if(!r.craftWorkers.length)workers.append(el('li','muted','No craft work yet.'));
+}
+$('technology-filter').addEventListener('change',()=>updateTechnologyPanel());
+
 let cultureKey='';
 /** What this camp holds in common, read from the people who live here. */
 function updateCulture(){
@@ -236,6 +284,7 @@ function updateUI(){
   const hk=JSON.stringify([selected,state.humans.map(h=>[h.id,h.name,activity(h),genderWord(h,state.tick),wholeAge(h)])]);
   if(hk!==humanKey){humanKey=hk;const list=$('human-list');list.replaceChildren();for(const h of state.humans){const b=el('button','human');b.setAttribute('aria-pressed',String(selected.id===h.id));if(!isAlive(h))b.classList.add('deceased');const orb=el('span','orb');orb.style.setProperty('--orb',humanColor(h));const name=el('span','name',h.name);if(genderOf(h))name.append(el('small','who',genderWord(h,state.tick)+(wholeAge(h)===null?'':', '+wholeAge(h))));b.append(orb,name,el('span','mode',activity(h)));b.onclick=()=>select({kind:'human',id:h.id});list.append(b);}}
   updateKnowledgePanel();
+  updateTechnologyPanel();
   const item=selected.kind==='human'?state.humans.find(h=>h.id===selected.id):state.cells.find(c=>c.id===selected.id);if(!item){selected={kind:'land',id:state.cells[0].id};inspectorKey='';return updateUI();}
   const key=selected.id+':'+selected.kind+':'+state.grid.columns+':'+state.grid.rows+':'+(selected.kind==='human'?item.biology.status:'');const panel=$('inspector');
   if(key!==inspectorKey){inspectorKey=key;panel.replaceChildren();$('selection-kind').textContent=selected.kind==='human'?'Individual':'Terrain';panel.append(el('p','inspector-title',selected.kind==='human'?item.name:`Tile ${coordinate(item).q}, ${coordinate(item).r}`));if(selected.kind==='human'&&state.regionalPsychology&&isAlive(item)){const m=el('section','decision-panel');m.id='mind-panel';panel.append(m);}if(selected.kind==='human'&&state.regionalAdvice&&adult(item)){const actions=el('div','actions');actionButton(actions,'Suggest something',()=>{adviceFor=item.id;updateAdvicePanel();$('advice-panel').scrollIntoView({block:'start',behavior:'smooth'});});actionButton(actions,'Suggest a walk',()=>{mode='move';status('Tap the place you would like them to walk to.');if(narrow.matches)scene.scrollIntoView({block:'center',behavior:'smooth'});});panel.append(actions);}const metrics=el('div','metrics');metrics.id='metrics';panel.append(metrics);
@@ -268,6 +317,13 @@ function updateUI(){
       for(const id of methodsIn(state)){const worked=item.learning.methods[id].workedHours;values.push([METHODS[id].label+' proficiency',(100*skillProficiency(state,item,id)).toFixed(1)+'%'+(worked===undefined?'':' · '+worked.toFixed(0)+' h worked')]);}
       if(state.regionalLearning){for(const id of Object.keys(EXPERIMENTS)){const v=beliefIn(state,item,id);if(Math.abs(v)>=.05)values.push(['Opinion of '+METHODS[id].label.toLowerCase(),v<=CRAFT_RULES.doubt?'Doubts it':v>0?'Thinks it helps':'Unsure']);}values.push(['Time spent teaching',item.learning.taughtHours.toFixed(0)+' h']);}
       values.push(['Seed study days',String(item.learning.study.seedDays)]);
+    }
+    if(state.regionalTechnology&&item.technology){
+      values.push(['Craft work',item.technology.craftHours.toFixed(1)+' h'],['Technical lessons given or taken',item.technology.lessonHours.toFixed(1)+' h']);
+      for(const id of TECH_IDS){const m=item.technology.methods[id];if(!m)continue;
+        values.push([TECHNOLOGIES[id].label,m.learnedDay!==null?'Known · '+m.source+' · day '+m.learnedDay:m.lessonHours?m.lessonHours.toFixed(1)+' / 4 h instruction':m.attempts?m.attempts+' prototype attempts':m.leadDay!==null?'Saw a design':'Used or observed']);
+        values.push(['Craft experience · '+TECHNOLOGIES[id].label,craftExperience(state,item,id).toFixed(1)+' h · '+m.usedHours.toFixed(1)+' h using']);
+      }
     }
     if(state.regionalDisease)values.push(['Contact protection',Math.round(contactProtection(item,state.ecology.day)*100)+'%']);
     if(b.nutrition){
@@ -307,9 +363,9 @@ button('step-hour',()=>{clock.paused=true;step(whole,SURVIVAL_INTERVAL*60);updat
 for(const [id,days] of [['step-day',1],['step-week',7]])button(id,()=>{if(!state.ecology)return;clock.paused=true;advanceDays(whole,days);updateUI();});
 let storageBusy=false;async function storageAction(task){if(storageBusy)return;storageBusy=true;for(const id of ['save','load','reset'])$(id).disabled=true;try{await task();}catch(e){status('Storage error: '+e.message);}finally{storageBusy=false;for(const id of ['save','load','reset'])$(id).disabled=false;}}
 button('save',()=>storageAction(async()=>{await saveWorldChunked(window.indexedDB,whole);status('World snapshot saved on this browser.');}));
-function replaceState(s){whole=state=s;setSpeed();adviceFor='camp';lastSaid=null;$('advice-result').textContent='';$('advice-answers').replaceChildren();const camps=campOverview(s);shown=camps.length&&!camps[0].people?[...camps].sort((a,b)=>b.people-a.people)[0].n:0;clock.reset();selected={kind:'land',id:s.cells[0].id};mode='select';inspectorKey='';renderer?.home(s);if(s.territory)renderer?.focus(tileCenter(s.grid,s.cells[0]));updateUI();}
+function replaceState(s){technologyKey='';whole=state=s;setSpeed();adviceFor='camp';lastSaid=null;$('advice-result').textContent='';$('advice-answers').replaceChildren();const camps=campOverview(s);shown=camps.length&&!camps[0].people?[...camps].sort((a,b)=>b.people-a.people)[0].n:0;clock.reset();selected={kind:'land',id:s.cells[0].id};mode='select';inspectorKey='';renderer?.home(s);if(s.territory)renderer?.focus(tileCenter(s.grid,s.cells[0]));updateUI();}
 button('load',()=>storageAction(async()=>{const s=await loadWorldChunked(window.indexedDB,localStorage);if(!s){status('No saved world yet.');return;}replaceState(s);status('Saved world restored.');}));
-button('reset',()=>{if(confirm('Start a new world? Unsaved changes will be lost. Your last saved world is retained.')){const mode=$('scenario').value;replaceState(mode==='local-fixture'?createEcologyTestWorld():createLivingWorld({refined:mode!=='legacy',regionalBiology:mode!=='legacy'&&mode!=='watershed-v8',regionalAdaptation:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18','phase-f-v15','refined-v14','phase-g1-v13','farm','farm-population','phase-e-v12','phase-d-v11','phase-c-v10','outbreak'].includes(mode),regionalDisease:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18','phase-f-v15','refined-v14','phase-g1-v13','farm','farm-population','phase-e-v12','phase-d-v11','outbreak'].includes(mode),regionalAgriculture:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18','phase-f-v15','refined-v14','phase-g1-v13','farm','farm-population','phase-e-v12'].includes(mode),regionalKnowledge:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18','phase-f-v15','refined-v14','phase-g1-v13'].includes(mode),regionalEcologyRefinement:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18','phase-f-v15','refined-v14'].includes(mode),regionalDemography:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18','phase-f-v15'].includes(mode),regionalLearning:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18'].includes(mode),regionalAdvice:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22'].includes(mode),regionalBalance:['regional','yield-trial','small','control','phase-i-v23'].includes(mode),regionalContact:['regional','yield-trial','small','control'].includes(mode),regionalYield:mode==='yield-trial',regionalCulture:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22','phase-h2-v20'].includes(mode),regionalPsychology:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19'].includes(mode),outbreakExperiment:mode==='outbreak',lifeEvents:['regional','yield-trial','small','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18','phase-f-v15','refined-v14','phase-g1-v13','farm-population','legacy','watershed-v8','phase-b-v9','phase-c-v10','phase-d-v11','phase-e-v12'].includes(mode),reproduction:['regional','yield-trial','small','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18','phase-f-v15','refined-v14','phase-g1-v13','farm-population','legacy','watershed-v8','phase-b-v9','phase-c-v10','phase-d-v11','phase-e-v12'].includes(mode),community:['regional','yield-trial','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18'].includes(mode),agricultureExperiment:['farm','farm-population'].includes(mode)}));status('New world created.');}});
+button('reset',()=>{if(confirm('Start a new world? Unsaved changes will be lost. Your last saved world is retained.')){const chosen=$('scenario').value,mode=chosen==='contact-v24'?'regional':chosen;replaceState(mode==='local-fixture'?createEcologyTestWorld():createLivingWorld({refined:mode!=='legacy',regionalBiology:mode!=='legacy'&&mode!=='watershed-v8',regionalAdaptation:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18','phase-f-v15','refined-v14','phase-g1-v13','farm','farm-population','phase-e-v12','phase-d-v11','phase-c-v10','outbreak'].includes(mode),regionalDisease:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18','phase-f-v15','refined-v14','phase-g1-v13','farm','farm-population','phase-e-v12','phase-d-v11','outbreak'].includes(mode),regionalAgriculture:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18','phase-f-v15','refined-v14','phase-g1-v13','farm','farm-population','phase-e-v12'].includes(mode),regionalKnowledge:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18','phase-f-v15','refined-v14','phase-g1-v13'].includes(mode),regionalEcologyRefinement:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18','phase-f-v15','refined-v14'].includes(mode),regionalDemography:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18','phase-f-v15'].includes(mode),regionalLearning:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18'].includes(mode),regionalAdvice:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22'].includes(mode),regionalBalance:['regional','yield-trial','small','control','phase-i-v23'].includes(mode),regionalContact:['regional','yield-trial','small','control'].includes(mode),regionalYield:mode==='yield-trial',regionalTechnology:chosen!=='contact-v24'&&['regional','small','control'].includes(mode),regionalCulture:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22','phase-h2-v20'].includes(mode),regionalPsychology:['regional','yield-trial','small','control','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19'].includes(mode),outbreakExperiment:mode==='outbreak',lifeEvents:['regional','yield-trial','small','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18','phase-f-v15','refined-v14','phase-g1-v13','farm-population','legacy','watershed-v8','phase-b-v9','phase-c-v10','phase-d-v11','phase-e-v12'].includes(mode),reproduction:['regional','yield-trial','small','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18','phase-f-v15','refined-v14','phase-g1-v13','farm-population','legacy','watershed-v8','phase-b-v9','phase-c-v10','phase-d-v11','phase-e-v12'].includes(mode),community:['regional','yield-trial','phase-i-v23','phase-i-v22','phase-h2-v20','phase-h-v19','phase-g2-v18'].includes(mode),agricultureExperiment:['farm','farm-population'].includes(mode)}));status('New world created.');}});
 button('expand',()=>{const {columns,rows}=state.grid;if((columns+1)*(rows+1)>MAX_VIEW_CELLS){status('Detailed prototype view limit reached.');return;}const r=act({type:'world.expand',columns:columns+1,rows:rows+1},'Added tiles; existing terrain and individuals retained.');if(r.ok)renderer?.home(state);});
 button('focus',()=>{const item=selected.kind==='human'?state.humans.find(h=>h.id===selected.id):state.cells.find(c=>c.id===selected.id);if(item)renderer?.focus(selected.kind==='human'?item.position:tileCenter(state.grid,item));});
 button('zoom-in',()=>renderer?.zoom(.83));button('zoom-out',()=>renderer?.zoom(1.2));button('home',()=>renderer?.home(state));

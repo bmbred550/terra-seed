@@ -1,3 +1,4 @@
+import {traceTechnology} from './technology-state.mjs';
 /** Phase G2 physical experiments and upkeep: close sowing, lined root pits and
  * tending wild food plants.
  * Every step spends real seed, fiber and hours from the shared daily budget. An
@@ -35,7 +36,7 @@ function conclude(world,id,h=null,verdict='abandoned',ratio=null){
   if(verdict==='worked'&&!learnFromCompletedExperiment(world,h,id))verdict='inconclusive';
   if(h)changeBelief(world,h,id,verdict==='worked'?C.beliefTrial:verdict==='no-benefit'?-C.beliefTrial:-C.beliefUnclear);
   if(verdict!=='worked')count[verdict==='no-benefit'?'failed':verdict]++;
-  count.last={day:world.ecology.day,verdict,ratio};k[EXPERIMENTS[id]]=null;
+  traceTechnology(world,'trial-ended',id,{actor:h?.id??null,reason:verdict,ratio});count.last={day:world.ecology.day,verdict,ratio};k[EXPERIMENTS[id]]=null;
 }
 const judge=(world,id,h)=>{const ratio=experimentEvidence(world,h,id);conclude(world,id,h,verdictFor(id,ratio),ratio);};
 
@@ -200,7 +201,7 @@ export function updateCraftTrials(world,byId){
 export function tryCraftExperiments(world,keen,holders){
   for(const [id,begin] of [['close-sowing',beginCloseSowingTrial],['root-pit',beginRootPitTrial],['wild-tending',beginTendingTrial]]){
     if(runningExperiment(world,id)||holders[id]>0||!waited(world,id))continue;
-    for(const h of keen(id))if(begin(world,h))break;
+    for(const h of keen(id))if(begin(world,h)){traceTechnology(world,'trial-started',id,{actor:h.id,reason:'Existing method experiment'});break;}
   }
 }
 /** Ordinary pit digging by someone who knows how, when today's food is covered

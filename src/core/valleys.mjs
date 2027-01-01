@@ -8,6 +8,7 @@
  * Nobody is told what lies next door and nobody is sent anywhere. Someone who
  * expects too little from the land here may pay for a trip to look; what they
  * think they saw is an estimate; each adult then decides alone. */
+import {noteTechnologyVisit} from './technology.mjs';
 import {initialYieldEvidence} from './food-forecast.mjs';
 import {hypot} from './dmath.mjs';
 import {geographyFor,VALLEY_SPAN} from './geography.mjs';
@@ -137,6 +138,7 @@ export function visitValley(world,h,n,{social=false,seekId=null}={}){
     for(const o of met)if(h.mind.ties[o.id])h.mind.ties[o.id].at=n;
     for(const o of met)if(o.mind.ties[h.id])o.mind.ties[h.id].at=here;
   }
+  if(world.regionalTechnology&&social)for(const o of met)noteTechnologyVisit(world,h,o,here,n);
   const seen={day,plantsM2:plants/area,people:present.length};
   (s.news[here]??={})[n]=seen;return {...seen,met};
 }
@@ -216,6 +218,24 @@ export function considerContacts(world){
     }
   }
 }
+/** A craft-oriented visit may be chosen when local tools or expertise are
+ * scarce and a previously observed inhabited camp is within the paid route.
+ * No destination inventory or skill is consulted before travel. */
+export function considerTechnologyContacts(world){
+  const s=world.valleys;if(!world.regionalTechnology||world.sensitivity?.valleys===false)return;
+  const day=world.ecology.day,here=s.here,t=world.ecology.technology;
+  if(day%90!==((Math.abs(here)*13)%90))return;
+  const missing=Object.values(t.counts).some(c=>!c.holders)||t.goods.length<3||Object.values(t.stock).some(g=>g<200);
+  if(!missing)return;
+  const news=s.news[here]??{},dest=Object.keys(news).map(Number).filter(n=>n!==here&&news[n].people>0&&fresh(news[n],day)&&routeKnown(world,here,n)).sort((a,b)=>Math.abs(a-here)-Math.abs(b-here)||news[a].day-news[b].day||a-b);
+  if(!dest.length)return;
+  const going=leaving(world);
+  // Select one skilled or potentially interested adult, who can decline by
+  // intent, health, food, a prior travel commitment, or scarce free hours.
+  const people=world.humans.filter(h=>canGo(world,h)&&fedForVisit(world,h)&&!going.has(h.id)&&h.subsistence.travelHours<1&&h.learning.study.plantHours>=30).sort((a,b)=>b.technology.craftHours-a.technology.craftHours||byId(a,b));
+  for(const h of people)for(const n of dest)if(hasTime(world,h,Math.abs(here-n))&&visitValley(world,h,n,{social:true}))return;
+}
+
 const couldPair=(world,a,b)=>{
   const ok=h=>{const y=age(world,h);return y>=18&&h.demography.wantsChild&&y<=(h.demography.role==='gestational'?45:65);};
   return a!==b&&ok(a)&&ok(b)&&a.demography.role!==b.demography.role&&!kin(a,b)&&(!world.regionalPsychology||inclination(world,a,b)>0&&inclination(world,b,a)>0);
@@ -271,7 +291,7 @@ function forgetPlace(world,n,first){
     const e=world.ecology,k=world.knowledge,p=e.patches[0];
     e.knownPatches=[p.id];e.observed={[p.id]:patchImpression(world.seed,first.id,e.day,p,0,lookSpread(R.lookHours))};
     if(k.tendingTrial){k.tendingTrial=null;k.craftTrials['wild-tending'].abandoned++;}
-    k.tended={};if(world.regionalYield)e.yieldEvidence=initialYieldEvidence();delete world.valleys.news[n];
+    k.tended={};if(world.regionalTechnology)e.technology.observed={};if(world.regionalYield)e.yieldEvidence=initialYieldEvidence();delete world.valleys.news[n];
   });
 }
 /** Morning after the decision: the party walks over with what it can carry. Food is
