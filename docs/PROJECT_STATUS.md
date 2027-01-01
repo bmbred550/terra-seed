@@ -1,5 +1,9 @@
 # Current status
 
+## v0.13.0 — experimental regional society
+
+[Regional society](REGIONAL_SOCIETY.md): schema 30 adds an independent woodland producer and bounded voluntary local council mode. Existing scenarios and saves retain their defaults. Player proposals use the same real labour, local evidence and consent as rival autonomous proposals. This is a coordination experiment, not yet a balanced win condition or full political economy. See the validation notes and open gates in the design.
+
 ## v0.12.0 — experimental settlement economy
 
 [Settlement ecology and economy](SETTLEMENT_ECOLOGY.md): schema 29 adds an opt-in physical woodland mosaic, broader freshwater reaches, renewable deadwood, paid fish harvesting, material/labor-backed shelters and drying racks, bounded recent occupational practice and longer paid contacts. The Five regions browser default and historical saves keep previous rules. The 100-founder new mode is not yet viable enough to be the default; preserve failed controls. Next priority is diagnosis of food insecurity, storage adoption and calibrated habitat, not arbitrary yield/birth adjustment or warfare.

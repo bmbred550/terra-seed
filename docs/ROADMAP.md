@@ -137,3 +137,7 @@ Done: the player as an assistant ([PHASE_I_ADVICE.md](PHASE_I_ADVICE.md)). Next:
 ## v0.12.0 — settlement economy (experimental opt-in)
 
 [Contract and trial evidence](SETTLEMENT_ECOLOGY.md): woodland mosaic/renewal, freshwater marsh proxy and paid fishing; shelter and drying material/time accounting; bounded local task practice and three-valley day trips. Next: isolate regional viable-area/yield and labor bottlenecks, compare paired multi-seed 60–200-year results, test autonomous drying/capital adoption, then real terrain, tidal/coastal ecosystems, boat/cargo transport and explicit division of labor. No arbitrary demographic targets or assumption of a viable global market.
+
+## Society integration gate (v0.13.0 onward)
+
+The revised six-step track has begun with the [regional society experiment](REGIONAL_SOCIETY.md). Advance only after stress trials demonstrate real causal consequences of neglected systems. Next: land stewardship and collective storage/distribution allocation; richer willingness and leadership continuity; varied rival strategies; multi-seed 60–200-year matched trials and an explicit meaningful success condition. Do not force collapse by scripted penalties or retune yields to a target outcome.

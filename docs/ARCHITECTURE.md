@@ -176,3 +176,7 @@ See [TRIBAL_EVOLUTION.md](TRIBAL_EVOLUTION.md). Tribal affiliation, founding-gro
 ## Settlement ecology (schema 29)
 
 [Settlement contract](SETTLEMENT_ECOLOGY.md). `settlement.mjs` contains finite structure mass/area, weather exposure allocation and bounded recent paid task practice. Geography defines canopy and aquatic area; ecology and hydrology own living stocks. Subsistence and technology commit validated transfers only; exchange and migration share the same typed dry-food stores. The new scenario is opt-in. Existing saves and default remain on their previous rules.
+
+## Regional society (schema 30, opt-in)
+
+See [REGIONAL_SOCIETY.md](REGIONAL_SOCIETY.md): patch-level woodland producers join the conservation ledger; local councils store one bounded temporary agreement and request per camp. Governance runs after meals and before discretionary contact/craft work. Commitments affect subsequent validated gathering and preservation planning, not the physical payment rules.

@@ -1,3 +1,4 @@
+import {policyFor} from './governance.mjs';
 import {naturalArableArea} from './agriculture.mjs';
 import {regionalWeather} from './environment.mjs';
 import {STRUCTURES,builtArea,dryingWeather,recordSettlementWork} from './settlement.mjs';
@@ -267,22 +268,22 @@ function settlementWork(w,available){
   if(!w.regionalSettlement)return false;
   const e=w.ecology,s=e.settlement,t=state(w),people=w.humans.filter(isAlive).length,food=e.store.fish+e.store.meat;
   const qualified=available.filter(h=>ageYears(h,w.tick)>=18&&knows(w,h,'cordage'));
-  const workers=role=>qualified.slice().sort((a,b)=>(s.roles[b.id]?.[role]??0)-(s.roles[a.id]?.[role]??0)||stable(a,b));
+  const workers=role=>qualified.slice().sort((a,b)=>Number(policyFor(w,b)==='preserve')-Number(policyFor(w,a)==='preserve')||(s.roles[b.id]?.[role]??0)-(s.roles[a.id]?.[role]??0)||stable(a,b));
   if(food>=.1&&s.racks&&dryingWeather(w)){
     for(const h of workers('dry')){
       const kind=e.store.fish>e.store.meat?'fish':'meat',kg=Math.min(e.store[kind],Math.max(0,s.racks-(s.dryDay===day(w)?s.driedTodayKg:0)),Math.max(0,spare(w,h)-travelToCamp(w,h))/2);
-      if(kg>=.1&&dryFood(w,h,kind,kg))return true;
+      if(kg>=.1&&dryFood(w,h,kind,kg)){if(policyFor(w,h)==='preserve')e.governance.preserveActions++;return true;}
     }
   }
   const cold=regionalWeather(w,day(w)).temperatureC<12;
   // Respond to observed local cold or perishable surplus, not a fixed build queue.
-  const kind=food>=.5&&s.racks===0?'rack':cold&&s.shelters*2<people?'shelter':null;
+  const kind=(food>=.5||food>=.1&&qualified.some(h=>policyFor(w,h)==='preserve'))&&s.racks===0?'rack':cold&&s.shelters*2<people?'shelter':null;
   if(!kind)return false;
   const r=STRUCTURES[kind];
   for(const h of workers('build')){
     const missing=['wood','fibre'].find(k=>t.stock[k]<r[k]);
     if(missing){if(collectFor(w,h,missing,r[missing]-t.stock[missing]))return true;}
-    else if(buildStructure(w,h,kind))return true;
+    else if(buildStructure(w,h,kind)){if(kind==='rack'&&policyFor(w,h)==='preserve')e.governance.preserveActions++;return true;}
   }
   return false;
 }

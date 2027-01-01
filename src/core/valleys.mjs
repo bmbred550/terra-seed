@@ -322,7 +322,7 @@ function forgetPlace(world,n,first){
     const e=world.ecology,k=world.knowledge,p=e.patches[0];
     e.knownPatches=[p.id];e.observed={[p.id]:patchImpression(world.seed,first.id,e.day,p,0,lookSpread(R.lookHours))};
     if(k.tendingTrial){k.tendingTrial=null;k.craftTrials['wild-tending'].abandoned++;}
-    k.tended={};if(world.regionalTechnology)e.technology.observed={};if(e.settlement){e.settlement.fishSeen={};e.settlement.roles={};}if(world.regionalYield)e.yieldEvidence=initialYieldEvidence();delete world.valleys.news[n];
+    k.tended={};if(world.regionalTechnology)e.technology.observed={};if(e.settlement){e.settlement.fishSeen={};e.settlement.roles={};}if(e.governance){e.governance.plan=null;e.governance.request=null;}if(world.regionalYield)e.yieldEvidence=initialYieldEvidence();delete world.valleys.news[n];
   });
 }
 /** Morning after the decision: the party walks over with what it can carry. Food is
