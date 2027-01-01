@@ -1,3 +1,4 @@
+import {initialGovernance,validGovernance} from './governance.mjs';
 import {builtArea,structureDryKg,wearStructures,validSettlement} from './settlement.mjs';
 import {initialExchange,validExchange} from './exchange.mjs';
 import {initialTechnology,technologyDryKg,validTechnology} from './technology-state.mjs';
@@ -38,7 +39,7 @@ const int=v=>Number.isSafeInteger(v)&&v>=0;
 const sum=(values)=>values.reduce((a,b)=>a+b,0);
 const biomassFields=['grassKg','wildKg','seedKg','rootKg','cropKg','cropFoodKg','detritusKg'];
 const animals=p=>(p.herbivores+p.herbivoreRecruitment)*.8+(p.predators+p.predatorRecruitment)*2+(p.domestic+p.domesticRecruitment)*.8;
-const dry=p=>sum(biomassFields.map(k=>p[k]))+animals(p)+(p.woodKg??0);
+const dry=p=>sum(biomassFields.map(k=>p[k]))+animals(p)+(p.woodKg??0)+(p.forestPlantKg??0);
 const AQUATIC_BODY_KG=.0001;
 const aquaticDry=a=>a.algaeKg+a.detritusKg+(a.consumers+a.recruitment)*AQUATIC_BODY_KG;
 export function patchForCell(world,c){
@@ -72,7 +73,8 @@ export function initialEcology(world,{refined=false}={}){
     return {id:p.id,q:p.q,r:p.r,columns:p.columns,rows:p.rows,areaM2:p.areaM2,landM2,
       capacityL:f.capacity*landM2,waterL:(refined?f.wilt+(f.field-f.wilt)*.8:f.moisture)*landM2,...(refined?{fieldCapacityL:f.field*landM2,wiltL:f.wilt*landM2,drainRate:f.drain}:{}),soilNkg:.025*f.fertility*landM2,
       fertility:f.fertility,grassKg:f.grass*open,wildKg:.016*open,...(world.regionalSettlement?{woodlandM2:forest,woodKg:forest*4,renewedWoodG:0}:{}),
-      seedKg:.0007*open,rootKg:.0012*open,cropKg:0,cropFoodKg:0,detritusKg:5.5*landM2,
+      ...(world.regionalForestFood?{forestPlantKg:forest*.005}:{}),
+      seedKg:.0007*open+(world.regionalForestFood?forest*.0002:0),rootKg:.0012*open+(world.regionalForestFood?forest*.0003:0),cropKg:0,cropFoodKg:0,detritusKg:5.5*landM2,
       herbivores:Math.floor(open/1600),predators:0,domestic:0,farmM2:0,pastureM2:0,
       herbivoreRecruitment:0,predatorRecruitment:0,domesticRecruitment:0};
   });
@@ -88,6 +90,7 @@ export function initialEcology(world,{refined=false}={}){
   if(world.regionalAgriculture)e.farming=initialFarming(world.regionalEcologyRefinement,world.regionalLearning);
   if(world.regionalTechnology)e.technology=initialTechnology(world,e);
   if(world.regionalSettlement)e.settlement={roles:{},dryDay:null,driedTodayKg:0,fishSeen:{},fishHours:0,fishCaught:0,driedKg:0,shelters:0,racks:0,shelterWear:0,rackWear:0,builtShelters:0,builtRacks:0,buildHours:0,dryHours:0,woodCollectedG:0};
+  if(world.governanceMode!=null)e.governance=initialGovernance();
   if(world.regionalExchange)e.exchange=initialExchange(world.regionalSettlement);
   e.ledger.initial=ecologyTotals(e);
   return e;
@@ -106,13 +109,14 @@ export function validEcology(world){
   if(e.hydrology!==null){if(a!==null||!validHydrology(world,e.hydrology))return false;}
   else if(!a||a.areaM2!==.5||![a.algaeKg,a.detritusKg,a.soilNkg,a.recruitment].every(finite)||a.recruitment>=1||!int(a.consumers))return false;
   const layout=territoryPatches(world);
-  if(!validSettlement(world)||Object.keys(e.store).length!==foodKeys(e).length||e.patches.length!==layout.length||!foodKeys(e).every(k=>finite(e.store[k]))||foodKeys(e).reduce((n,k)=>n+e.store[k],0)+(e.farming?.seedReserveKg??0)>storageCapacity(e)+1e-8)return false;
+  if(!validGovernance(world)||!validSettlement(world)||Object.keys(e.store).length!==foodKeys(e).length||e.patches.length!==layout.length||!foodKeys(e).every(k=>finite(e.store[k]))||foodKeys(e).reduce((n,k)=>n+e.store[k],0)+(e.farming?.seedReserveKg??0)>storageCapacity(e)+1e-8)return false;
   for(let i=0;i<layout.length;i++){
     const p=e.patches[i],x=layout[i];
     if(!p||!['id','q','r','columns','rows','areaM2'].every(k=>p[k]===x[k])||p.landM2!==p.areaM2-(e.hydrology?channelTilesInPatch(p,world):i===0?1:0)||
       ![p.capacityL,p.waterL,p.soilNkg,p.fertility,p.farmM2,p.pastureM2,...biomassFields.map(k=>p[k])].every(finite)||p.capacityL<=0||p.waterL>p.capacityL+1e-8||p.fertility>1||p.farmM2+p.pastureM2>p.landM2||
       ![p.herbivores,p.predators,p.domestic].every(int)||!['herbivoreRecruitment','predatorRecruitment','domesticRecruitment'].every(k=>finite(p[k])&&p[k]<1))return false;
     if(world.regionalSettlement&& (p.woodlandM2!==woodlandArea(world,p)||!finite(p.woodKg)||p.woodKg>p.woodlandM2*8+1e-8||!int(p.renewedWoodG)||!p.woodlandM2&&p.renewedWoodG!==0||p.farmM2+p.pastureM2>p.landM2-p.woodlandM2-builtArea(e,p)))return false;
+    if(world.regionalForestFood?(!finite(p.forestPlantKg)||p.forestPlantKg>p.woodlandM2*.018+1e-8):p.forestPlantKg!==undefined)return false;
     if(world.regionalGeography){
       const soil=sampledSoil(world,p);
       if(p.capacityL!==soil.capacity*p.landM2||p.fieldCapacityL!==soil.field*p.landM2||p.wiltL!==soil.wilt*p.landM2||p.drainRate!==soil.drain||p.fertility!==soil.fertility)return false;
@@ -193,6 +197,11 @@ export function updatePatchDay(e,p,weather,day,regenerative=false,wildRegrowth=1
   const freeArea=area-p.farmM2-(p.woodlandM2??0)-builtArea(e,p);
   if(p.woodlandM2){
     grow(e,p,'woodKg',p.woodlandM2*8,.0008,f);
+    if(p.forestPlantKg!==undefined){
+      const seedSeason=day%365>=210&&day%365<300;
+      grow(e,p,'forestPlantKg',p.woodlandM2*.018,.004,f,[['seedKg',seedSeason?.18:.01],['rootKg',.15]],peakShare);
+      detritus(p,'forestPlantKg',.0005+(moisture<.15?.002:0));
+    }
     const fallen=Math.floor(p.woodKg*.00006*1000);
     p.woodKg-=fallen/1000;p.renewedWoodG+=fallen;e.technology.deposits[p.id].wood+=fallen;
     const rot=Math.floor(e.technology.deposits[p.id].wood*.0005);e.technology.deposits[p.id].wood-=rot;p.detritusKg+=rot/1000;
@@ -312,7 +321,10 @@ function wearFiberGoods(e){
  * Called after a real harvest; the lost plants become litter on the same ground. */
 export function loseDugPlants(world,p,takenKg){
   if(!world.regionalLearning||!(takenKg>0))return;
-  p.detritusKg+=loss(p,'wildKg',takenKg/WILD_PLANTS.rootsPerPlant*(world.sensitivity?.digLoss??WILD_PLANTS.digLoss));
+  const damage=takenKg/WILD_PLANTS.rootsPerPlant*(world.sensitivity?.digLoss??WILD_PLANTS.digLoss);
+  const fraction=p.forestPlantKg?(p.forestPlantKg/(p.wildKg+p.forestPlantKg)):0;
+  p.detritusKg+=loss(p,'wildKg',damage*(1-fraction));
+  if(fraction)p.detritusKg+=loss(p,'forestPlantKg',damage*fraction);
 }
 export function ecologyDebugWater(world,c,litres){
   const p=patchForCell(world,c),added=Math.min(litres,p.capacityL-p.waterL);

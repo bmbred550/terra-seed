@@ -1,3 +1,4 @@
+import {policyFor} from './governance.mjs';
 import {toolFactor} from './technology-state.mjs';
 import {wearTool} from './technology.mjs';
 import {hypot,powerIn} from './dmath.mjs';
@@ -320,7 +321,8 @@ function refinedGathering(world,everyone,requirements){
       const urgent=today.energy<req.energy-1e-7||today.protein<req.protein-1e-7||today.fat<req.fat-1e-7;
       const crisis=urgent&&huntsReserve(world,h),tryPlan=emergency=>mixedPlan(world,h,req,1,emergency,crisis,meal);
       if(!urgent&&withdrawn(world,h))break;
-      let plan=urgent?tryPlan(false):mixedPlan(world,h,req,days);
+      const policy=policyFor(world,h),targetDays=policy==='reserve'?days+2:policy==='immediate'?Math.max(1,days-1):days;
+      let plan=urgent?tryPlan(false):mixedPlan(world,h,req,targetDays);
       if(!plan&&urgent)plan=tryPlan(true);
       // G2 memories are rough, so a place already worked can seem to hold a last
       // handful. Hungry people look at new ground before walking for less than one
@@ -328,7 +330,8 @@ function refinedGathering(world,everyone,requirements){
       if(world.regionalLearning&&urgent&&plan&&plan.jobs.reduce((n,j)=>n+j.hours*(j.kind==='fish'?fishingRate(e,h)*FISH_EDIBLE_DRY_KG:baseGatherRate(j.kind))*FOOD_TYPES[j.kind].kcal,0)<req.energy/people.length&&scout(world,h))plan=tryPlan(false)||plan;
       if(!plan&&urgent&&(refreshKnown(world,h)||scout(world,h)))plan=tryPlan(false)||tryPlan(true);
       if(!plan)break;
-      if(plan.jobs[0].kind==='fish')fishAt(world,h,plan.p,plan.jobs[0].hours);else gatherMixed(world,h,plan.p,plan.jobs,{emergency:plan.emergency,crisis:plan.crisis});
+      const outcome=plan.jobs[0].kind==='fish'?fishAt(world,h,plan.p,plan.jobs[0].hours):gatherMixed(world,h,plan.p,plan.jobs,{emergency:plan.emergency,crisis:plan.crisis});
+      if(!urgent&&(policy==='reserve'||policy==='immediate')&&outcome.ok)e.governance.discretionaryTrips++;
     }
   }
   const actual=nutrientStock(e.store,e.store.crop);

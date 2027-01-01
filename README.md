@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.12.0 — opt-in experimental woodland and river settlement economy.**
+**Version 0.13.0 — opt-in experimental woodland food and voluntary local councils.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
@@ -144,6 +144,12 @@ New normal browser scenario starts five independent tribes (20 adults each) in s
 ## Regional geography and exchange (v0.11.0)
 
 The new **Five regions · 100 founders (experimental)** scenario uses five flat lowland climate/soil profiles. Geography drives actual weather, soil moisture, grass, wildlife, finite materials and paid adaptation. Qualified physical meetings support raw and food barter with a protected local meal reserve, actual carrying time and dated remembered offers. The observer shows each region, resource flows and recently heard quotes; older scenarios and saves retain previous rules. See [regional geography and exchange](docs/REGIONAL_GEOGRAPHY_EXCHANGE.md). Run `npm run region:trials -- 1 10 5 20 both`; this foundation does not yet implement full biomes, markets, multi-day cargo or a calibrated world.
+
+## Experimental society (v0.13.0)
+
+Choose **Voluntary governance · 45 founders** in New World. As Tribe 1, propose a reserve, preservation or immediate-consumption policy at an inhabited local camp. Actual adults with existing local support consider a proposal and may decline; the meeting and any later work consume real time. Other tribes can autonomously form local agreements. No resources or knowledge can be summoned by a policy. The former default remains unchanged.
+
+See [regional society design and validation](docs/REGIONAL_SOCIETY.md). Run matched trials with `npm run society:trials -- 2 60 3 9 observer` (replace observer with adaptive, short-sighted, or player). Player in this diagnostic is a scripted caller of the same validated action, not a human playtest.
 
 ## Experimental settlement economy (v0.12.0)
 
