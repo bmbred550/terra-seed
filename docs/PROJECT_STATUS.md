@@ -1,5 +1,9 @@
 # Current status
 
+## v0.8.0 — G3–G8 material technology and tracing
+
+Schema 25, explicit `regionalTechnology` in new normal worlds. Finite materials, paid and fallible discoveries, physical tools with quality and wear, composite recipes, instruction/loss, bounded specialization and contact exchange, annual and event-level technology history. Older saves keep earlier rules. See [G3–G8 contract and trial evidence](PHASE_G3_G8_TECHNOLOGY.md).
+
 ## v0.7.3 — paid regional contact and experimental outlook
 
 Schema v24. New normal worlds permit bounded same-day visits across a remembered intermediate valley, after subsistence, with real work/travel time and revalidated household departure. Independent experimental `regionalYield` mode estimates recurring delivered harvest and comparable observed net changes; paid seasonal surveys improve observational coverage. Historical saves preserve their rules. Institutional leadership remains deferred. See [v0.7.3 audit, trials and limits](V073_CONTACT_YIELD.md).

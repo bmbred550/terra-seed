@@ -1,3 +1,5 @@
+import {toolFactor} from './technology-state.mjs';
+import {wearTool} from './technology.mjs';
 import {hypot,powerIn} from './dmath.mjs';
 import {recordPlantStudy} from './knowledge-state.mjs';
 /** E4 daily camp excursion, finite production transaction and nutrition.
@@ -78,7 +80,7 @@ export function noticePatch(world,h,p,pickedOver={}){
 }
 function observed(e,p){e.observed[p.id]={seedKg:p.seedKg,rootKg:p.rootKg,herbivores:p.herbivores,...(e.hydrology?{day:e.day}:{})};}
 const baseGatherRate=kind=>kind==='seed'?.25:kind==='root'?.45:SMALL_ANIMAL_EDIBLE_DRY_KG/2;
-const gatheringRate=(world,h,p,kind,efficiency=landEfficiency(world,h,p))=>baseGatherRate(kind)*(kind==='meat'?1:efficiency);
+const gatheringRate=(world,h,p,kind,efficiency=landEfficiency(world,h,p))=>baseGatherRate(kind)*(kind==='meat'?1:efficiency*toolFactor(world,kind));
 function feasible(world,h,p,hours){
   const travel=travelToPatch(world,h,p),s=h.subsistence;
   return isAlive(h)&&!h.target&&Number.isFinite(hours)&&hours>0&&s.workHours+s.travelHours+travel+hours+travelToCamp(world,h)<=workCapacity(world,h)+1e-9;
@@ -96,7 +98,7 @@ export function gather(world,h,p,kind,hours,{reserveCount=0}={}){
     if(!p.herbivores){p.detritusKg+=p.herbivoreRecruitment*.8;p.herbivoreRecruitment=0;}
   }else{got=Math.min(p[key],hours*rate,storeRoom(e));p[key]-=got;if(kind==='root')loseDugPlants(world,p,got);}
   h.subsistence.workHours+=hours;h.subsistence.travelHours+=travelToPatch(world,h,p);h.subsistence.lastPatchId=p.id;
-  if(kind!=='meat'){recordLandPractice(world,h,p,hours);recordPlantStudy(world,h,kind,hours,got);}
+  if(kind!=='meat'){wearTool(world,h,kind,hours,got/(hours*rate));recordLandPractice(world,h,p,hours);recordPlantStudy(world,h,kind,hours,got);}
   e.store[kind]+=got;recordReturn(world,h,kind,got);e.ledger.harvestedKg+=got;e.metrics.harvestKg+=got;noticePatch(world,h,p);
   return {ok:true,harvestedKg:got};
 }
@@ -206,7 +208,7 @@ export function gatherMixed(world,h,p,jobs,{emergency=false,crisis=false}={}){
     }else{
       got=Math.min(gatherable(p,kind,p,emergency,reserveOf(world)),paid*rate,storeRoom(e));p[kind+'Kg']-=got;
       if(kind==='root')loseDugPlants(world,p,got);
-      recordLandPractice(world,h,p,paid);recordPlantStudy(world,h,kind,paid,got);
+      wearTool(world,h,kind,paid,got/(paid*rate));recordLandPractice(world,h,p,paid);recordPlantStudy(world,h,kind,paid,got);
     }
     if(world.regionalLearning&&gatherable(p,kind,p,emergency,reserveOf(world),crisis)<1e-9)pickedOver[kind==='meat'?'herbivores':kind+'Kg']=emergency&&kind!=='meat'?0:leftBehind(p,kind,reserveOf(world),crisis);
     e.store[kind]+=got;harvestedKg+=got;recordReturn(world,h,kind,got);

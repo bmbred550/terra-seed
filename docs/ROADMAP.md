@@ -116,3 +116,7 @@ Done: the player as an assistant ([PHASE_I_ADVICE.md](PHASE_I_ADVICE.md)). Next:
 ## v0.7.3 — regional contact and yield experiment
 
 [Implementation and evidence](V073_CONTACT_YIELD.md). Paid two-valley contacts are enabled for new normal worlds; the seasonal food-outlook and surveys are opt-in until broader validation. Next gates: compare more 60–100-year runs and stress larger/dispersed populations, examine the remaining age/cohort/household bottlenecks, refine forecast uncertainty, route interruptions and actual in-transit provisions before broader trading journeys. Then consider collective decision-making without predetermined leaders, outcomes or institutions. Do not treat observed net yield as a calibrated carrying capacity.
+
+## v0.8.0 — G3–G8 narrow technology loop implemented
+
+[PHASE_G3_G8_TECHNOLOGY.md](PHASE_G3_G8_TECHNOLOGY.md): schema 25 implements five early material methods, their finite stock/tool transactions, fallible experiments, prerequisites and improvement, actual teaching, loss, local specialization, limited two-camp barter and bounded historical tracing. Prior v24 modes remain available. The next gate is review of 60/100/200-year paired and stress results, including craft labor/benefit and whether cross-camp transfer really occurs, then add only supported material/ecological opportunities (wood regrowth, aquatic foods, shelter, fire, containers and transport) with accounting tests. No calendar-driven ages, predetermined tech success, forced population growth, currency, political institutions or leader role in this milestone.
