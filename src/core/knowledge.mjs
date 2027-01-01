@@ -1,3 +1,4 @@
+import {noteTribeLesson} from './tribes.mjs';
 /** G1 local experiments and paid instruction, scheduled once per simulated day.
  * Individual records are authoritative; no clan-wide duplicate unlock. */
 import {traceTechnology} from './technology-state.mjs';
@@ -43,6 +44,7 @@ export function teachMethod(world,teacher,learner,id){
     // Learners take on part of their teacher's opinion, good or bad.
     if(g2&&EXPERIMENTS[id])changeBelief(world,learner,id,C.beliefFromTeacher*(beliefIn(world,teacher,id)-beliefIn(world,learner,id)));
   }
+  noteTribeLesson(world,teacher,learner,hours,m.learnedDay===day);
   taught(world,teacher,learner,m.learnedDay===day);if(m.learnedDay===day)learnedAsAdvised(world,learner,id);
   return true;
 }

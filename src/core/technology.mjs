@@ -1,3 +1,4 @@
+import {noteTribeLesson,noteTribeTrade} from './tribes.mjs';
 /** G3–G7. Autonomous, bounded craft decisions use observed local needs and
  * inventories; writers recheck real time, material, actor and site first. */
 import {MATERIALS,MATERIAL_KEYS,TECHNOLOGIES,TECH_IDS,ALL_TECH_IDS,GENERATED_IDS,GENERATED_DESIGNS,technologyIds,TECH_RULES as R,emptyMass,addMass,organicG,initialTechMethod,craftKnows,craftExperience,traceTechnology,availableTool} from './technology-state.mjs';
@@ -154,6 +155,7 @@ function lessonPossible(w,teacher,learner,id){
 function finishLesson(w,teacher,learner,id,hours,sourceValley){
   const m=record(learner,id);m.lessonHours=Math.min(R.learnHours,m.lessonHours+hours);learner.technology.lessonHours+=hours;teacher.technology.lessonHours+=hours;
   teacher.technology.lastLessonDay=learner.technology.lastLessonDay=day(w);state(w).lessonHours+=hours;
+  noteTribeLesson(w,teacher,learner,hours,m.lessonHours>=R.learnHours-1e-9);
   if(m.lessonHours>=R.learnHours-1e-9){
     m.learnedDay=day(w);m.source='instruction';m.teacherId=teacher.id;state(w).counts[id].lessons++;
     const c=state(w).counts[id];if(c.firstDay===null){c.firstDay=day(w);c.firstActor=learner.id;}
@@ -367,7 +369,7 @@ export function resolveTechnologyVisits(w){
       transferTool(dest,source,seen);if(k)transferRaw(source,dest,k,200);else transferTool(source,dest,swap);
       const c=source.technology.counts[seen.kind];if(c.firstDay===null){c.firstDay=day(w);c.firstActor=v.id;}
       if(!k){const other=dest.technology.counts[swap.kind];if(other.firstDay===null){other.firstDay=day(w);other.firstActor=h.id;}}
-      source.technology.tradeCount++;dest.technology.tradeCount++;
+      source.technology.tradeCount++;dest.technology.tradeCount++;noteTribeTrade(w,v,h);
       withValley(w,from,()=>traceTechnology(w,'imported',seen.kind,{actor:v.id,teacher:h.id,from:to,mass:seen.mass,paid:k?{[k]:200}:{tool:swap.kind}}));
       withValley(w,to,()=>traceTechnology(w,'exported',seen.kind,{actor:h.id,to:from,mass:seen.mass,received:k?{[k]:200}:{tool:swap.kind}}));
     }

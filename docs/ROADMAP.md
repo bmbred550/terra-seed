@@ -124,3 +124,8 @@ Done: the player as an assistant ([PHASE_I_ADVICE.md](PHASE_I_ADVICE.md)). Next:
 ## v0.9.0 — G9 composition-driven invention foundation
 
 [PHASE_G9_INVENTION.md](PHASE_G9_INVENTION.md): schema 26, opt-in new normal scenario. Compose cutting and soil-tool variants from practiced cutting/shaping/binding and physical head/handle/joint primitives; actual paid work determines need, available materials and uncertain prototypes determine feasibility, actual field use determines validation history. Existing paid teaching, trade, wear, losses and old-save semantics remain. Next review 60-year adoption/cost and loss, then add real physical domains (fire, shelter, containers, aquatic work, renewable wood) one at a time. No scripted eras or unrestricted physics invention.
+
+
+## v0.10.0 — Tribal evolution H1–H10 minimum slice
+
+[Tribal evolution](TRIBAL_EVOLUTION.md) implements independent founding populations, stable membership and lineage, shared existing survival systems, paid travel and contact, personal directed opinions, real technology exchange, informal influence, voluntary fragmentation/integration and extinction, and a diagnostic local advice interface. H1–H10 here refer to the owner-approved **tribal track**, not the previous Phase H psychology and culture. Next gates: many-seed, long-horizon viability, wider actual geography, measured scalability and discovered-only player information. Formal governance, warfare and political borders remain separate unapproved designs.

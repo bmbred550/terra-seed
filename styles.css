@@ -41,3 +41,6 @@
 .tech-bar.historical{background:#9e9471}.tech-bar.retained{background:#79bb8d;height:55%;top:22.5%}
 .tech-legend{display:flex;flex-wrap:wrap;gap:.7rem;font-size:.75rem;color:#9e9471}.tech-legend span:last-child{color:#79bb8d}
 .tech-filter{display:grid;gap:.25rem;font-size:.82rem;margin:.4rem 0}.tech-filter select{min-height:44px;width:100%;min-width:0}
+
+/* Tribal observer: long composed design IDs must wrap on narrow screens. */
+#tribe-list,#tribe-contacts,#tribe-history{overflow-wrap:anywhere} #tribe-list .actions{flex-wrap:wrap}
