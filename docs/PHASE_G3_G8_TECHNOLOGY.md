@@ -78,3 +78,16 @@ Node v24.24.0: full regression check **287/287** (277 earlier tests + 10 scoped 
 The latter is a conservative per-transaction equivalent-rate estimate, not a causal measured net gain, and the work column excludes travel. Tool turnover is high and seed 1 has a higher modeled technology work cost than estimated saved work; seeds can benefit differently. Do not rebalance to guarantee success. In seed 2 the 100-year extension actually went extinct at year 82.16, despite all methods appearing and retained at year 60; the three-founder test reaches year 60 with five living and no grandchildren, and the 30-founder test goes extinct at year 0.82 under initial food pressure, with no technology born. Technology alone cannot ensure viability or solve settlement capacity. A four-seed paired trial is not a statistically robust growth effect.
 
 Browser verification: attempted Chromium/Playwright smoke test, but the installed Chromium launcher points to a missing executable. JavaScript syntax and headless simulation tests passed; actual WebGL/mobile rendering and save UI are **not** verified in this workspace. Only Node 24 was available for this release's check; do not claim two-version validation of new behavior.
+
+### Post-merge stress reruns (same rules)
+
+All tested worlds below passed annual conservation/serialization through the endpoint. A stricter interim event validator mistakenly rejected abandoned G2 experiments with no remaining actor, so it was corrected to accept an explicitly absent historical actor, with a regression test, before merging. These reruns used the merged validator.
+
+| Seed / scenario | Horizon requested | Endpoint living | Methods ever / active | Barter exchanges | Outcome |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 2, drought, 9 founders | 60 y | 8 | 10 / 10 | 2 | Survives; 46 fat-shortfall person-days |
+| 3, cold, 9 founders | 60 y | 12 | 10 / 10 | 2 | Survives; zero modeled shortfalls |
+| 2, normal, 9 founders | 200 y | 0 | 10 / 0 | 1 | Extinction at 82.16 y (matches 100-year extension); no post-extinction advance |
+| 2, normal, 15 founders | 60 y | 23 | 9 / 9 | 1 | Survives; 5 grandchildren, 5 occupied camps, peak 27 people, 11 fat-shortfall person-days |
+
+All four post-merge stress reruns completed successfully. Across the entire acceptance set, the 30-founder and long-horizon extinction outcomes are retained as valid natural outcomes, not failed software tests. The 15-founder result is not proof of large-population scale; compare sustainable resource access and actual founding requirements before changing default headcount.
