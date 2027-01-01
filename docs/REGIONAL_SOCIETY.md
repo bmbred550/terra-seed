@@ -103,3 +103,73 @@ single seed's final population and food energy shortfall, not on all measures.
 The effect is modest and does not yet establish causality across seeds or
 prove governance is necessary for winning.
 [Annual diagnostics](trials/society-100founders-10yr-v0.13.0.json).
+
+### Isolated woodland-food control (seed 2, 100 founders, 2 years)
+
+For this run all councils were off (observer), and all flags except woodland
+food were identical. The new forest producer and edible stock are the sole
+difference.
+
+| Woodland food | Alive | Food shortfall person-days | Fat shortfall | Protein shortfall |
+|---|---:|---:|---:|---:|
+| Off (v0.12.0 settlement ecology) | 20 | 3342 | 1775 | 1313 |
+| On | 31 | 2924 | 1397 | 978 |
+
+Both completed annual ledger and identical reload checks. Food shortfall is
+12.5% lower with woodland food, eleven more people survive, but neither
+case avoids early collapse. This is a single scenario, not calibrated
+sustainable carrying capacity. In the ten-year pressure runs, acute food
+shortfalls were confined to the first two years; all four simulations then
+sustained much smaller populations. The next management target is **prevent
+early collapse**, not merely speed recovery after vulnerable people die.
+
+Reproduce with `npm run society:trials -- 2 2 5 20 observer forest-off`
+and the same command with `forest-on`.
+
+### Player tribe is not the whole world
+
+Every 100-founder pressure run had 20 members of the original Tribe 1 at the
+end of year 1 and zero at the end of year 2; the original affiliation never
+regained members. Total living people at year 10 are **world-wide**, not
+victory or survival for Tribe 1. A group can end through deaths,
+disaffiliation, fission or merger; this diagnostic alone does not attribute
+which combination ended Tribe 1. Future trials expose its end day and
+successor explicitly. The player is currently tied to Tribe 1's active
+identity, not automatically handed another group after that identity ends.
+A later continuity design must distinguish surviving descendants, political
+succession, voluntary splinter groups and actual loss. Selecting the best
+lineage or another tribe automatically would conceal failure.
+
+### Completed 60-year generational comparison (seed 2, 27 founders)
+
+Three tribes of nine founders, with the same initial geography. All four
+runs completed 60 years; every year passed conservation and exact reload.
+This longer pilot began before the telemetry-only counters and last-vote
+fields were added, with the same physical and policy decision rules.
+
+| Mode | World population | Original Tribe 1 members | Food shortfall person-days | Fat shortfall | Active tribes | Actual resource deals |
+|---|---:|---:|---:|---:|---:|---:|
+| Observer | 29 | 0 | 266 | 1321 | 5 | 12 |
+| Adaptive AI | 26 | 0 | 103 | 2746 | 8 | 24 |
+| Short-sighted AI | 14 | 0 | 537 | 5518 | 4 | 18 |
+| Scripted player / adaptive rivals | 21 | 3 | 162 | 286 | 7 | 19 |
+
+Poor priorities materially reduced resilience in this seed: 14 people and
+537 food-shortfall person-days versus 26 and 103 for adaptive governance.
+The observer produced the largest world population; population alone is not
+a sufficient measure of welfare or success. Scripted player preserved three
+members of the original player affiliation when the other three modes
+ended with none. It also had much less fat shortfall, but lower total
+population than the observer. This is not proof of player superiority:
+one seed, a simple scripted policy, small groups, no human playtest, and a
+different finding in the 100-founder stress test (original Tribe 1 lost
+all its members in every mode). No drying racks emerged in these long runs.
+[Annual diagnostics](trials/society-27founders-60yr-v0.13.0.json).
+
+**Gate remains open.** Before moving to warfare or formal statehood:
+prioritize preventive collective storage and preservation, seasonal plans,
+migration and trade before shortage, player succession/affiliation
+continuity, and measures of resilience and tribe-specific objectives.
+Repeat the same scenarios with other seeds and larger groups; 200-year
+validation remains outstanding. Do not manufacture success or collapse
+through direct stat adjustments.

@@ -42,7 +42,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 20
         },
         {
           "year": 2,
@@ -72,7 +73,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 3,
@@ -102,7 +104,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 4,
@@ -132,7 +135,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 5,
@@ -162,7 +166,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 6,
@@ -192,7 +197,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 7,
@@ -222,7 +228,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 8,
@@ -252,7 +259,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 9,
@@ -282,7 +290,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 10,
@@ -312,7 +321,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         }
       ]
     },
@@ -358,7 +368,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 20
         },
         {
           "year": 2,
@@ -388,7 +399,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 3,
@@ -418,7 +430,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 4,
@@ -448,7 +461,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 5,
@@ -478,7 +492,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 6,
@@ -508,7 +523,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 7,
@@ -538,7 +554,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 8,
@@ -568,7 +585,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 9,
@@ -598,7 +616,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 10,
@@ -628,7 +647,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         }
       ]
     },
@@ -673,7 +693,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 20
         },
         {
           "year": 2,
@@ -703,7 +724,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 3,
@@ -733,7 +755,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 4,
@@ -763,7 +786,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 5,
@@ -793,7 +817,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 6,
@@ -823,7 +848,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 7,
@@ -853,7 +879,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 8,
@@ -883,7 +910,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 9,
@@ -913,7 +941,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 10,
@@ -943,7 +972,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         }
       ]
     },
@@ -989,7 +1019,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 20
         },
         {
           "year": 2,
@@ -1019,7 +1050,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 3,
@@ -1049,7 +1081,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 4,
@@ -1079,7 +1112,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 5,
@@ -1109,7 +1143,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 6,
@@ -1139,7 +1174,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 7,
@@ -1169,7 +1205,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 8,
@@ -1199,7 +1236,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 9,
@@ -1229,7 +1267,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         },
         {
           "year": 10,
@@ -1259,7 +1298,8 @@
             "preserveActions": 0
           },
           "driedKg": 0,
-          "builtRacks": 0
+          "builtRacks": 0,
+          "playerTribeLiving": 0
         }
       ]
     }
