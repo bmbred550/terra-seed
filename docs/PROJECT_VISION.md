@@ -1,6 +1,6 @@
 # Terra Seed — project vision, delivery plan and agent handover
 
-**Current release:** 2027-01-01, v0.11.0 / schema v28 / [main](https://github.com/bmbred550/terra-seed/tree/main). This is a strategic overview and entry point for developers, not a second competing implementation roadmap. [ROADMAP.md](ROADMAP.md) owns the detailed delivery history and next scoped milestones; [PROJECT_STATUS.md](PROJECT_STATUS.md) owns release evidence. Update the baseline, status and next priorities in this document when a milestone changes. Detailed contracts and owner decisions take precedence over this summary. Proposed future scopes and numerical targets require review; this document does not authorize implementing them all.
+**Current release:** 2027-01-01, v0.12.0 / schema v29 / [main](https://github.com/bmbred550/terra-seed/tree/main). This is a strategic overview and entry point for developers, not a second competing implementation roadmap. [ROADMAP.md](ROADMAP.md) owns the detailed delivery history and next scoped milestones; [PROJECT_STATUS.md](PROJECT_STATUS.md) owns release evidence. Update the baseline, status and next priorities in this document when a milestone changes. Detailed contracts and owner decisions take precedence over this summary. Proposed future scopes and numerical targets require review; this document does not authorize implementing them all.
 
 ## 1. Vision
 
@@ -109,3 +109,7 @@ Owner authorized the tribal H1–H10 track (distinct from earlier minds/culture 
 ## v0.11.0: physical divergence and local exchange
 
 [Regional geography and exchange](REGIONAL_GEOGRAPHY_EXCHANGE.md) introduces five physical temperate lowland profiles with local weather, common substrate lookup and conserved stock transactions. Independent regional flags allow matched experimental controls, and all old saves retain their rules. Contacts can buy or barter tiny raw/food lots with actual need, local reserve, voluntary willingness and time gates; successful or attempted exchanges create dated local evidence, not an omniscient market. Continue by diagnosing adverse-region viability and actual trade costs, then broaden physical subsistence, shelter, water/transport and material opportunities. Do not use fixed tribes, geography bonuses or extra resources to guarantee victory.
+
+## v0.12.0: local productive ecology
+
+[Experimental settlement economy](SETTLEMENT_ECOLOGY.md) adds physically constrained freshwater, woodland, consumption and productive capital. It begins to distinguish local food/material work and access to trade, without preassigning roles or populations. The older default remains because the experimental larger group trials show deterioration. Diagnose subsistence and capital affordability before advancing to permanent jobs, city buildings, wider world/coasts or political institutions.

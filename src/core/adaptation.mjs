@@ -61,7 +61,7 @@ export function substrateWeights(world,p){
   if(cached?.seed===world.seed)return cached.weights;
   const counts=zero();
   for(const {q,r} of soilSampleCoordinates(world.seed,p,landOffset(world))){
-    if(isStreamCoordinate(q,r))continue;
+    if(isStreamCoordinate(q,r,world))continue;
     counts[geographyAt(world,q,r).geography.profileId]++;
   }
   const total=sum(counts);

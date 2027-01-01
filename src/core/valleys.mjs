@@ -38,10 +38,11 @@ export const VALLEY_RULES=Object.freeze({
   baseMargin:.25,cautionMargin:2,minPioneers:3,carryKg:8,minHealth:60,dueSoonDays:60,
   spinUpDays:3650
 });
+const range=w=>w.regionalSettlement?3:w.regionalContact?2:1;
 const R=VALLEY_RULES,byId=(a,b)=>Number(a.id.split(':')[1])-Number(b.id.split(':')[1]);
 const int=v=>Number.isSafeInteger(v),age=(world,h)=>ageYears(h,world.tick)??30;
 const tripHours=2*R.widthM/R.walkMetresHour;
-export const initialValleys=(climate,contact=false)=>({here:0,list:[],moving:[],news:{},climates:[{day:0,...climate}],visits:0,moves:0,...(contact?{longVisits:0,longMoves:0}:{})});
+export const initialValleys=(climate,contact=false,settlement=false)=>({here:0,list:[],moving:[],news:{},climates:[{day:0,...climate}],visits:0,moves:0,...(contact?{longVisits:0,longMoves:0}:{}),...(settlement?{threeValleyVisits:0}:{})});
 export const valleyRecord=(world,n)=>world.valleys?.list.find(v=>v.n===n)??null;
 export const residents=(world,n)=>world.valleys?world.humans.filter(h=>h.valley===n):world.humans;
 const people=(world,n)=>residents(world,n).filter(isAlive).length;
@@ -52,7 +53,7 @@ const ground=new WeakMap();
 function cellsOf(world,v){
   const home=world.cells,known=ground.get(v);if(known?.length===home.length)return known;
   const cells=home.map(c=>{
-    const {q,r}=coordinate(c),g=geographyAt(world,q,r,v.n),stream=isStreamCoordinate(q,r);
+    const {q,r}=coordinate(c),g=geographyAt(world,q,r,v.n),stream=isStreamCoordinate(q,r,world,v.n);
     if(c.river)return {...c,geography:{...g.geography,landform:'riverbank',surfaceWater:'river'},capacityL:g.capacityL,...v.source};
     return {...c,...g,geography:stream?{...g.geography,landform:'stream-channel',surfaceWater:'stream'}:g.geography,...(stream?{waterL:0,grassKgM2:0,organicKgM2:0}:{}),supplies:{...c.supplies}};
   });
@@ -116,8 +117,8 @@ const fresh=(record,day)=>record&&day-record.day<=R.forgetDays;
 /** A two-step journey requires a remembered intermediate valley, not a global map. */
 function routeKnown(world,from,to,day=world.ecology.day){
   const distance=Math.abs(to-from);
-  return int(from)&&int(to)&&distance>0&&distance<=(world.regionalContact?R.contactRange:1)&&
-    (distance===1||fresh(world.valleys.news[from]?.[from+Math.sign(to-from)],day));
+  return int(from)&&int(to)&&distance>0&&distance<=range(world)&&
+    (distance===1||Array.from({length:distance-1},(_,i)=>from+(i+1)*Math.sign(to-from)).every(n=>fresh(world.valleys.news[from]?.[n],day)));
 }
 function fedForVisit(world,h){
   const req=needsFor(h,world.tick),s=h.subsistence;
@@ -128,7 +129,7 @@ export function visitValley(world,h,n,{social=false,seekId=null}={}){
   const s=world.valleys,here=s?.here,distance=Math.abs(n-here);
   if(!s||!world.humans.includes(h)||world.regionalContact&&h.valley!==here||!routeKnown(world,here,n)||distance>1&&!social||!canGo(world,h)||!hasTime(world,h,distance)||world.regionalContact&&social&&!fedForVisit(world,h))return null;
   h.subsistence.travelHours+=distance*tripHours;h.subsistence.workHours+=R.lookHours;s.visits++;
-  if(distance>1)s.longVisits++;
+  if(distance>1)s.longVisits++;if(distance===3)s.threeValleyVisits++;
   const e=n===0?s.entered?.ecology??world.ecology:reach(world,n,h).ecology,day=world.ecology.day;
   let plants=0,area=0;
   for(const [i,p] of e.patches.slice(0,R.lookPatches).entries()){plants+=patchImpression(world.seed,h.id,day,p,500+i,lookSpread(R.lookHours/R.lookPatches)).wildKg;area+=p.landM2;}
@@ -215,12 +216,12 @@ export function considerContacts(world){
     if(going.has(h.id)||!canGo(world,h)||!fedForVisit(world,h)||!last&&day%R.partnerEveryDays!==Number(h.id.split(':')[1])%R.partnerEveryDays)continue;
     const unit=household(world,h),who=unit.length===1?misses(world,h):null,partner=world.population.enabledReproduction&&seeksPartner(world,h);
     if(!last&&!who&&!partner)continue;
-    const candidates=Array.from({length:2*R.contactRange+1},(_,i)=>here+i-R.contactRange).filter(n=>routeKnown(world,here,n)&&hasTime(world,h,Math.abs(n-here)));
+    const candidates=Array.from({length:2*range(world)+1},(_,i)=>here+i-range(world)).filter(n=>routeKnown(world,here,n)&&hasTime(world,h,Math.abs(n-here)));
     candidates.sort((a,b)=>Number(b===who?.at)-Number(a===who?.at)||rank(a)-rank(b)||Math.abs(a-here)-Math.abs(b-here)||(news[a]?.day??-1)-(news[b]?.day??-1)||b-a);
     const n=candidates[0];if(n===undefined)continue;
     const visit=visitValley(world,h,n,{social:true,seekId:who?.id});if(!visit)continue;
     const reunion=who&&visit.met.some(o=>o.id===who.id);
-    if(visit.met.length&&(last||reunion||partner&&visit.met.some(o=>couldPair(world,h,o)))){
+    if(Math.abs(n-here)<=2&&visit.met.length&&(last||reunion||partner&&visit.met.some(o=>couldPair(world,h,o)))){
       s.moving.push({from:here,to:n,ids:unit.map(x=>x.id)});
       for(const o of unit)going.add(o.id);
       if(reunion)world.minds.reunions++;
@@ -259,7 +260,7 @@ export function considerTribalContacts(world){
   const s=world.valleys,here=s.here,day=world.ecology.day;
   if(day%TRIBE_RULES.contactEveryDays!==Math.abs(here*17)%TRIBE_RULES.contactEveryDays)return;
   const news=s.news[here]??{},going=leaving(world);
-  const candidates=[here-1,here+1,here-2,here+2].filter(n=>routeKnown(world,here,n)&&(!news[n]||day-news[n].day>=TRIBE_RULES.contactEveryDays&&(news[n].people>0||day-news[n].day>=R.staleDays)));
+  const candidates=[here-1,here+1,here-2,here+2,...(world.regionalSettlement?[here-3,here+3]:[])].filter(n=>routeKnown(world,here,n)&&(!news[n]||day-news[n].day>=TRIBE_RULES.contactEveryDays&&(news[n].people>0||day-news[n].day>=R.staleDays)));
   candidates.sort((a,b)=>(news[a]?.day??-1)-(news[b]?.day??-1)||Math.abs(a-here)-Math.abs(b-here)||a-b);
   const adults=world.humans.filter(h=>canGo(world,h)&&fedForVisit(world,h)&&!going.has(h.id)&&h.subsistence.travelHours<1).sort(byId);
   for(const n of candidates)for(const h of adults)if(hasTime(world,h,Math.abs(n-here))&&curiousToVisit(world,h,n)&&visitValley(world,h,n,{social:true}))return;
@@ -321,7 +322,7 @@ function forgetPlace(world,n,first){
     const e=world.ecology,k=world.knowledge,p=e.patches[0];
     e.knownPatches=[p.id];e.observed={[p.id]:patchImpression(world.seed,first.id,e.day,p,0,lookSpread(R.lookHours))};
     if(k.tendingTrial){k.tendingTrial=null;k.craftTrials['wild-tending'].abandoned++;}
-    k.tended={};if(world.regionalTechnology)e.technology.observed={};if(world.regionalYield)e.yieldEvidence=initialYieldEvidence();delete world.valleys.news[n];
+    k.tended={};if(world.regionalTechnology)e.technology.observed={};if(e.settlement){e.settlement.fishSeen={};e.settlement.roles={};}if(world.regionalYield)e.yieldEvidence=initialYieldEvidence();delete world.valleys.news[n];
   });
 }
 /** Morning after the decision: the party walks over with what it can carry. Food is
@@ -336,7 +337,7 @@ export function setOut(world,emit){
     // another commitment). Do not take food or move anyone until the whole party
     // and household are revalidated in their source valley.
     const distance=Math.abs(m.to-m.from);
-    if(world.regionalContact&&(!routeKnown(world,m.from,m.to)||distance>1&&(!fresh(s.news[m.from]?.[m.to],world.ecology.day)||!livingAt(world,m.to).length)))continue;
+    if(distance>2||world.regionalContact&&(!routeKnown(world,m.from,m.to)||distance>1&&(!fresh(s.news[m.from]?.[m.to],world.ecology.day)||!livingAt(world,m.to).length)))continue;
     const ids=new Set(m.ids),left=residents(world,m.from).filter(isAlive),there=residents(world,m.to),wasEmpty=!there.some(isAlive);
     const ready=withValley(world,m.from,()=>{
       if(!adults.every(h=>canGo(world,h)&&physicalWorkCapacity(world,h)>=distance*tripHours/2))return false;
@@ -377,6 +378,7 @@ export function validValleys(world){
   const s=world.valleys;if(!world.regionalLearning)return s===null&&world.humans.every(h=>h.valley===undefined);
   if(!s||s.here!==0||!Array.isArray(s.list)||!Array.isArray(s.moving)||!s.news||!Array.isArray(s.climates)||!s.climates.length||!int(s.visits)||s.visits<0||!int(s.moves)||s.moves<0)return false;
   if(world.regionalContact?(!int(s.longVisits)||s.longVisits<0||s.longVisits>s.visits||!int(s.longMoves)||s.longMoves<0||s.longMoves>s.moves):s.longVisits!==undefined||s.longMoves!==undefined)return false;
+  if(world.regionalSettlement?(!int(s.threeValleyVisits)||s.threeValleyVisits<0||s.threeValleyVisits>s.longVisits):s.threeValleyVisits!==undefined)return false;
   const day=world.ecology.day,numbers=new Set([0]),nn=v=>Number.isFinite(v)&&v>=0;
   for(const [i,v] of s.list.entries()){
     if(!int(v.n)||v.n===0||numbers.has(v.n)||i&&s.list[i-1].n>=v.n||!int(v.firstSeenDay)||v.firstSeenDay<0||v.firstSeenDay>day||!(v.foundedDay===null||int(v.foundedDay)&&v.foundedDay>=v.firstSeenDay&&v.foundedDay<=day)||!v.source?.river||!v.source.supplies||!v.ecology||!v.agriculture||!v.knowledge)return false;
@@ -384,10 +386,10 @@ export function validValleys(world){
   }
   let last=-1;for(const c of s.climates){if(!int(c.day)||c.day<=last||!['temperatureC','rainMmPerHour','sunlight'].every(k=>Number.isFinite(c[k])))return false;last=c.day;}
   if(!world.humans.every(h=>numbers.has(h.valley)&&(h.valley===0||valleyRecord(world,h.valley).foundedDay!==null)))return false;
-  const validRoute=(a,n)=>int(a)&&int(n)&&Math.abs(n-a)>0&&Math.abs(n-a)<=(world.regionalContact?R.contactRange:1)&&(Math.abs(n-a)===1||!!s.news[a]?.[a+Math.sign(n-a)]);
+  const validRoute=(a,n)=>int(a)&&int(n)&&Math.abs(n-a)>0&&Math.abs(n-a)<=range(world)&&(Math.abs(n-a)===1||Array.from({length:Math.abs(n-a)-1},(_,i)=>a+(i+1)*Math.sign(n-a)).every(mid=>!!s.news[a]?.[mid]));
   if(!Object.entries(s.news).every(([a,b])=>numbers.has(Number(a))&&Object.entries(b).every(([n,x])=>numbers.has(Number(n))&&validRoute(Number(a),Number(n))&&int(x.day)&&x.day>=0&&x.day<=day&&nn(x.plantsM2)&&int(x.people)&&x.people>=0)))return false;
   const ids=new Set(world.humans.map(h=>h.id)),used=new Set();
-  return s.moving.every(m=>numbers.has(m.from)&&numbers.has(m.to)&&validRoute(m.from,m.to)&&Array.isArray(m.ids)&&m.ids.length>0&&m.ids.every(id=>ids.has(id)&&!used.has(id)&&used.add(id)));
+  return s.moving.every(m=>numbers.has(m.from)&&numbers.has(m.to)&&Math.abs(m.to-m.from)<=2&&validRoute(m.from,m.to)&&Array.isArray(m.ids)&&m.ids.length>0&&m.ids.every(id=>ids.has(id)&&!used.has(id)&&used.add(id)));
 }
 /** One line per camp for the interface. */
 export function campOverview(world){

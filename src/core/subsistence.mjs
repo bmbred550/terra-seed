@@ -17,6 +17,8 @@ import {isAlive,damageHealth,nutritionCapacity,updateRegionalBiology} from './bi
 import {ageYears} from './life-events.mjs';
 import {tileCenter} from './grid.mjs';
 import {isMember} from './members.mjs';
+import {fishingRate,recordSettlementWork} from './settlement.mjs';
+import {FISH_BODY_DRY_KG,FISH_EDIBLE_DRY_KG,reachForPatch} from './hydrology.mjs';
 import {loseDugPlants,FOOD_TYPES,patchDistance,storeRoom,SMALL_ANIMAL_BODY_DRY_KG,SMALL_ANIMAL_EDIBLE_DRY_KG} from './ecology.mjs';
 import {productionAction,createActionRegistry} from './decision/registry.mjs';
 import {evaluatePlans} from './decision/engine.mjs';
@@ -77,6 +79,7 @@ export function noticePatch(world,h,p,pickedOver={}){
   // much for certain, whatever the rest of the place looked like.
   for(const [k,left] of Object.entries(pickedOver))seen[k]=Math.min(seen[k],left);
   world.ecology.observed[p.id]=seen;
+  if(world.regionalSettlement&&p.q===0){const r=reachForPatch(world.ecology,p);world.ecology.settlement.fishSeen[r.id]={day:world.ecology.day,count:Math.floor(r.fish*.9)};}
 }
 function observed(e,p){e.observed[p.id]={seedKg:p.seedKg,rootKg:p.rootKg,herbivores:p.herbivores,...(e.hydrology?{day:e.day}:{})};}
 const baseGatherRate=kind=>kind==='seed'?.25:kind==='root'?.45:SMALL_ANIMAL_EDIBLE_DRY_KG/2;
@@ -216,6 +219,21 @@ export function gatherMixed(world,h,p,jobs,{emergency=false,crisis=false}={}){
   e.ledger.harvestedKg+=harvestedKg;e.metrics.harvestKg+=harvestedKg;noticePatch(world,h,p,pickedOver);
   return {ok:true,harvestedKg};
 }
+/** Paid shore fishing: a recently observed, actual reach; capture is bounded
+ * by effort, storage, and live stock. Offal remains in the same aquatic ledger. */
+export function fishAt(world,h,p,hours){
+  const e=world.ecology;
+  if(!world.regionalSettlement||!isMember(world,h)||!isAlive(h)||h.needs.intent!=='auto'||ageYears(h,world.tick)<12||!e.patches.includes(p)||p.q!==0||!e.knownPatches.includes(p.id)||!feasible(world,h,p,hours))return {ok:false};
+  const r=reachForPatch(e,p),s=e.settlement,seen=s.fishSeen[r.id];
+  if(!seen||e.day-seen.day>30)return {ok:false};
+  const count=Math.min(Math.floor(hours*fishingRate(e,h)+1e-8),Math.max(0,r.fish-Math.ceil(r.areaM2*.03)),Math.floor(storeRoom(e)/FISH_EDIBLE_DRY_KG+1e-8));
+  h.subsistence.workHours+=hours;h.subsistence.travelHours+=travelToPatch(world,h,p);h.subsistence.lastPatchId=p.id;
+  const kg=count*FISH_EDIBLE_DRY_KG;r.fish-=count;r.detritusKg+=count*(FISH_BODY_DRY_KG-FISH_EDIBLE_DRY_KG);
+  if(!r.fish){r.detritusKg+=r.fishRecruitment*FISH_BODY_DRY_KG;r.fishRecruitment=0;}
+  e.store.fish+=kg;e.hydrology.fishHarvestedKg+=kg;s.fishHours+=hours;s.fishCaught+=count;
+  e.ledger.harvestedKg+=kg;e.metrics.harvestKg+=kg;recordReturn(world,h,'fish',kg);if(count>0)recordSettlementWork(e,h,'fish',hours);
+  noticePatch(world,h,p);return {ok:true,harvestedKg:kg,count};
+}
 const nutrientStock=(stock,cropKg)=>Object.entries(stock).reduce((n,[k,kg])=>{
   const f=FOOD_TYPES[k],mass=k==='crop'?cropKg:kg;n.energy+=mass*f.kcal;n.protein+=mass*f.proteinKg;n.fat+=mass*f.fatKg;return n;
 },{energy:0,protein:0,fat:0});
@@ -237,7 +255,7 @@ function mixedPlan(world,h,req,days,emergency=false,crisis=false,meal=null){
   const full=meal&&meal.energy>=req.energy*.95,gain=(f,k)=>full?Math.max(0,f[k+'Kg']-f.kcal*meal[k]/meal.energy):f[k+'Kg'];
   const start=stockValue(stock,req,days),max=stockValue({energy:Infinity,protein:Infinity,fat:Infinity},req,days);
   if(room<=1e-8||start>=max-1e-9)return null;
-  let best=null;const power=powerIn(world);
+  let best=null,fishBest=null;const power=powerIn(world);
   const known=new Set(e.knownPatches),efficiency=landEfficiencyToday(world,h);
   for(const p of e.patches){
     if(!known.has(p.id))continue;
@@ -245,6 +263,15 @@ function mixedPlan(world,h,req,days,emergency=false,crisis=false,meal=null){
     if(free<=1e-8)continue;
     const here=efficiency(p),rates=Object.fromEntries(foragingKinds.map(k=>[k,gatheringRate(world,h,p,k,here)]));
     const available=Object.fromEntries(foragingKinds.map(k=>[k,gatherable(p,k,e.observed[p.id],emergency,reserveOf(world),crisis)]));
+    if(world.regionalSettlement&&p.q===0&&ageYears(h,world.tick)>=12){
+      const r=reachForPatch(e,p),seen=e.settlement.fishSeen[r.id];
+      if(seen&&e.day-seen.day<=30){
+        const f=FOOD_TYPES.fish,count=Math.min(Math.floor(free*fishingRate(e,h)),Math.max(0,seen.count-Math.ceil(r.areaM2*.03)),Math.floor(room/FISH_EDIBLE_DRY_KG));
+        const mass=count*FISH_EDIBLE_DRY_KG,n={energy:stock.energy+(full?0:mass*f.kcal),protein:stock.protein+mass*gain(f,'protein'),fat:stock.fat+mass*gain(f,'fat')};
+        const hours=count/fishingRate(e,h),benefit=stockValue(n,req,days)-start,score=benefit/power(Math.max(.25,travel+hours),.45);
+        if(count>0&&score>1e-10&&(!fishBest||score>fishBest.score+1e-12))fishBest={p,jobs:[{kind:'fish',hours}],score,benefit,emergency,crisis};
+      }
+    }
     if(!foragingKinds.some(k=>available[k]>1e-8))continue;
     for(const order of orders){
       const n={...stock},jobs=[];let time=free,space=room;
@@ -262,11 +289,13 @@ function mixedPlan(world,h,req,days,emergency=false,crisis=false,meal=null){
         n.energy+=full?0:mass*f.kcal;n.protein+=mass*protein;n.fat+=mass*fat;
       }
       if(!jobs.length)continue;
-      const score=(stockValue(n,req,days)-start)/power(Math.max(.25,travel+free-time),.45);
-      if(score>1e-10&&(!best||score>best.score+1e-12))best={p,jobs,score,emergency,crisis};
+      const benefit=stockValue(n,req,days)-start,score=benefit/power(Math.max(.25,travel+free-time),.45);
+      if(score>1e-10&&(!best||score>best.score+1e-12))best={p,jobs,score,benefit,emergency,crisis};
     }
   }
-  return best;
+  // A tiny efficient catch must not displace a substantial meal: compare both
+  // the marginal nutritional benefit and the benefit per paid excursion.
+  return fishBest&&(!best||fishBest.benefit>=best.benefit&&fishBest.score>best.score)?fishBest:best;
 }
 // Everyone receives the same meal composition, apportioned by energy need.
 // Use the highest modeled nutrient-per-energy ratio of recipients so a mixed
@@ -296,10 +325,10 @@ function refinedGathering(world,everyone,requirements){
       // G2 memories are rough, so a place already worked can seem to hold a last
       // handful. Hungry people look at new ground before walking for less than one
       // person's food.
-      if(world.regionalLearning&&urgent&&plan&&plan.jobs.reduce((n,j)=>n+j.hours*baseGatherRate(j.kind)*FOOD_TYPES[j.kind].kcal,0)<req.energy/people.length&&scout(world,h))plan=tryPlan(false)||plan;
+      if(world.regionalLearning&&urgent&&plan&&plan.jobs.reduce((n,j)=>n+j.hours*(j.kind==='fish'?fishingRate(e,h)*FISH_EDIBLE_DRY_KG:baseGatherRate(j.kind))*FOOD_TYPES[j.kind].kcal,0)<req.energy/people.length&&scout(world,h))plan=tryPlan(false)||plan;
       if(!plan&&urgent&&(refreshKnown(world,h)||scout(world,h)))plan=tryPlan(false)||tryPlan(true);
       if(!plan)break;
-      gatherMixed(world,h,plan.p,plan.jobs,{emergency:plan.emergency,crisis:plan.crisis});
+      if(plan.jobs[0].kind==='fish')fishAt(world,h,plan.p,plan.jobs[0].hours);else gatherMixed(world,h,plan.p,plan.jobs,{emergency:plan.emergency,crisis:plan.crisis});
     }
   }
   const actual=nutrientStock(e.store,e.store.crop);
@@ -309,16 +338,16 @@ function refinedGathering(world,everyone,requirements){
  * spread stored crop until the next harvest, then swap calories of low-density
  * food for available dense food when modeled nutrients are insufficient. */
 export function balancedMeal(e,req){
-  const allocation={seed:0,root:0,meat:0,crop:0};
+  const allocation={seed:0,root:0,meat:0,crop:0,...(e.settlement?{fish:0,driedFish:0,driedMeat:0}:{})};
   let remaining=req.energyKcal;
   const add=(kind,cap=e.store[kind])=>{
     const kg=Math.max(0,Math.min(cap,e.store[kind]-allocation[kind],remaining/FOOD_TYPES[kind].kcal));
     allocation[kind]+=kg;remaining-=kg*FOOD_TYPES[kind].kcal;
   };
-  add('meat');add('crop',plannedCropKg(e));add('root');add('seed');add('crop');
+  add('meat');if(e.settlement){add('fish');add('driedMeat');add('driedFish');}add('crop',plannedCropKg(e));add('root');add('seed');add('crop');
   const nutrients=()=>nutrientStock(allocation,allocation.crop);
   for(const [key,need] of [['fat',req.fatKg],['protein',req.proteinKg]]){
-    for(const to of ['meat','seed','crop'])for(const from of ['root','crop','seed']){
+    for(const to of ['meat','seed','crop',...(e.settlement?['fish','driedFish','driedMeat']:[])])for(const from of ['root','crop','seed',...(e.settlement?['fish','driedFish','driedMeat']:[])]){
       if(to===from)continue;
       const a=FOOD_TYPES[to],b=FOOD_TYPES[from],delta=a[key+'Kg']/a.kcal-b[key+'Kg']/b.kcal;
       if(delta<=0)continue;

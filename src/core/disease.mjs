@@ -1,3 +1,4 @@
+import {shelteredWeather} from './settlement.mjs';
 /** Phase D day-level abstract epidemic system. NOT a real pathogen model. */
 import {powerIn} from './dmath.mjs';
 import {isAlive,damageHealth,nutritionCapacity} from './biology.mjs';
@@ -120,7 +121,7 @@ export function updateDisease(world,emit,weather){
     }
     const p=contactAcquisitionChance(h,age,day,source.pressure(h.position),powerIn(world));
     if(p>0&&random(e)<p){acquire(world,h,'contact-illness',emit);continue;}
-    if(world.lifeEvents&&random(e)<regionalLifeRisks(age,h,weather).illness)acquire(world,h,'environmental-illness',emit);
+    if(world.lifeEvents&&random(e)<regionalLifeRisks(age,h,shelteredWeather(world,h,weather)).illness)acquire(world,h,'environmental-illness',emit);
   }
   e.day=day;
 }

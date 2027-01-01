@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.11.0 — diverse lowland regions and finite bilateral resource exchange.**
+**Version 0.12.0 — opt-in experimental woodland and river settlement economy.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
@@ -144,3 +144,7 @@ New normal browser scenario starts five independent tribes (20 adults each) in s
 ## Regional geography and exchange (v0.11.0)
 
 The new **Five regions · 100 founders (experimental)** scenario uses five flat lowland climate/soil profiles. Geography drives actual weather, soil moisture, grass, wildlife, finite materials and paid adaptation. Qualified physical meetings support raw and food barter with a protected local meal reserve, actual carrying time and dated remembered offers. The observer shows each region, resource flows and recently heard quotes; older scenarios and saves retain previous rules. See [regional geography and exchange](docs/REGIONAL_GEOGRAPHY_EXCHANGE.md). Run `npm run region:trials -- 1 10 5 20 both`; this foundation does not yet implement full biomes, markets, multi-day cargo or a calibrated world.
+
+## Experimental settlement economy (v0.12.0)
+
+Select **Woodland & river settlements** (100 or 45 founders) for actual woodland canopy, wider freshwater reaches, renewable deadwood, paid fishing, shelters, drying racks, recent paid work specialization and three-valley social/trade trips. The existing Five regions scenario is still the default because larger-founder stability has not been established. See [settlement mechanics and trial evidence](docs/SETTLEMENT_ECOLOGY.md). Run `npm run settlement:trials -- 1 10 5 20 settlement`. No saltwater coast, full occupations or multi-day cargo yet.

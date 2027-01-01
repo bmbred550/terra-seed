@@ -1,6 +1,7 @@
 /** v0.4.1 shallow catchment model. Single channel corridor q=1; ten connected
  * reaches. All stocks and boundary transfers have explicit units. Coefficients
  * are scenario hypotheses, NOT site-specific hydrological calibration. */
+import {streamWidth} from './geography.mjs';
 import {HEX_WIDTH_M,getTile,coordinate} from './grid.mjs';
 export const STREAM_COLUMN=1;
 export const FISH_BODY_DRY_KG=.008,FISH_EDIBLE_DRY_KG=.005;
@@ -9,13 +10,13 @@ const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const finite=x=>Number.isFinite(x)&&x>=0;
 const int=x=>Number.isSafeInteger(x)&&x>=0;
 const sum=(a)=>a.reduce((n,x)=>n+x,0);
-export const isStreamCoordinate=(q,r)=>q===STREAM_COLUMN&&r>=0;
+export const isStreamCoordinate=(q,r,world,n)=>q>=STREAM_COLUMN&&q<=streamWidth(world,r,n)&&r>=0;
 export function isChannelCell(c){return c?.geography?.surfaceWater==='stream'||!!c?.river;}
 export function configureChannelCell(c){
   if(!c.river)c.geography={...c.geography,landform:'stream-channel',surfaceWater:'stream'};
   c.waterL=0;c.grassKgM2=0;c.organicKgM2=0;
 }
-export function channelTilesInPatch(p){return p.q<=STREAM_COLUMN&&STREAM_COLUMN<p.q+p.columns?p.rows:0;}
+export function channelTilesInPatch(p,world){return Math.max(0,Math.min(p.q+p.columns,streamWidth(world,p.r)+1)-Math.max(p.q,STREAM_COLUMN))*p.rows;}
 export function reachForPatch(e,p){return e.hydrology.reaches[Math.floor(p.r/e.hydrology.reaches[0].tileCount)];}
 export function reachForCell(world,c){return world.ecology?.hydrology&&isChannelCell(c)?world.ecology.hydrology.reaches[Math.floor(coordinate(c).r/world.territory.patchSize)]:null;}
 const reachDry=r=>r.algaeKg+r.detritusKg+(r.invertebrates+r.invRecruitment)*INV_BODY_KG+(r.fish+r.fishRecruitment)*FISH_BODY_DRY_KG;
@@ -27,7 +28,7 @@ export function hydrologyTotals(h){
 }
 export function initialHydrology(world){
   const reaches=Array.from({length:world.territory.rows/world.territory.patchSize},(_,i)=>{
-    const tileCount=world.territory.patchSize,areaM2=tileCount;
+    const tileCount=world.territory.patchSize,areaM2=tileCount*streamWidth(world,i*tileCount);
     return {id:'reach:'+i,row:i,tileCount,areaM2,lengthM:tileCount*HEX_WIDTH_M,capacityL:areaM2*.70*1000,
       waterL:areaM2*.24*1000,dissolvedNkg:.008,algaeKg:areaM2*.035,detritusKg:areaM2*.06,invertebrates:Math.floor(areaM2*60),
       invRecruitment:0,invMortality:0,fish:Math.floor(areaM2*.08),fishRecruitment:0,fishMortality:0,
@@ -41,7 +42,7 @@ export function validHydrology(world,h){
     !['groundwaterL','groundwaterNkg','bufferL','bufferNkg','baseflowL','runoffL','rechargeL','downstreamL','fishHarvestedKg'].every(k=>finite(h[k]))||h.groundwaterL>h.groundwaterCapacityL+1e-8||h.bufferL>1+1e-8)return false;
   for(const [i,r] of h.reaches.entries()){
     const tiles=world.territory.patchSize;
-    if(!r||r.id!=='reach:'+i||r.row!==i||r.tileCount!==tiles||r.areaM2!==tiles||r.lengthM!==tiles*HEX_WIDTH_M||r.capacityL!==r.areaM2*.70*1000||
+    if(!r||r.id!=='reach:'+i||r.row!==i||r.tileCount!==tiles||r.areaM2!==tiles*streamWidth(world,i*tiles)||r.lengthM!==tiles*HEX_WIDTH_M||r.capacityL!==r.areaM2*.70*1000||
       !['waterL','dissolvedNkg','algaeKg','detritusKg','incomingL','dischargeL','oxygenIndex','habitatIndex','invRecruitment','invMortality','fishRecruitment','fishMortality'].every(k=>finite(r[k]))||
       r.waterL>r.capacityL+1e-8||r.oxygenIndex>1||r.habitatIndex>1||![r.invRecruitment,r.invMortality,r.fishRecruitment,r.fishMortality].every(x=>x<1)||!Number.isFinite(r.temperatureC)||!int(r.invertebrates)||!int(r.fish))return false;
   }

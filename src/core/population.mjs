@@ -106,7 +106,7 @@ export function willing(world,h,projection){
   // Same floating-point tolerance as actual regional ration diagnostics; not
   // a lower nutrient target or an exemption from the person's own decision.
   const eps=world.regionalBalance?1e-10:0;
-  return (ageYears(h,world.tick)??0)>=18&&h.demography.wantsChild&&healthy(h)&&h.subsistence.energyKcal+eps>=req.energyKcal*.95&&h.subsistence.proteinKg+eps>=req.proteinKg&&h.subsistence.fatKg+eps>=req.fatKg&&e.store.seed+e.store.root+e.store.crop+e.store.meat>.2&&
+  return (ageYears(h,world.tick)??0)>=18&&h.demography.wantsChild&&healthy(h)&&h.subsistence.energyKcal+eps>=req.energyKcal*.95&&h.subsistence.proteinKg+eps>=req.proteinKg&&h.subsistence.fatKg+eps>=req.fatKg&&(e.store.seed+e.store.root+e.store.crop+e.store.meat+(e.store.fish??0)+(e.store.driedFish??0)+(e.store.driedMeat??0))>.2&&
     (!world.regionalDemography||childOutlook(world,h,projection).ready);
 }
 export function conception(world,a,b,emit,view=()=>undefined){
