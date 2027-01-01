@@ -41,7 +41,7 @@ Arguments: seed, simulated years, initial communities, adults per community. The
 
 ## Verification and limits
 
-- Unit/regression tests: first full run 304/304 passed, including eight new focused tests (founders, paid sighting/contact, migration/splits, consent-based local affiliation, informal influence, finite material barter, death/extinction, malformed saves, assistant locality, replay and schema migration). Existing v18 golden replay retained.
+- Unit/regression tests: final `npm run check`: 304/304 passed, including eight new focused tests (founders, paid sighting/contact, migration/splits, consent-based local affiliation, informal influence, finite material barter, death/extinction, malformed saves, assistant locality, replay and schema migration). Existing v18 golden replay retained.
 - Headless Chromium WebGL attempt was blocked by the execution image's missing browser binary. JavaScript syntax and core browser-view contracts are tested by `npm run check`; actual 320px viewport, WebGL rendering and IndexedDB browser flows are **not** verified.
 - Not calibrated for historical tribal demographics, geography, rates or technology. The 1D valley model, correlated weather, fixed 1 km² per initial community, finite existing agriculture/material domains, and camp-wide pooled resources limit ecological and political diversity. Social consolidation thresholds, lineage inheritance convention, and initial bounds are provisional game design choices. Cross-tribe technology and individual knowledge differ; no automatic civilization trait, no formal states, war, colonization, currency, national borders or worldwide multi-resolution simulation.
 - The observer can inspect hidden groups for development. Actors may use only observed information. A player-facing discovered-only world view is a later layer, not a prerequisite for this autonomous test.
@@ -53,5 +53,11 @@ Each year the runner checked all valley ecology/stone ledgers, validated the ful
 | Seed | Initial groups × adults | Years | Living | Births / deaths | Active / recorded tribes | Splits / mergers / extinctions | Moves | Completed lessons | Exchanges |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 1 | 5 × 20 | 10 | 122 | 24 / 2 | 11 / 11 | 6 / 0 / 0 | 156 | 197 | 29 |
+| 3 | 5 × 20 | 10 | 137 | 39 / 2 | 15 / 15 | 10 / 0 / 0 | 165 | 181 | 39 |
+| 2 | 5 × 9 | 60 | 67 | 60 / 38 | 8 / 13 | 8 / 5 / 0 | 273 | 97 | 5 |
 
-Seed 1: 811 paid visits, 12 occupied valleys, 16 discovered valleys. No calorie, fat or water shortfall person-days in this run; the trial runner explicitly reports these three metrics. Initial five groups still exist; daughter communities are not caps or reinforcements. Ten years is not proof of generational stability.
+Seed 1: 811 paid visits, 12 occupied valleys, 16 discovered valleys. No calorie, fat or water shortfall person-days in this run; the trial runner explicitly reports these three metrics. Initial five groups still exist; daughter communities are not caps or reinforcements. Seed 3: 890 paid visits, 15 occupied valleys and 19 discovered valleys, also no calorie, fat or water shortfall person-days. Ten years is not proof of generational stability.
+
+The 60-year seed 2 control started with 45 unrelated adults. At year 60 it had 67 living people, eight active and thirteen ever-recorded tribal identities (eight daughter communities and five merged identities), 4,921 paid visits, 273 relocated people, eleven occupied valleys, fifteen discovered valleys and no recorded calorie/fat/water shortfalls. Peak headcount: 84. No tribal extinction in these three autonomous runs, but the explicit terminal-state fixture verifies that mechanism. Different outcomes between the 45- and 100-founder runs are not evidence of causal population-size effects: seeds and durations differ.
+
+The 100-founder scenario has only completed ten-year trials so far; 200-, 500- and 1,000-year horizons remain untested. Do not extrapolate long-term demographic or ecological stability. The complete yearly trial outputs are in [tribes-v0.10.0.json](trials/tribes-v0.10.0.json).
