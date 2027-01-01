@@ -111,3 +111,8 @@ Done: the player as an assistant ([PHASE_I_ADVICE.md](PHASE_I_ADVICE.md)). Next:
 ## v0.7.2 — balance foundation audit
 
 [Evidence and contract](V072_BALANCE_AUDIT.md). Corrected nutrition damage rounding, meal equality and arrival-day household travel. Diagnostic monthly snapshots distinguish observed shortages, individual expected food security and available adult peers. Next: scoped paid multi-camp contact and movement opportunities (including across empty neighbouring ground), then validate remembered sustainable food returns and household projections before institutional expansion. No forced pairings, nutrient creation, population quotas or automatic transfer of truth across camps.
+
+
+## v0.7.3 — regional contact and yield experiment
+
+[Implementation and evidence](V073_CONTACT_YIELD.md). Paid two-valley contacts are enabled for new normal worlds; the seasonal food-outlook and surveys are opt-in until broader validation. Next gates: compare more 60–100-year runs and stress larger/dispersed populations, examine the remaining age/cohort/household bottlenecks, refine forecast uncertainty, route interruptions and actual in-transit provisions before broader trading journeys. Then consider collective decision-making without predetermined leaders, outcomes or institutions. Do not treat observed net yield as a calibrated carrying capacity.

@@ -1,6 +1,6 @@
 /** Read-only demographic checkpoints. The sampled gates are diagnostic snapshots,
  * not the actual daily encounter scheduler; no probabilities or state are changed.
- * Run node scripts/demography-audit.mjs SEED YEARS [normal|drought] [baseline|refined]. */
+ * Run node scripts/demography-audit.mjs SEED YEARS [normal|drought] [baseline|refined|contact|yield]. */
 import {createLivingWorld,advanceDays,serialize,deserialize} from '../src/core/world.mjs';
 import {isAlive} from '../src/core/biology.mjs';
 import {ageYears} from '../src/core/life-events.mjs';
@@ -10,12 +10,12 @@ import {kin,reproductiveAbility,willing} from '../src/core/population.mjs';
 import {inclination} from '../src/core/mind.mjs';
 import {ecologyBalance} from '../src/core/ecology.mjs';
 const [seedArg='2',yearsArg='60',scenario='normal',mode='baseline']=process.argv.slice(2),seed=Number(seedArg),years=Number(yearsArg);
-if(!Number.isSafeInteger(seed)||!Number.isSafeInteger(years)||years<1||!['normal','drought'].includes(scenario)||!['baseline','refined'].includes(mode))throw Error('Invalid audit options');
+if(!Number.isSafeInteger(seed)||!Number.isSafeInteger(years)||years<1||!['normal','drought'].includes(scenario)||!['baseline','refined','contact','yield'].includes(mode))throw Error('Invalid audit options');
 const flags=['refined','regionalBiology','regionalAdaptation','regionalDisease','regionalAgriculture','regionalKnowledge','regionalEcologyRefinement','regionalDemography','regionalLearning','regionalPsychology','regionalCulture','regionalAdvice','reproduction','community'];
-let w=createLivingWorld({seed,regionalBalance:mode==='refined',...Object.fromEntries(flags.map(f=>[f,true]))});
+let w=createLivingWorld({seed,regionalBalance:mode!=='baseline',regionalContact:mode==='contact'||mode==='yield',regionalYield:mode==='yield',...Object.fromEntries(flags.map(f=>[f,true]))});
 const founders=new Set(w.humans.map(h=>h.id)),seenBirths=new Set(),grandchildren=new Set(),rain=w.climate.rainMmPerHour;
 const age=h=>ageYears(h,w.tick),adult=h=>age(h)>=18&&age(h)<=(h.demography.role==='gestational'?45:65),raised=(a,b)=>a.mind.raisedWith[b.id]||b.mind.raisedWith[a.id];
-const stage=()=>({samples:0,adults:0,wants:0,ready:0,willing:0,pairs:0,sameCamp:0,unrelated:0,notRaised:0,bothWant:0,physical:0,bothWilling:0,bothInclined:0,reason:{},generationPairs:{possible:0,local:0,safeguarded:0,mutuallyInclined:0}});
+const stage=()=>({samples:0,adults:0,wants:0,ready:0,willing:0,pairs:0,sameCamp:0,unrelated:0,notRaised:0,bothWant:0,physical:0,bothWilling:0,bothInclined:0,reason:{},yieldEvidence:{},generationPairs:{possible:0,local:0,safeguarded:0,mutuallyInclined:0}});
 let gates=stage(),checkpoints=[],extinct=null,peak=w.humans.length;
 function sample(){
  const people=w.humans.filter(isAlive),adults=people.filter(adult),willingIds=new Set();
@@ -25,7 +25,7 @@ function sample(){
   for(const h of w.humans.filter(h=>isAlive(h)&&adult(h))){
    const p=projections.get(h.clanId)??householdProjection(w,h.clanId);projections.set(h.clanId,p);
    gates.wants+=+h.demography.wantsChild;
-   const o=childOutlook(w,h,p);if(o.ready)gates.ready++;else if(h.demography.wantsChild)gates.reason[o.reason]=(gates.reason[o.reason]??0)+1;
+   const o=childOutlook(w,h,p);if(o.yieldEvidence)gates.yieldEvidence[o.yieldEvidence]=(gates.yieldEvidence[o.yieldEvidence]??0)+1;if(o.ready)gates.ready++;else if(h.demography.wantsChild)gates.reason[o.reason]=(gates.reason[o.reason]??0)+1;
    if(willing(w,h,p)){gates.willing++;willingIds.add(h.id);}
   }
  });
@@ -62,5 +62,5 @@ for(const e of [w.ecology,...w.valleys.list.map(v=>v.ecology)]){
  const b=ecologyBalance(e);if(Math.abs(b.dryKg)>.005||Math.abs(b.nitrogenKg)>.005||Math.abs(b.waterL)>.05)throw Error('Conservation residual '+JSON.stringify(b));
  for(const [k,v] of Object.entries(e.metrics))metrics[k]=(metrics[k]??0)+v;
 }
-const living=w.humans.filter(isAlive),result={seed,years,scenario,mode,node:process.version,living:living.length,sampledPeak:peak,births:w.population.births,grandchildren:grandchildren.size,observedBirths:seenBirths.size,extinct,deaths:w.population.deathsByCause,camps:campOverview(w).filter(c=>c.people).map(c=>[c.n,c.people]),shortDays:{food:metrics.shortfallDays,protein:metrics.proteinShortfallDays,fat:metrics.fatShortfallDays,water:metrics.waterShortfallDays,persons:metrics.personDays},checkpoints};
+const living=w.humans.filter(isAlive),result={seed,years,scenario,mode,node:process.version,living:living.length,sampledPeak:peak,births:w.population.births,grandchildren:grandchildren.size,observedBirths:seenBirths.size,contact:{visits:w.valleys.visits,moves:w.valleys.moves,longVisits:w.valleys.longVisits??0,longMoves:w.valleys.longMoves??0},extinct,deaths:w.population.deathsByCause,camps:campOverview(w).filter(c=>c.people).map(c=>[c.n,c.people]),yieldSurveys:metrics.yieldSurveyVisits??0,shortDays:{food:metrics.shortfallDays,protein:metrics.proteinShortfallDays,fat:metrics.fatShortfallDays,water:metrics.waterShortfallDays,persons:metrics.personDays},checkpoints};
 console.log(JSON.stringify(result));

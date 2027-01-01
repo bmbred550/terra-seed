@@ -1,7 +1,7 @@
 /** v0.4.10 paired sensitivity trials: how much each result leans on tending, plant
  * regrowth, harvesting, weather and who the founders were. Bad outcomes are
  * reported like good ones; nothing is tuned from here.
- * Usage: node scripts/sensitivity-trials.mjs [group] [seed] [years] [refined]
+ * Usage: node scripts/sensitivity-trials.mjs [group] [seed] [years] [refined|contact|yield]
  * One JSON line per run. Groups run in this process; start several for speed. */
 import {createLivingWorld,advanceDays,serialize,deserialize} from '../src/core/world.mjs';
 import {ecologyBalance} from '../src/core/ecology.mjs';
@@ -17,8 +17,8 @@ const options={refined:true,regionalBiology:true,regionalAdaptation:true,regiona
 function bonds(w){let both=0,one=0,grudges=0;const people=w.humans.filter(isAlive);for(const a of people)for(const b of people)if(a.id<b.id){const x=tieTo(w,a,b.id),y=tieTo(w,b,a.id),s=(x?.attachment>.4)+(y?.attachment>.4);if(s===2)both++;else if(s===1)one++;if(x?.resentment>.5||y?.resentment>.5)grudges++;}return {closeBothWays:both,closeOneWay:one,grudges};}
 const NINE=[19,22,24,27,30,33];
 /** dry: [first year, years, share of normal rain]; climate: fixed offsets. */
-export function run(label,seed,years,{founders=NINE,sensitivity=null,learning=true,psychology=false,culture=false,dry=null,climate={},newBalance=false}={}){
-  const w=createLivingWorld({...options,regionalLearning:learning,regionalBalance:newBalance,regionalPsychology:psychology,regionalCulture:culture,seed,sensitivity});
+export function run(label,seed,years,{founders=NINE,sensitivity=null,learning=true,psychology=false,culture=false,dry=null,climate={},newBalance=false,contact=false,yieldForecast=false}={}){
+  const w=createLivingWorld({...options,regionalLearning:learning,regionalBalance:newBalance,regionalContact:contact,regionalYield:yieldForecast,regionalPsychology:psychology,regionalCulture:culture,seed,sensitivity});
   if(founders.length)addFounders(w,founders);
   Object.assign(w.climate,climate);
   const rain=w.climate.rainMmPerHour,first=new Set(w.humans.map(h=>h.id)),third=new Set(),living=[],startStock={},e0=w.ecology;
@@ -42,13 +42,13 @@ export function run(label,seed,years,{founders=NINE,sensitivity=null,learning=tr
     shortDays:{food:m.shortfallDays,protein:m.proteinShortfallDays,fat:m.fatShortfallDays,water:m.waterShortfallDays,persons:m.personDays},reserveHunted:m.reserveHunted,
     cropKgHa:e.farming.completedAreaM2?Math.round(e.farming.completedHarvestKg/e.farming.completedAreaM2*1e4):null,spoiledShare:round(e.ledger.spoiledKg/Math.max(1,e.ledger.harvestedKg),3),
     stockVsStart:Object.fromEntries(Object.entries(startStock).map(([k,v])=>[k,round(e.patches.reduce((n,p)=>n+p[k],0)/v)])),leanestKnownSeedGm2:round(lowSeed*1000,3),
-    camps:campOverview(w).map(c=>[c.n,c.people]),visits:w.valleys?.visits,moved:w.valleys?.moves,
+    camps:campOverview(w).map(c=>[c.n,c.people]),visits:w.valleys?.visits,moved:w.valleys?.moves,longVisits:w.valleys?.longVisits,longMoves:w.valleys?.longMoves,
     methods:Object.fromEntries(methodOverview(w).map(r=>[r.id,[r.holders,r.practitioners,r.teachers]])),tests:w.knowledge.craftTrials,history:w.knowledge.history,balance};
   console.log(JSON.stringify(out));return out;
 }
 const [group,only,years,mode]=process.argv.slice(2);
-if(mode!==undefined&&mode!=='refined')throw Error('Unknown balance mode');
-const trial=(label,seed,years,options)=>run(label,seed,years,{...options,newBalance:mode==='refined'&&options?.learning!==false});
+if(mode!==undefined&&!['refined','contact','yield'].includes(mode))throw Error('Unknown balance mode');
+const trial=(label,seed,years,options)=>run(label,seed,years,{...options,newBalance:mode!==undefined&&options?.learning!==false,contact:['contact','yield'].includes(mode)&&options?.learning!==false,yieldForecast:mode==='yield'&&options?.learning!==false});
 const GROUPS={
   tending:(s,y)=>{for(const tending of [true,false])trial('tending '+(tending?'allowed':'impossible'),s,y,{sensitivity:{tending}});},
   regrowth:(s,y)=>{for(const wildRegrowth of [.5,.75,1.5])trial('wild regrowth x'+wildRegrowth,s,y,{sensitivity:{wildRegrowth}});},

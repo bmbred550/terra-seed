@@ -1,3 +1,4 @@
+import {initialYieldEvidence,validYieldEvidence} from './food-forecast.mjs';
 /** Regional ecology E1–E3/E5–E6. Patch stocks are authoritative; local cells
  * are read-only visual projections. All biomass is dry kg; N is a conserved
  * model nutrient proxy with a shared fixed N:dry-mass ratio (not field data). */
@@ -71,8 +72,8 @@ export function initialEcology(world,{refined=false}={}){
   const e={day:0,patches,hydrology:refined?initialHydrology(world):null,aquatic:refined?null:{areaM2:.5,algaeKg:.012,detritusKg:.025,soilNkg:.002,consumers:12,recruitment:0},store:Object.fromEntries(FOOD_KEYS.map(k=>[k,0])),
     knownPatches:[patches[0].id],observed:{[patches[0].id]:{seedKg:patches[0].seedKg,rootKg:patches[0].rootKg,herbivores:patches[0].herbivores,...(refined?{day:0}:{}),...(world.regionalLearning?patchImpression(world.seed,world.humans[0].id,0,patches[0],0,OBSERVATION_RULES.spread):{})}},ledger:{initial:null,rainL:0,debugWaterL:0,evaporationL:0,transpirationL:0,drainageL:0,overflowL:0,
       growthKg:0,respirationKg:0,consumedKg:0,debugTrimKg:0,leachedNkg:0,harvestedKg:0,spoiledKg:0,...(world.regionalLearning?{arrivedKg:0,departedKg:0}:{}),...(refined?{riverEvaporationL:0,riverDischargeL:0,drinkingL:0,riverNOutKg:0}:{})},
-    metrics:{energyDemandKcal:0,energyIntakeKcal:0,shortfallDays:0,proteinShortfallDays:0,fatShortfallDays:0,waterShortfallDays:0,personDays:0,harvestKg:0,travelHours:0,labourHours:0,...(world.regionalLearning?{reserveHunted:0}:{})},
-    lastDay:null};
+    metrics:{energyDemandKcal:0,energyIntakeKcal:0,shortfallDays:0,proteinShortfallDays:0,fatShortfallDays:0,waterShortfallDays:0,personDays:0,harvestKg:0,travelHours:0,labourHours:0,...(world.regionalLearning?{reserveHunted:0}:{}),...(world.regionalYield?{yieldSurveyVisits:0}:{})},
+    lastDay:null,...(world.regionalYield?{yieldEvidence:initialYieldEvidence()}:{})};
   // Explicit initial predator population in one suitable habitat patch; not a spawn during simulation.
   patches[Math.min(11,patches.length-1)].predators=1;
   if(world.regionalAgriculture)e.farming=initialFarming(world.regionalEcologyRefinement,world.regionalLearning);
@@ -109,7 +110,7 @@ export function validEcology(world){
   if(!e.ledger.initial||!['dryKg','waterL','nitrogenKg'].every(k=>finite(e.ledger.initial[k]))||!keys.every(k=>finite(e.ledger[k]))||
      !['energyDemandKcal','energyIntakeKcal','shortfallDays','proteinShortfallDays','fatShortfallDays','waterShortfallDays','personDays','harvestKg','travelHours','labourHours'].every(k=>finite(e.metrics[k]))||(world.regionalLearning?!int(e.metrics.reserveHunted):e.metrics.reserveHunted!==undefined))return false;
   if(e.day===0?e.lastDay!==null:(!e.lastDay||!['energyDemandKcal','energyIntakeKcal','shortfalls'].every(k=>finite(e.lastDay[k]))))return false;
-  if(!validFarming(world))return false;
+  if((world.regionalYield?!int(e.metrics.yieldSurveyVisits):e.metrics.yieldSurveyVisits!==undefined)||!validYieldEvidence(world)||!validFarming(world))return false;
   // Daily rounding adds up in long worlds (about 0.02 L of 224 million L after 44
   // years), so the allowance grows with age once a world is past 20 years.
   const balance=ecologyBalance(e),tot=ecologyTotals(e),age=Math.max(1,e.day/7300);

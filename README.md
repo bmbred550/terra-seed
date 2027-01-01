@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.7.2 — nutrition and journey accounting, demographic audit.**
+**Version 0.7.3 — paid settlement contact and experimental food outlook.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
@@ -96,9 +96,9 @@ Select **Phase E (v0.4.5 rules)** for the earlier no-grant subsistence control. 
 
 The historical **Phase G1 (v0.4.6 rules)** scenario remains selectable without starting method grants. Inspect learning progress, method provenance and distinct proficiency on the human, and field/bin state at the home patch. Cultivation requires genuine planted/observed/harvested evidence; woven storage requires real material construction; transfer requires paid co-present teaching. Phase E and historical method-grant farm cases remain selectable. Run `npm run knowledge:trials` and `npm run ecology:scale -- --knowledge`. [G1 contract and observed results](docs/PHASE_G1_KNOWLEDGE.md). No general beliefs, full tool economy or multigenerational viability claim.
 
-## You as the assistant v0.7.2 (current)
+## You as the assistant v0.7.3 (current)
 
-In normal worlds you no longer give orders. Under **Your advice** you can suggest something to one person or a whole camp, three times in 30 days. Each adult decides, and the page says why. Trust in you grows or falls with how life goes afterwards. See [Phase I, first part](docs/PHASE_I_ADVICE.md). The v0.7.1 maintenance release fixes edge cases in advice, lessons, reconciliation and departures, preserves known caregiving exclusions independently of emotional memory, and reduces camp-wide advice dispatch cost. See [consolidation notes](docs/V071_CONSOLIDATION.md). v0.7.2 adds proportional nutrition damage and actual arrival-day travel time in new normal worlds; previous saves retain their rules and **Assistant (v0.7.1 rules)** remains selectable. See [demographic and ecological audit](docs/V072_BALANCE_AUDIT.md).
+In normal worlds you no longer give orders. Under **Your advice** you can suggest something to one person or a whole camp, three times in 30 days. Each adult decides, and the page says why. Trust in you grows or falls with how life goes afterwards. See [Phase I, first part](docs/PHASE_I_ADVICE.md). The v0.7.1 maintenance release fixes edge cases in advice, lessons, reconciliation and departures, preserves known caregiving exclusions independently of emotional memory, and reduces camp-wide advice dispatch cost. See [consolidation notes](docs/V071_CONSOLIDATION.md). v0.7.2 adds proportional nutrition damage and actual arrival-day travel time in new normal worlds; previous saves retain their rules and **Assistant (v0.7.1 rules)** remains selectable. See [demographic and ecological audit](docs/V072_BALANCE_AUDIT.md). In v0.7.3 normal newly created worlds support paid two-valley contact and relocation. The experimental food outlook is a separate selectable nine-founder scenario; it requires comparable seasonal observations and keeps uncertainty explicit. Existing saves and **Balance (v0.7.2 rules)** retain their behavior. See [contact and yield audit](docs/V073_CONTACT_YIELD.md).
 
 ## Making up, reputation and shared beliefs v0.6.0
 

@@ -3,6 +3,7 @@ import {recordPlantStudy} from './knowledge-state.mjs';
 /** E4 daily camp excursion, finite production transaction and nutrition.
  * Times and nutrient targets are game hypotheses; not dietary recommendations. */
 import {allocateCare} from './care.mjs';
+import {YIELD_RULES} from './food-forecast.mjs';
 import {productiveFraction,recordReturn,updateOutlooks,mealShares,reserveDays,huntsReserve} from './household.mjs';
 import {byReadiness,withdrawn} from './mind.mjs';
 import {releasePlantingSeed,plannedCropKg} from './farm-state.mjs';
@@ -119,6 +120,25 @@ function refreshKnown(world,h){
   h.subsistence.workHours+=.25;h.subsistence.travelHours+=travelToPatch(world,h,target);
   h.subsistence.lastPatchId=target.id;recordLandPractice(world,h,target,.25);noticePatch(world,h,target);return true;
 }
+/** Experimental seasonal survey: a motivated, fed adult may use remaining
+ * daily work time to revisit one known patch near the annual evidence boundary.
+ * This is an actual look, not a free regional inventory or compulsory duty. */
+function surveyYield(world,people){
+  const e=world.ecology,y=e.yieldEvidence,R=YIELD_RULES;
+  if(!world.regionalYield||y.elapsed<R.yearDays-R.maxObservationAge||y.elapsed>R.yearDays)return;
+  const known=new Set(e.knownPatches),day=e.day;
+  const candidates=e.patches.filter(p=>known.has(p.id)).map(p=>{
+    const old=y.start[p.id],seen=e.observed[p.id],match=old&&Math.abs(seen.day-old.day-R.yearDays)<=R.maxSeasonOffset;
+    const due=old&&Math.abs(day-old.day-R.yearDays)<=R.maxSeasonOffset;
+    return {p,priority:due&&!match?0:day-seen.day>=R.maxObservationAge?1:2,seen:seen.day};
+  }).filter(c=>c.priority<2).sort((a,b)=>a.priority-b.priority||a.seen-b.seen||patchDistance(world,e.patches[0],a.p)-patchDistance(world,e.patches[0],b.p)||a.p.id.localeCompare(b.p.id,'en'));
+  for(const {p} of candidates){
+    const scout=people.find(h=>isAlive(h)&&ageYears(h,world.tick)>=18&&h.demography.wantsChild&&h.needs.intent==='auto'&&h.subsistence.energyKcal>=.95*needsFor(h,world.tick).energyKcal&&h.subsistence.waterL>=.95*needsFor(h,world.tick).waterL&&feasible(world,h,p,.25));
+    if(!scout)continue;
+    scout.subsistence.workHours+=.25;scout.subsistence.travelHours+=travelToPatch(world,scout,p);scout.subsistence.lastPatchId=p.id;
+    recordLandPractice(world,scout,p,.25);noticePatch(world,scout,p);e.metrics.yieldSurveyVisits++;return;
+  }
+}
 const registry=createActionRegistry(['seed','root','meat'].map(kind=>productionAction({methodId:'gather-'+kind,
   ability:(_ctx,plan)=>({score:plan.can?plan.efficiency:0,feasible:plan.can,reason:'Expected collection per travel and labor hour'}),
   willingness:(_ctx,plan)=>({score:plan.want,reason:'Household food reserve and perceived need'})})));
@@ -158,10 +178,13 @@ function gatherable(p,kind,stock,emergency,reserve=1,crisis=false){
 /** Remembered (possibly stale) routine wild food on patches the camp has visited. */
 export function knownWildFood(world){
   const e=world.ecology,known=new Set(e.knownPatches);let kcal=0,areaM2=0;
+  const patches=world.regionalYield?[]:null;
   for(const p of e.patches)if(known.has(p.id)){
-    areaM2+=p.landM2;for(const k of foragingKinds)kcal+=gatherable(p,k,e.observed[p.id],false,reserveOf(world))*FOOD_TYPES[k].kcal;
+    areaM2+=p.landM2;let value=0;
+    if(patches)for(const k of foragingKinds)value+=gatherable(p,k,e.observed[p.id],false,reserveOf(world))*FOOD_TYPES[k].kcal;
+    if(patches){kcal+=value;patches.push({id:p.id,day:e.observed[p.id].day,kcal:value,areaM2:p.landM2});}else for(const k of foragingKinds)kcal+=gatherable(p,k,e.observed[p.id],false,reserveOf(world))*FOOD_TYPES[k].kcal;
   }
-  return {kcal,areaM2};
+  return {kcal,areaM2,...(patches?{patches}:{})};
 }
 /** Committed multi-food excursion: same time/stock/storage validation for all
  * components. No actual stock is consulted by the planner; failed visits cost time. */
@@ -354,7 +377,7 @@ function waterForDay(world,people,requirements){
   const overflow=Math.max(0,available-river.capacityL);river.inflowL+=inflow;river.outflowL+=overflow;
   source.supplies.drinkingWaterL=available-overflow;
 }
-export function dailySubsistence(world,emit,beforeGather=()=>{},journeys){
+export function dailySubsistence(world,emit,beforeGather=()=>{},journeys,afterMeals=null){
   if(!world.regionalAgriculture)prepareDependants(world);
   const e=world.ecology,people=sorted(world),requirements=new Map(people.map(h=>[h.id,needsFor(h,world.tick)]));
   for(const h of people)Object.assign(h.subsistence,{workHours:0,travelHours:journeys?.get(h.id)??0,energyKcal:0,proteinKg:0,fatKg:0,waterL:0,lastPatchId:null,...(world.regionalAgriculture?{careHours:0}:{})});
@@ -442,6 +465,16 @@ export function dailySubsistence(world,emit,beforeGather=()=>{},journeys){
     if(isAlive(h)&&s.deficitDays>=7)damageHealth(world,h,Math.max(1,Math.ceil((1-foodFrac)*5)),'starvation',emit);
     if(isAlive(h)&&s.nutrientDeficitDays>=14)damageHealth(world,h,1,'malnutrition',emit);
     if(isAlive(h)&&!h.biology.disease&&foodFrac>=.95&&waterFrac>=.95&&s.proteinKg>=req.proteinKg&&s.fatKg>=req.fatKg)h.biology.health=Math.min(100,h.biology.health+1);
+  }
+  if(afterMeals||world.regionalYield){
+    const prior=people.map(h=>[h.subsistence.travelHours,h.subsistence.workHours]);
+    afterMeals?.();
+    if(world.regionalYield)surveyYield(world,people);
+    for(const [i,h] of people.entries()){
+      const s=h.subsistence,[travel,work]=prior[i];
+      e.metrics.travelHours+=s.travelHours-travel;e.metrics.labourHours+=s.workHours-work;
+      if(s.travelHours!==travel||s.workHours!==work)h.needs.energy=clamp(100-(s.workHours+s.travelHours+(s.careHours??0))*6);
+    }
   }
   updateOutlooks(world,people);
   e.lastDay=start;
