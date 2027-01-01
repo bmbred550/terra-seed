@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.8.0 — emergent material technology and historical tracing.**
+**Version 0.9.0 — composition-driven invention and material technology.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
@@ -96,7 +96,11 @@ Select **Phase E (v0.4.5 rules)** for the earlier no-grant subsistence control. 
 
 The historical **Phase G1 (v0.4.6 rules)** scenario remains selectable without starting method grants. Inspect learning progress, method provenance and distinct proficiency on the human, and field/bin state at the home patch. Cultivation requires genuine planted/observed/harvested evidence; woven storage requires real material construction; transfer requires paid co-present teaching. Phase E and historical method-grant farm cases remain selectable. Run `npm run knowledge:trials` and `npm run ecology:scale -- --knowledge`. [G1 contract and observed results](docs/PHASE_G1_KNOWLEDGE.md). No general beliefs, full tool economy or multigenerational viability claim.
 
-## Phase G3–G8 material technology (current)
+## Phase G9 composition-driven invention (current)
+
+New normal worlds compose designs from stone/wood heads, handle lengths and fibre joints, when individuals have practiced relevant material principles, actually worked on a problem, and can pay the physical prototype and its parts. Real productive field use is recorded separately from manufacture knowledge. No automatic unlock or stock target for every theoretical combination. Inspect **Technology history** or a person's practiced capabilities. The earlier **Material technology (v0.8.0 rules)** scenario remains selectable; older saves preserve their own rules. Start `npm run technology:trials -- 2 60 invention normal 9`; see [G9 contract and evidence](docs/PHASE_G9_INVENTION.md). Fire, shelter, pottery, fishing and woodland ecology are future scope.
+
+## Phase G3–G8 material technology (historical mode)
 
 New normal worlds now have finite usable stone, deadwood and plant fibre, initially no manufactured goods. People may discover, fail, manufacture, wear and repair five physical craft designs, combine existing parts, learn from others or observe a tool on an actual paid visit. A camp can exchange surplus goods where both sides have something needed. Technology does not unlock on dates. Select a camp to inspect **Technology history**: ever-recorded versus living holders, physical items, practice, first milestones, annual records and event filters. Older saves retain their rules; **Regional contact (v0.7.3 rules)** remains selectable. Run `npm run technology:trials -- 2 60 tech normal 9` and read [G3–G8 contract and evidence](docs/PHASE_G3_G8_TECHNOLOGY.md). No full technology tree, historical calibration, universal market or governmental system.
 

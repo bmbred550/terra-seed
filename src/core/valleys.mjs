@@ -225,7 +225,7 @@ export function considerTechnologyContacts(world){
   const s=world.valleys;if(!world.regionalTechnology||world.sensitivity?.valleys===false)return;
   const day=world.ecology.day,here=s.here,t=world.ecology.technology;
   if(day%90!==((Math.abs(here)*13)%90))return;
-  const missing=Object.values(t.counts).some(c=>!c.holders)||t.goods.length<3||Object.values(t.stock).some(g=>g<200);
+  const missing=Object.entries(t.counts).some(([id,c])=>!id.startsWith('design:')&&!c.holders)||t.goods.length<3||Object.values(t.stock).some(g=>g<200);
   if(!missing)return;
   const news=s.news[here]??{},dest=Object.keys(news).map(Number).filter(n=>n!==here&&news[n].people>0&&fresh(news[n],day)&&routeKnown(world,here,n)).sort((a,b)=>Math.abs(a-here)-Math.abs(b-here)||news[a].day-news[b].day||a-b);
   if(!dest.length)return;
