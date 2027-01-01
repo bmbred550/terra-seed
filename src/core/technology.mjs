@@ -1,6 +1,6 @@
 /** G3–G7. Autonomous, bounded craft decisions use observed local needs and
  * inventories; writers recheck real time, material, actor and site first. */
-import {MATERIALS,MATERIAL_KEYS,TECHNOLOGIES,TECH_IDS,TECH_RULES as R,emptyMass,addMass,organicG,initialTechMethod,craftKnows,craftExperience,traceTechnology,availableTool} from './technology-state.mjs';
+import {MATERIALS,MATERIAL_KEYS,TECHNOLOGIES,TECH_IDS,ALL_TECH_IDS,GENERATED_IDS,GENERATED_DESIGNS,technologyIds,TECH_RULES as R,emptyMass,addMass,organicG,initialTechMethod,craftKnows,craftExperience,traceTechnology,availableTool} from './technology-state.mjs';
 import {isAlive} from './biology.mjs';
 import {isSymptomatic} from './disease-state.mjs';
 import {ageYears} from './life-events.mjs';
@@ -12,11 +12,14 @@ import {refuses,withdrawn} from './mind.mjs';
 import {withValley} from './valleys.mjs';
 import {recordLateWork} from './household.mjs';
 import {methodsIn} from './knowledge-state.mjs';
+import {PURPOSES,APPLICATIONS,INVENTION_RULES as I,designEvidence as generatedEvidence,designPreference,problemHours,newProblemHours,costlyDesign} from './invention.mjs';
 
 const totalMass=m=>MATERIAL_KEYS.reduce((n,k)=>n+m[k],0);
 const actorNumber=h=>Number(h.id.split(':')[1]);
 const day=w=>w.ecology.day;
 const state=w=>w.ecology.technology;
+const reserved=(e,g)=>e.technology.invention?.project?.reserved.includes(g.id)??false;
+const chargeDesign=(t,id,hours)=>{t.invention.effortHours+=hours;t.counts[id].effortHours+=hours;};
 const stable=(a,b)=>actorNumber(a)-actorNumber(b);
 const record=(h,id)=>h.technology.methods[id]??(h.technology.methods[id]=initialTechMethod());
 const knows=(w,h,id)=>craftKnows(h,id,day(w));
@@ -25,18 +28,18 @@ const local=(w,h)=>w.regionalTechnology&&isMember(w,h)&&isAlive(h)&&!h.target&&h
 const spare=(w,h)=>Math.max(0,workCapacity(w,h)-h.subsistence.workHours-h.subsistence.travelHours);
 const canPay=(w,h,work,travel=travelToCamp(w,h))=>local(w,h)&&Number.isFinite(work)&&work>0&&Number.isFinite(travel)&&travel>=0&&work+travel<=spare(w,h)+1e-9;
 const pay=(w,h,hours,travel=travelToCamp(w,h))=>{h.subsistence.workHours+=hours;h.subsistence.travelHours+=travel;state(w).hours+=hours;h.technology.lastActionDay=day(w);};
-const willing=(w,h,id)=>unit(w.seed,actorNumber(h),TECH_IDS.indexOf(id),733)>.10||h.technology.methods[id]?.leadDay!=null;
+const willing=(w,h,id)=>unit(w.seed,actorNumber(h),ALL_TECH_IDS.indexOf(id),733)>.10||h.technology.methods[id]?.leadDay!=null;
 const needEvidence=(h,r)=>r.study==='root'?h.learning.study.rootHours>=20:h.learning.study.plantHours>=30;
 const prerequisites=(w,h,id)=>TECHNOLOGIES[id].requires.every(k=>knows(w,h,k));
-const designEvidence=(w,h,id)=>id==='bound-hoe'?(h.technology.methods['digging-stick']?.usedHours??0)>=R.boundUseHours:id==='reinforced-hoe'?(h.technology.methods['bound-hoe']?.usedHours??0)>=R.refineUseHours&&craftExperience(w,h,'bound-hoe')>=R.refineHours:true;
+const designEvidence=(w,h,id)=>GENERATED_DESIGNS[id]?w.regionalInvention&&generatedEvidence(h,GENERATED_DESIGNS[id].design,day(w)):id==='bound-hoe'?(h.technology.methods['digging-stick']?.usedHours??0)>=R.boundUseHours:id==='reinforced-hoe'?(h.technology.methods['bound-hoe']?.usedHours??0)>=R.refineUseHours&&craftExperience(w,h,'bound-hoe')>=R.refineHours:true;
 function discard(w,m){
   state(w).stoneScrapG+=m.stone;w.ecology.patches[0].detritusKg+=organicG(m)/1000;
 }
 function takeGoods(w,goods){const t=state(w);for(const item of goods)t.goods.splice(t.goods.indexOf(item),1);}
 function components(w,id){
-  const goods=state(w).goods,parts=[];
+  const t=state(w),project=t.invention?.project,goods=t.goods,parts=[];
   for(const kind of TECHNOLOGIES[id].parts){
-    const g=goods.filter(x=>x.kind===kind&&!parts.includes(x)).sort((a,b)=>b.quality-a.quality||a.createdDay-b.createdDay)[0];
+    const g=goods.filter(x=>x.kind===kind&&!parts.includes(x)&&(!reserved(w.ecology,x)||project?.id===id)).sort((a,b)=>Number(reserved(w.ecology,b))-Number(reserved(w.ecology,a))||b.quality-a.quality||a.createdDay-b.createdDay)[0];
     if(!g)return null;parts.push(g);
   }
   return parts;
@@ -71,7 +74,8 @@ function collectFor(w,h,kind,grams){
  * Materials and parts are committed even if the prototype fails. */
 export function makeTechnology(w,h,id){
   const r=TECHNOLOGIES[id];
-  if(!r||!w.regionalTechnology||!local(w,h)||h.technology.lastActionDay===day(w)||!prerequisites(w,h,id)||!willing(w,h,id))return false;
+  if(!r||!w.regionalTechnology||!technologyIds(w).includes(id)||!local(w,h)||h.technology.lastActionDay===day(w)||!prerequisites(w,h,id)||!willing(w,h,id))return false;
+  if(r.design&&state(w).invention.project&&state(w).invention.project.actorId!==h.id&&state(w).invention.project.id===id)return false;
   const existing=h.technology.methods[id],learned=existing?.learnedDay!=null,experiment=!learned;
   if(experiment&&(!needEvidence(h,r)||!designEvidence(w,h,id)))return false;
   if(learned&&!knows(w,h,id)||experiment&&existing?.lastAttemptDay!=null&&day(w)-existing.lastAttemptDay<R.attemptGap)return false;
@@ -82,14 +86,16 @@ export function makeTechnology(w,h,id){
   const inputs=parts.reduce((m,g)=>addMass(m,g.mass),addMass(emptyMass(),r.inputs));
   // The observed prototype may be unfit. A better worked specimen can be made
   // without unlocking a new technology. Recombination uses actual components.
-  const attempt=(existing?.attempts??0)+1,noise=unit(w.seed,actorNumber(h),day(w),810+TECH_IDS.indexOf(id)*7);
+  const attempt=(existing?.attempts??0)+1,noise=unit(w.seed,actorNumber(h),day(w),810+ALL_TECH_IDS.indexOf(id)*7);
   const avg=parts.length?parts.reduce((n,g)=>n+g.quality,0)/parts.length:.65;
-  const suitability=id==='stone-flake'?MATERIALS.stone.hardness:id==='cordage'?MATERIALS.fibre.flexibility:(MATERIALS.wood.hardness+1-MATERIALS.wood.flexibility)/1.03;
+  const suitability=r.design?r.fit:id==='stone-flake'?MATERIALS.stone.hardness:id==='cordage'?MATERIALS.fibre.flexibility:(MATERIALS.wood.hardness+1-MATERIALS.wood.flexibility)/1.03;
   const quality=Math.min(1,suitability*(.12+.43*noise+.30*Math.min(1,(experience+(experiment?Math.min(8,attempt-1):5))/30)+.22*avg+(existing?.leadDay!=null?.07:0)));
   const ok=quality>=.35;
   pay(w,h,hours);h.technology.craftHours+=hours;
+  if(r.design){chargeDesign(t,id,hours);if(experiment)h.technology.invention.attemptAt[r.design.purpose]=problemHours(h,r.design.purpose);}
   const m=record(h,id);m.workedHours+=hours;m.practiceHours=Math.min(R.skillCapHours,experience+hours);m.practiceDay=day(w);
   for(const [k,g] of Object.entries(r.inputs))t.stock[k]-=g;takeGoods(w,parts);for(const part of parts)t.counts[part.kind].consumed++;
+  if(r.design&&t.invention.project?.id===id)t.invention.project=null;
   const c=t.counts[id];
   if(experiment){m.attempts++;m.lastAttemptDay=day(w);c.experiments++;}
   if(!ok){
@@ -98,7 +104,7 @@ export function makeTechnology(w,h,id){
   }
   if(experiment){
     m.learnedDay=day(w);m.source='experiment';m.teacherId=null;c.discoveries++;
-    traceTechnology(w,'discovered',id,{actor:h.id,reason:existing?.leadDay!=null?'Imitated a witnessed design':r.parts.length?'Combined existing components':'Tested a practical work problem',hours,mass:inputs,quality});
+    traceTechnology(w,'discovered',id,{actor:h.id,reason:existing?.leadDay!=null?'Imitated a witnessed design':r.design?'Composed '+r.design.principles.join(' + ')+' for '+r.design.purpose:r.parts.length?'Combined existing components':'Tested a practical work problem',hours,mass:inputs,quality});
   }
   const g={id:'tool:'+w.valleys.here+':'+t.nextId++,kind:id,mass:inputs,quality,remaining:r.life*quality,createdDay:day(w),makerId:h.id};
   t.goods.push(g);c.made++;
@@ -111,12 +117,12 @@ export function makeTechnology(w,h,id){
 /** Real replacement parts for worn goods; spent material becomes litter or
  * stone scrap. Repairs restore only the original item's remaining service. */
 export function repairTechnology(w,h,g){
-  if(!w.regionalTechnology||!local(w,h)||h.technology.lastActionDay===day(w)||!state(w).goods.includes(g)||!knows(w,h,g.kind))return false;
+  if(!w.regionalTechnology||!local(w,h)||h.technology.lastActionDay===day(w)||!state(w).goods.includes(g)||reserved(w.ecology,g)||!knows(w,h,g.kind))return false;
   const r=TECHNOLOGIES[g.kind],full=r.life*g.quality;
   if(!r.life||g.remaining>full*.55)return false;
   const k=g.mass.fibre>=40?'fibre':g.mass.wood>=100?'wood':'stone',grams=k==='fibre'?40:k==='wood'?100:80,hours=.5;
   if(state(w).stock[k]<grams||g.mass[k]<grams||!canPay(w,h,hours))return false;
-  pay(w,h,hours);h.technology.craftHours+=hours;
+  pay(w,h,hours);h.technology.craftHours+=hours;if(r.design)chargeDesign(state(w),g.kind,hours);
   const m=record(h,g.kind),experience=craftExperience(w,h,g.kind);m.workedHours+=hours;m.practiceHours=Math.min(R.skillCapHours,experience+hours);m.practiceDay=day(w);
   state(w).stock[k]-=grams;discard(w,{...emptyMass(),[k]:grams});
   g.remaining=Math.min(full,g.remaining+full*.45);state(w).counts[g.kind].repaired++;
@@ -128,10 +134,16 @@ export function repairTechnology(w,h,g){
  * and execution. A worn item is replaced by physical scrap/litter. */
 export function wearTool(w,h,application,hours,productiveFraction=1){
   if(!w.regionalTechnology||!isMember(w,h)||!isAlive(h)||h.valley!==w.valleys.here||!Number.isFinite(productiveFraction)||!Number.isFinite(hours)||hours<=0||hours>h.subsistence.workHours+1e-8)return;
+  const productive=Math.max(0,Math.min(1,productiveFraction));
+  if(w.regionalInvention&&APPLICATIONS.includes(application)){const actual=hours*productive;h.technology.invention.work[application]+=actual;state(w).invention.workHours+=actual;}
   const pick=availableTool(w,application);if(!pick)return;
   const {item,bonus}=pick,t=state(w),used=Math.min(hours,item.remaining);
   item.remaining-=used;t.assistedHours+=used;t.estimatedSavedHours+=hours*bonus*Math.max(0,Math.min(1,productiveFraction));
   record(h,item.kind).usedHours+=used;
+  if(w.regionalInvention&&GENERATED_DESIGNS[item.kind]&&productive>0){
+    const c=t.counts[item.kind];c.fieldHours+=used*productive;c.fieldBenefitHours+=hours*bonus*productive;
+    if(c.fieldTestDay===null&&c.fieldHours>=I.fieldTestHours){c.fieldTestDay=day(w);traceTechnology(w,'field-tested',item.kind,{actor:h.id,reason:'Productive field use: '+application,hours:c.fieldHours,quality:item.quality});}
+  }
   if(item.remaining<=1e-9){takeGoods(w,[item]);discard(w,item.mass);t.counts[item.kind].broken++;if(t.counts[item.kind].broken===1)traceTechnology(w,'worn-out',item.kind,{actor:h.id,reason:'Service life exhausted'});}
 }
 const teacherQualified=(w,h,id)=>knows(w,h,id)&&craftExperience(w,h,id)>=R.teacherHours;
@@ -149,10 +161,80 @@ function finishLesson(w,teacher,learner,id,hours,sourceValley){
   }
 }
 export function teachTechnology(w,teacher,learner,id){
-  if(!w.regionalTechnology||!TECH_IDS.includes(id)||!local(w,teacher)||!local(w,learner)||!lessonPossible(w,teacher,learner,id))return false;
+  if(!w.regionalTechnology||!technologyIds(w).includes(id)||!local(w,teacher)||!local(w,learner)||!lessonPossible(w,teacher,learner,id))return false;
   const hours=Math.min(R.lessonHours,R.learnHours-(learner.technology.methods[id]?.lessonHours??0));
   if(!canPay(w,teacher,hours)||!canPay(w,learner,hours))return false;
   pay(w,teacher,hours);pay(w,learner,hours);finishLesson(w,teacher,learner,id,hours,w.valleys.here);return true;
+}
+/** A generated design is a response to work, not one more item on a
+ * research checklist. Allocate a small share of observed productive work to
+ * design/part preparation; shortfalls still block the ordinary craft pass.
+ * One pool per purpose, never a target for every theoretical combination. */
+function tryInvention(w,available,target){
+  const t=state(w),inv=t.invention,room=inv.workHours*I.effortFraction-inv.effortHours;
+  if(room<2||!available.length)return false;
+  const options=[];
+  if(inv.project){
+    const p=inv.project,h=available.find(a=>a.id===p.actorId),r=GENERATED_DESIGNS[p.id];
+    if(day(w)-p.startedDay>I.projectDays||!r||!w.humans.some(a=>isAlive(a)&&a.id===p.actorId)){inv.project=null;}
+    else if(!h||h.technology.lastActionDay===day(w)||!canPay(w,h,r.hours+.25))return false;
+    else {if(costlyDesign(t.counts[p.id])&&knows(w,h,p.id)){inv.project=null;return false;}return prepareProject(w,h,p.id,r,available);}
+  }
+  for(const purpose of Object.keys(PURPOSES)){
+    const goods=t.goods.filter(g=>GENERATED_DESIGNS[g.kind]?.design.purpose===purpose);
+    if(goods.length>=Math.max(1,Math.ceil(target/2)))continue;
+    const localMethods=GENERATED_IDS.filter(id=>GENERATED_DESIGNS[id].design.purpose===purpose);
+    const wearPressure=localMethods.some(id=>{const c=t.counts[id];return c.fieldHours>=20&&(c.broken+.5*c.repaired)*25>=c.fieldHours&&GENERATED_DESIGNS[id].design.joint==='single';})&&!localMethods.some(id=>GENERATED_DESIGNS[id].design.joint==='double'&&t.counts[id].fieldTestDay!==null);
+    const reliable=localMethods.some(id=>!costlyDesign(t.counts[id])&&t.counts[id].fieldTestDay!==null&&t.counts[id].fieldBenefitHours/t.counts[id].fieldHours>=I.minimumUsefulBenefit&&available.some(h=>knows(w,h,id)));
+    for(const id of localMethods){
+      const r=GENERATED_DESIGNS[id],c=t.counts[id];
+      if(r.hours+.25>room||costlyDesign(c))continue;
+      for(const h of available){
+        if(h.technology.lastActionDay===day(w)||!prerequisites(w,h,id)||!willing(w,h,id)||!canPay(w,h,r.hours+.25))continue;
+        const known=knows(w,h,id),m=h.technology.methods[id];
+        const reinforce=!known&&wearPressure&&r.design.joint==='double'&&newProblemHours(h,purpose)>=2*I.additionalProblemHours;
+        if(!known&&(reliable&&!reinforce||m?.learnedDay!=null||!needEvidence(h,r)||!designEvidence(w,h,id)||m?.lastAttemptDay!=null&&day(w)-m.lastAttemptDay<R.attemptGap))continue;
+        if(known&&(costlyDesign(c)||!available.some(a=>problemHours(a,purpose)>=I.minProblemHours)))continue;
+        // Prefer a tested design when the task is already served. If actual
+        // field benefit was weak, fresh first-hand work can motivate a variant.
+        const observed=c.fieldHours>0?c.fieldBenefitHours/c.fieldHours:0;
+        const established=known&&(c.fieldTestDay===null||observed>=I.minimumUsefulBenefit);
+        const score=(reinforce?4.5:established?4:known?1:2)+Math.min(2,newProblemHours(h,purpose)/160)+designPreference(h,id,r,c,t.stock,wearPressure)+Math.min(.5,observed);
+        options.push({id,r,h,score});
+      }
+    }
+  }
+  options.sort((a,b)=>b.score-a.score||stable(a.h,b.h)||ALL_TECH_IDS.indexOf(a.id)-ALL_TECH_IDS.indexOf(b.id));
+  // Start one real short project. Its reservation is a claim on existing
+  // camp objects only; no copying inputs. When no action can start, release.
+  for(const {id,r,h} of options.slice(0,12)){
+    inv.project={id,actorId:h.id,startedDay:day(w),reserved:[]};
+    if(prepareProject(w,h,id,r,available))return true;
+    inv.project=null;
+  }
+  return false;
+}
+function prepareProject(w,h,id,r,available){
+  const t=state(w),project=t.invention.project;
+  // Reserve only actual, distinct required goods. The local project can
+  // therefore accumulate a joint without the next harvest wearing it out.
+  const outstanding=[...r.parts];
+  for(const rid of project.reserved){const g=t.goods.find(g=>g.id===rid);if(!g){t.invention.project=null;return false;}outstanding.splice(outstanding.indexOf(g.kind),1);}
+  for(const g of t.goods.filter(g=>!reserved(w.ecology,g)).sort((a,b)=>b.quality-a.quality||a.createdDay-b.createdDay)){
+    const i=outstanding.indexOf(g.kind);if(i!==-1){project.reserved.push(g.id);outstanding.splice(i,1);}
+  }
+  if(outstanding.length){
+    const kind=outstanding[0],base=TECHNOLOGIES[kind];
+    const maker=available.filter(a=>a.technology.lastActionDay!==day(w)&&knows(w,a,kind)&&canPay(w,a,base.hours)).sort((a,b)=>craftExperience(w,b,kind)-craftExperience(w,a,kind)||stable(a,b))[0];
+    if(!maker)return false;
+    const before=t.hours,serial=t.nextId,missing=Object.entries(base.inputs).find(([k,g])=>t.stock[k]<g);
+    const done=missing?collectFor(w,maker,missing[0],missing[1]-t.stock[missing[0]]+Math.min(200,missing[1])):makeTechnology(w,maker,kind);
+    if(done){chargeDesign(t,id,t.hours-before);const g=t.goods.find(x=>x.id==='tool:'+w.valleys.here+':'+serial&&x.kind===kind);if(g)project.reserved.push(g.id);return true;}
+    return false;
+  }
+  const missing=Object.entries(r.inputs).find(([k,g])=>t.stock[k]<g);
+  if(missing){const before=t.hours;if(collectFor(w,h,missing[0],missing[1]-t.stock[missing[0]]+Math.min(200,missing[1]))){chargeDesign(t,id,t.hours-before);return true;}return false;}
+  return makeTechnology(w,h,id);
 }
 /** A camp doesn't need a full-time craft role until spare time and demand
  * support it. One bounded craft and one lesson pass per inhabited camp/day.
@@ -170,17 +252,18 @@ export function updateTechnology(w){
   const amount=id=>t.goods.filter(g=>g.kind===id).length;
   const holders=id=>people.some(h=>h.technology.methods[id]?.learnedDay!=null);
   // Lessons before discretionary production when a willing apprentice exists.
-  for(const id of TECH_IDS){
+  for(const id of technologyIds(w)){
     const teachers=available.filter(h=>teacherQualified(w,h,id)).sort((a,b)=>craftExperience(w,b,id)-craftExperience(w,a,id)||stable(a,b));
     const learners=available.filter(h=>h.technology.methods[id]?.learnedDay==null&&prerequisites(w,h,id)).sort((a,b)=>(b.technology.methods[id]?.lessonHours??0)-(a.technology.methods[id]?.lessonHours??0)||stable(a,b));
     const teacher=teachers[0],learner=learners.find(h=>teacher&&lessonPossible(w,teacher,h,id)&&canPay(w,h,R.lessonHours));
     if(teacher&&learner&&teachTechnology(w,teacher,learner,id))break;
   }
   // Maintain existing usable goods before attempting replacement designs.
-  for(const g of t.goods)if(g.remaining>0&&g.remaining<2){
+  for(const g of t.goods)if(!reserved(w.ecology,g)&&g.remaining>0&&g.remaining<2){
     const h=available.filter(h=>knows(w,h,g.kind)).sort((a,b)=>craftExperience(w,b,g.kind)-craftExperience(w,a,g.kind)||stable(a,b))[0];
     if(h&&repairTechnology(w,h,g))return;
   }
+  if(w.regionalInvention&&tryInvention(w,available,target))return;
   // Prioritise experiments whose prerequisites and parts exist, then replenish
   // missing stock. Known tools pass down through actual craft/teaching.
   const plans=TECH_IDS.map((id,i)=>({id,i,known:holders(id),count:amount(id),parts:components(w,id)}))
@@ -188,7 +271,7 @@ export function updateTechnology(w){
     .sort((a,b)=>Number(a.known)-Number(b.known)||a.count-b.count||b.i-a.i);
   for(const {id} of plans){
     const r=TECHNOLOGIES[id],candidates=available.filter(h=>h.technology.lastActionDay!==day(w)&&prerequisites(w,h,id)&&willing(w,h,id)&&(h.technology.methods[id]?.learnedDay==null?needEvidence(h,r)&&designEvidence(w,h,id)&&(h.technology.methods[id]?.lastAttemptDay==null||day(w)-h.technology.methods[id].lastAttemptDay>=R.attemptGap):knows(w,h,id)))
-      .sort((a,b)=>Number(knows(w,b,id))-Number(knows(w,a,id))||craftExperience(w,b,id)-craftExperience(w,a,id)||unit(w.seed,actorNumber(b),TECH_IDS.indexOf(id),733)-unit(w.seed,actorNumber(a),TECH_IDS.indexOf(id),733)||stable(a,b));
+      .sort((a,b)=>Number(knows(w,b,id))-Number(knows(w,a,id))||craftExperience(w,b,id)-craftExperience(w,a,id)||unit(w.seed,actorNumber(b),ALL_TECH_IDS.indexOf(id),733)-unit(w.seed,actorNumber(a),ALL_TECH_IDS.indexOf(id),733)||stable(a,b));
     for(const h of candidates){
       const missing=Object.entries(r.inputs).find(([k,g])=>t.stock[k]<g);
       if(missing){if(collectFor(w,h,missing[0],missing[1]-t.stock[missing[0]]+Math.min(200,missing[1])))return;}
@@ -201,7 +284,8 @@ export function updateTechnology(w){
 export function closeTechnologyDay(w){
   if(!w.regionalTechnology)return;
   const t=state(w),people=w.humans.filter(isAlive);
-  for(const id of TECH_IDS){
+  if(w.regionalInvention&&t.invention.project&&(!people.some(h=>h.id===t.invention.project.actorId)||day(w)-t.invention.project.startedDay>I.projectDays))t.invention.project=null;
+  for(const id of technologyIds(w)){
     const c=t.counts[id],n=people.filter(h=>h.technology.methods[id]?.learnedDay!=null).length;
     if(n===0&&c.holders>0){c.lost++;c.lastLossDay=day(w);traceTechnology(w,'lost',id,{reason:'No living local holder'});}
     if(n>0&&c.firstDay===null){c.firstDay=day(w);c.firstActor=people.find(h=>h.technology.methods[id]?.learnedDay!=null).id;traceTechnology(w,'arrived',id,{actor:c.firstActor,reason:'A holder arrived from another camp'});}
@@ -216,7 +300,7 @@ export function closeTechnologyDay(w){
   }
   if(day(w)%365===0){
     const cs=Object.values(t.counts),old=w.knowledge;
-    const unique=TECH_IDS.filter(id=>t.counts[id].firstDay!==null).length+methodsIn(w).filter(id=>old.history[id].firstDay!==null||old.discoveries[id]>0||old.transmissions[id]>0||t.legacySeen[id]>0||Boolean(t.milestones['arrived:'+id])).length;
+    const unique=technologyIds(w).filter(id=>t.counts[id].firstDay!==null).length+methodsIn(w).filter(id=>old.history[id].firstDay!==null||old.discoveries[id]>0||old.transmissions[id]>0||t.legacySeen[id]>0||Boolean(t.milestones['arrived:'+id])).length;
     const count=key=>cs.reduce((n,c)=>n+c[key],0);
     t.annual.push({year:day(w)/365,discoveries:unique,active:countActive(t),trials:count('experiments')+old.trialsStarted+Object.values(old.craftTrials).reduce((n,c)=>n+c.started,0),failures:count('failures')+old.trialsFailed+Object.values(old.craftTrials).reduce((n,c)=>n+c.failed+c.inconclusive+c.abandoned,0),made:count('made'),trades:t.tradeCount});
     if(t.annual.length>R.annualLimit)t.annual.shift();
@@ -261,7 +345,7 @@ export function resolveTechnologyVisits(w){
     if(!isAlive(v)||!isAlive(h)||v.valley!==from||h.valley!==to||v.technology.lastLessonDay===day(w)||h.technology.lastLessonDay===day(w))continue;
     const source=at(w,from),dest=at(w,to);if(!source||!dest)continue;
     // Actual meeting with this person; no broadcast of a destination's knowledge.
-    const id=withValley(w,from,()=>TECH_IDS.find(k=>h.technology.methods[k]?.learnedDay!=null&&lessonPossible(w,h,v,k)));
+    const id=withValley(w,from,()=>technologyIds(w).find(k=>h.technology.methods[k]?.learnedDay!=null&&lessonPossible(w,h,v,k)));
     const hours=id?Math.min(R.lessonHours,R.learnHours-(v.technology.methods[id]?.lessonHours??0)):.25;
     if(!withValley(w,from,()=>canPay(w,v,hours))||!withValley(w,to,()=>canPay(w,h,hours))||refuses(w,v,h)||refuses(w,h,v))continue;
     if(id&&withValley(w,to,()=>teacherQualified(w,h,id))){
@@ -270,11 +354,11 @@ export function resolveTechnologyVisits(w){
     }
     // View the item in a real encounter. Offer a spare finished thing for
     // a real batch of raw material; both sides need what the other offers.
-    const seen=dest.technology.goods.find(g=>!source.technology.goods.some(x=>x.kind===g.kind)&&(v.technology.methods[g.kind]?.learnedDay==null||v.technology.methods[g.kind]?.usedHours>0));
+    const seen=dest.technology.goods.find(g=>!reserved(dest,g)&&!source.technology.goods.some(x=>x.kind===g.kind)&&(v.technology.methods[g.kind]?.learnedDay==null||v.technology.methods[g.kind]?.usedHours>0));
     if(!seen)continue;
-    const offer=dest.technology.goods.filter(g=>g.kind===seen.kind).length>1;
+    const offer=dest.technology.goods.filter(g=>g.kind===seen.kind&&!reserved(dest,g)).length>1;
     const k=MATERIAL_KEYS.find(k=>source.technology.stock[k]>=400&&dest.technology.stock[k]<200&&totalMass(dest.technology.stock)+200<=R.storageG);
-    const swap=source.technology.goods.find(g=>source.technology.goods.filter(x=>x.kind===g.kind).length>1&&!dest.technology.goods.some(x=>x.kind===g.kind));
+    const swap=source.technology.goods.find(g=>!reserved(source,g)&&source.technology.goods.filter(x=>x.kind===g.kind&&!reserved(source,x)).length>1&&!dest.technology.goods.some(x=>x.kind===g.kind));
     campPay(w,from,v,hours);campPay(w,to,h,hours);
     v.technology.lastLessonDay=h.technology.lastLessonDay=day(w);
     const m=record(v,seen.kind);m.leadDay=day(w);

@@ -1,5 +1,9 @@
 # Current status
 
+## v0.9.0 — G9 composition-driven invention
+
+Schema 26, explicit `regionalInvention` above material technology. Two existing work problems, three evidence-driven principles, property-constrained head/handle/joint combinations, paid prototypes, real field-use history, bounded demand-sensitive adoption and existing transmission/retention. Older saves stay on their original rules. See [G9 contract and acceptance evidence](PHASE_G9_INVENTION.md). Fire, shelter, pottery, fishing and renewable woodland remain future work.
+
 ## v0.8.0 — G3–G8 material technology and tracing
 
 Schema 25, explicit `regionalTechnology` in new normal worlds. Finite materials, paid and fallible discoveries, physical tools with quality and wear, composite recipes, instruction/loss, bounded specialization and contact exchange, annual and event-level technology history. Older saves keep earlier rules. See [G3–G8 contract and trial evidence](PHASE_G3_G8_TECHNOLOGY.md).
