@@ -1,3 +1,4 @@
+import {exchangeQuote,matchExchange,freshQuote,EXCHANGE_RULES} from './exchange.mjs';
 import {noteTribeMove,coordinationMargin,curiousToVisit,considerAffiliations,TRIBE_RULES} from './tribes.mjs';
 /** More than one camp (v0.4.12). Each camp has a valley of its own: 1 km² of land,
  * a stream, stores, a field, tests under way and what is remembered there. Valleys
@@ -12,7 +13,7 @@ import {noteTribeMove,coordinationMargin,curiousToVisit,considerAffiliations,TRI
 import {noteTechnologyVisit} from './technology.mjs';
 import {initialYieldEvidence} from './food-forecast.mjs';
 import {hypot} from './dmath.mjs';
-import {geographyFor,VALLEY_SPAN} from './geography.mjs';
+import {geographyAt,VALLEY_SPAN,regionalProfile} from './geography.mjs';
 import {HEX_WIDTH_M,validCenter,coordinate} from './grid.mjs';
 import {isStreamCoordinate} from './hydrology.mjs';
 import {initialEcology,advanceEnvironment,projectEcology,storeRoom} from './ecology.mjs';
@@ -51,7 +52,7 @@ const ground=new WeakMap();
 function cellsOf(world,v){
   const home=world.cells,known=ground.get(v);if(known?.length===home.length)return known;
   const cells=home.map(c=>{
-    const {q,r}=coordinate(c),g=geographyFor(world.seed,q+v.n*VALLEY_SPAN,r),stream=isStreamCoordinate(q,r);
+    const {q,r}=coordinate(c),g=geographyAt(world,q,r,v.n),stream=isStreamCoordinate(q,r);
     if(c.river)return {...c,geography:{...g.geography,landform:'riverbank',surfaceWater:'river'},capacityL:g.capacityL,...v.source};
     return {...c,...g,geography:stream?{...g.geography,landform:'stream-channel',surfaceWater:'stream'}:g.geography,...(stream?{waterL:0,grassKgM2:0,organicKgM2:0}:{}),supplies:{...c.supplies}};
   });
@@ -232,15 +233,22 @@ export function considerContacts(world){
 export function considerTechnologyContacts(world){
   const s=world.valleys;if(!world.regionalTechnology||world.sensitivity?.valleys===false)return;
   const day=world.ecology.day,here=s.here,t=world.ecology.technology;
-  if(day%90!==((Math.abs(here)*13)%90))return;
+  const cadence=world.regionalExchange?EXCHANGE_RULES.visitEveryDays:90;
+  if(day%cadence!==((Math.abs(here)*13)%cadence))return;
+  const quote=world.regionalExchange?exchangeQuote(world,world.ecology,world.humans):null;
+  const exchangeInterest=quote&&Object.keys(world.ecology.exchange.quotes).some(n=>{
+    const other=freshQuote(world.ecology,Number(n),day);return other&&matchExchange(quote,other);
+  });
   const missing=Object.entries(t.counts).some(([id,c])=>!id.startsWith('design:')&&!c.holders)||t.goods.length<3||Object.values(t.stock).some(g=>g<200);
-  if(!missing)return;
-  const news=s.news[here]??{},dest=Object.keys(news).map(Number).filter(n=>n!==here&&news[n].people>0&&fresh(news[n],day)&&routeKnown(world,here,n)).sort((a,b)=>Math.abs(a-here)-Math.abs(b-here)||news[a].day-news[b].day||a-b);
+  if(!exchangeInterest&&(!missing||day%90!==((Math.abs(here)*13)%90)))return;
+  const news=s.news[here]??{},matches=n=>{const o=quote&&freshQuote(world.ecology,n,day);return !!o&&!!matchExchange(quote,o);};
+  const craftDay=missing&&day%90===((Math.abs(here)*13)%90);
+  const dest=Object.keys(news).map(Number).filter(n=>n!==here&&news[n].people>0&&fresh(news[n],day)&&routeKnown(world,here,n)&&(craftDay||matches(n))).sort((a,b)=>Number(matches(b))-Number(matches(a))||Math.abs(a-here)-Math.abs(b-here)||news[a].day-news[b].day||a-b);
   if(!dest.length)return;
   const going=leaving(world);
   // Select one skilled or potentially interested adult, who can decline by
   // intent, health, food, a prior travel commitment, or scarce free hours.
-  const people=world.humans.filter(h=>canGo(world,h)&&fedForVisit(world,h)&&!going.has(h.id)&&h.subsistence.travelHours<1&&h.learning.study.plantHours>=30).sort((a,b)=>b.technology.craftHours-a.technology.craftHours||byId(a,b));
+  const people=world.humans.filter(h=>canGo(world,h)&&fedForVisit(world,h)&&!going.has(h.id)&&h.subsistence.travelHours<1&&(exchangeInterest||h.learning.study.plantHours>=30)).sort((a,b)=>b.technology.craftHours-a.technology.craftHours||byId(a,b));
   for(const h of people)for(const n of dest)if(hasTime(world,h,Math.abs(here-n))&&visitValley(world,h,n,{social:true}))return;
 }
 
@@ -384,6 +392,6 @@ export function validValleys(world){
 /** One line per camp for the interface. */
 export function campOverview(world){
   if(!world.valleys)return [];
-  return [{n:0,foundedDay:0},...world.valleys.list].map(v=>({n:v.n,foundedDay:v.foundedDay,firstSeenDay:v.firstSeenDay??0,people:people(world,v.n),foodKg:Object.values((v.n===0?world:v).ecology.store).reduce((a,b)=>a+b,0)}));
+  return [{n:0,foundedDay:0},...world.valleys.list].map(v=>({n:v.n,...(world.regionalGeography?{profile:regionalProfile(world,v.n).label}:{}),foundedDay:v.foundedDay,firstSeenDay:v.firstSeenDay??0,people:people(world,v.n),foodKg:Object.values((v.n===0?world:v).ecology.store).reduce((a,b)=>a+b,0)}));
 }
 export const valleyName=n=>n===0?'Founding valley':(n>0?'Valley '+n+' east':'Valley '+-n+' west');

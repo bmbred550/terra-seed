@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.10.0 — independent tribal communities, contact and evolution.**
+**Version 0.11.0 — diverse lowland regions and finite bilateral resource exchange.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
@@ -140,3 +140,7 @@ New worlds default to **Emergent community · refined ecology** without a method
 ## Tribal evolution H1–H10 (v0.10.0)
 
 New normal browser scenario starts five independent tribes (20 adults each) in separate actual valleys. Inspect **Tribes · world observer** to see identities, membership, origins, informal local influence, observed contact and completed intertribal exchange. The old **Emergent invention · nine founders** scenario remains available. The world develops autonomously; optional advice can address a present tribe and each adult may decline. Migration, split, voluntary integration and extinction preserve people and ledgers. Core callers explicitly opt into schema 27 with `regionalTribes:true` above G9/culture. Run `npm run tribe:trials -- 1 10 5 20`; see [tribal evolution contract and validation](docs/TRIBAL_EVOLUTION.md). This is a regional experimental foundation, not a calibrated planetary world or a final player-leadership model.
+
+## Regional geography and exchange (v0.11.0)
+
+The new **Five regions · 100 founders (experimental)** scenario uses five flat lowland climate/soil profiles. Geography drives actual weather, soil moisture, grass, wildlife, finite materials and paid adaptation. Qualified physical meetings support raw and food barter with a protected local meal reserve, actual carrying time and dated remembered offers. The observer shows each region, resource flows and recently heard quotes; older scenarios and saves retain previous rules. See [regional geography and exchange](docs/REGIONAL_GEOGRAPHY_EXCHANGE.md). Run `npm run region:trials -- 1 10 5 20 both`; this foundation does not yet implement full biomes, markets, multi-day cargo or a calibrated world.

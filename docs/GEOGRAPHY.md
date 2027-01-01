@@ -77,3 +77,7 @@ The new scenario reserves the q=1 axial corridor in the existing basin (1,000 ti
 ## Geography and adaptation (v0.4.3)
 
 Phase C uses the watershed's existing deterministic daily weather and the existing stratified soil sample coordinates. Soil familiarity is weighted by actual sampled land profiles, not generated from a new biome or from a tile ID; seasonal context is common within this temperate region. Crossing a seam does not confer instant experience or increase generic illness risk. Independent durable individual practice and temporary seasonal exposure are documented in [PHASE_C_ADAPTATION.md](PHASE_C_ADAPTATION.md). New climate and biomes require their own validated physical simulation/profile contracts.
+
+## v0.11.0 regional lowlands
+
+[Regional geography and exchange](REGIONAL_GEOGRAPHY_EXCHANGE.md): optional diverse regions use a common coordinate/profile function for actual soil at all resolutions and a deterministic local climate/weather function. These are still flat temperate grassland, not mountains, forest, desert or ocean geometry. Existing hydrology, ecology, adaptation and surface material sampling react to actual parameters; no biome label grants knowledge, food or material stocks.

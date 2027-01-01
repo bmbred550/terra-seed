@@ -1,6 +1,6 @@
 /** Explicit scenario priors based on soil-water concepts, not measured site fits. */
 import {sin} from './dmath.mjs';
-import {geographyFor,landOffset} from './geography.mjs';
+import {geographyAt,landOffset,regionalProfile} from './geography.mjs';
 const SOIL=Object.freeze({
   loam:{sat:450,field:270,wilt:110,drain:.16},
   clay:{sat:490,field:330,wilt:220,drain:.07},
@@ -27,7 +27,7 @@ export function soilSampleCoordinates(seed,p,offset=0){
 export function sampledSoil(world,p){
   const totals={capacity:0,field:0,wilt:0,drain:0,fertility:0,grass:0};
   for(const {q,r} of soilSampleCoordinates(world.seed,p,landOffset(world))){
-    const g=geographyFor(world.seed,q+landOffset(world),r),s=SOIL[g.geography.profileId];
+    const g=geographyAt(world,q,r),s=SOIL[g.geography.profileId];
     totals.capacity+=s.sat;totals.field+=s.field;totals.wilt+=s.wilt;totals.drain+=s.drain;
     totals.fertility+=g.geography.fertilityIndex;totals.grass+=g.grassKgM2;
   }
@@ -42,4 +42,14 @@ export function refinedWeather(seed,day,climate){
 }
 export function availableMoisture(p){
   return clamp((p.waterL-p.wiltL)/Math.max(1,p.fieldCapacityL-p.wiltL));
+}
+
+/** Local weather has a common seasonal cycle and regional daily variation.
+ * Climate commands/history remain the common baseline, not local state. */
+export function regionalWeather(world,day){
+  const p=regionalProfile(world);
+  if(!p)return refinedWeather(world.seed,day,world.climate);
+  const n=world.valleys?.here??0;
+  const seed=(world.seed^Math.imul(n,0x9e3779b1))>>>0;
+  return refinedWeather(seed,day,{...world.climate,temperatureC:world.climate.temperatureC+p.temp,rainMmPerHour:world.climate.rainMmPerHour*p.rain});
 }

@@ -96,7 +96,7 @@ test('H1/H9/H10: death and extinction reconcile; invalid state rejected; tribe r
 test('H10: advice is local and independently accepted; silent assistant and split-step replay are exact; v26 remains off',()=>{
   const a=make(),b=deserialize(serialize(a)),silent=make({regionalAdvice:false});advanceDays(a,90);for(let i=0;i<3;i++)advanceDays(b,30);advanceDays(silent,90);assert.equal(serialize(a),serialize(b));ledger(a);save(a);
   const withoutAdvice=JSON.parse(serialize(a));withoutAdvice.regionalAdvice=false;withoutAdvice.advice=null;for(const h of withoutAdvice.humans)delete h.advice;assert.deepEqual(withoutAdvice,silent);
-  const old=make({regionalTribes:false}),x=JSON.parse(serialize(old));x.schemaVersion=26;delete x.tribes;delete x.regionalTribes;assert.equal(SCHEMA_VERSION,27);assert.deepEqual(deserialize(JSON.stringify(x)),old);
+  const old=make({regionalTribes:false}),x=JSON.parse(serialize(old));x.schemaVersion=26;delete x.tribes;delete x.regionalTribes;assert.equal(SCHEMA_VERSION,28);assert.deepEqual(deserialize(JSON.stringify(x)),old);
   const w=make(),before=serialize(w);assert.equal(dispatch(w,{type:'advice.suggest',valley:0,tribeId:'tribe:2',topic:'store'}).ok,false);assert.equal(serialize(w),before);
   const result=dispatch(w,{type:'advice.suggest',valley:0,tribeId:'tribe:1',topic:'store'});assert.ok(result.ok);assert.equal(result.answers.length,9);assert.ok(result.no>0);
   assert.ok(result.answers.every(a=>w.humans.find(h=>h.id===a.id).tribeId==='tribe:1'));save(w);
