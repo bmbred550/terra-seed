@@ -2,6 +2,7 @@
  * shared childcare and household cover. Illustrative game parameters, not
  * calibrated human data. There is no population target, quota or ceiling here:
  * every rule reads a person's own experience or the actual household. */
+import {recordYield,rememberYield,recurringYield} from './food-forecast.mjs';
 import {powerIn} from './dmath.mjs';
 import {isAlive,NUTRITION_RULES} from './biology.mjs';
 import {isSymptomatic} from './disease-state.mjs';
@@ -65,7 +66,7 @@ export function validOutlook(h,world){
 /** Called by committed food transactions with the food the actor really brought in. */
 export function recordReturn(world,h,kind,kg){
   if(!world.regionalDemography||!(kg>0)||!Number.isFinite(kg))return;
-  const kcal=kg*FOOD_TYPES[kind].kcal;h.outlook.todayKcal+=kcal;
+  const kcal=kg*FOOD_TYPES[kind].kcal;h.outlook.todayKcal+=kcal;recordYield(world,kcal);
   if(world.regionalLearning&&kind==='crop'){h.outlook.crop.today+=kcal;h.outlook.crop.now+=kcal;}
 }
 /** Someone who went out today saw how the land the camp knows is doing. Whole
@@ -94,6 +95,7 @@ export function updateOutlooks(world,people){
   if(!world.regionalDemography)return;
   const care=world.ecology.farming.lastCare,unmet=care.demand>0?Math.min(1,care.unmet/care.demand):0;
   const wild=knownWildFood(world);
+  rememberYield(world,wild,people.some(isAlive));
   for(const h of people){
     const o=h.outlook,s=h.subsistence,req=needsFor(h,world.tick),power=powerIn(world),keep=fade(R.returnMemoryDays,power);
     judgeDay(world,h);if(world.regionalLearning)rememberWork(world,h,power);
@@ -218,7 +220,7 @@ export function householdCensus(world){
     const days=ageOf(h,world.tick)*365;
     for(const id of h.demography.parentIds)youngestDays.set(id,Math.min(youngestDays.get(id)??Infinity,days));
   }
-  return {clans,youngestDays,wild:knownWildFood(world)};
+  return {clans,youngestDays,wild:knownWildFood(world),...(world.regionalYield?{campKcal:[...clans.values()].flat().reduce((n,h)=>n+needsFor(h,world.tick).energyKcal,0)}:{})};
 }
 /** G2: what the household has seen itself bring in together. Food counts once, when
  * it comes in; hours count whoever worked them, so a weaver, digger, teacher or
@@ -252,7 +254,9 @@ export function householdProjection(world,clanId,census=householdCensus(world)){
   const storedKcal=Object.entries(e.store).reduce((n,[k,kg])=>n+kg*FOOD_TYPES[k].kcal,0);
   // Shared talk lets someone who has not worked much rely on housemates' experience.
   const total=people.reduce((n,h)=>({kcal:n.kcal+h.outlook.returnKcal,hours:n.hours+h.outlook.returnHours}),{kcal:0,hours:0});
-  return {clanId,youngestDays,...(world.regionalLearning?{pooled:pooledExperience(people)}:{}),horizons:R.horizonsYears.map(at),coverHours:Math.max(0,hoursNow-strongest-dailyCareDemand(0)),kcalNow,storedKcal,wild,eatenNow:ages.reduce((n,a)=>n+kcalAt(a),0),sharedTrend:trends.length?trends.reduce((a,b)=>a+b,0)/trends.length:null,
+  const yieldShare=world.regionalYield&&census.campKcal>0?people.reduce((n,h)=>n+needsFor(h,world.tick).energyKcal,0)/census.campKcal:0;
+  const recurring=recurringYield(world);
+  return {clanId,youngestDays,...(world.regionalYield?{yieldShare,recurring:recurring===null?null:recurring*yieldShare}:{}),...(world.regionalLearning?{pooled:pooledExperience(people)}:{}),horizons:R.horizonsYears.map(at),coverHours:Math.max(0,hoursNow-strongest-dailyCareDemand(0)),kcalNow,storedKcal,wild,eatenNow:ages.reduce((n,a)=>n+kcalAt(a),0),sharedTrend:trends.length?trends.reduce((a,b)=>a+b,0)/trends.length:null,
     sharedReturn:total.hours>=R.minExperienceHours?total.kcal/total.hours:null};
 }
 /** One person's own view of having another child. Two people in the same camp can
@@ -293,7 +297,14 @@ function sharedChildOutlook(world,h,projection){
   const expect=rate=>Math.min(...projection.horizons.map(t=>(t.hours*rate+p.grainKcalDay)/t.kcal));
   result.workSecurity=expect(p.rate);result.leanSecurity=expect(p.leanRate??p.rate);
   const seen=(o.land.trend??projection.sharedTrend??0)*projection.wild.areaM2/365;
-  result.landSecurity=Math.min(...projection.horizons.map(t=>Math.max(0,projection.eatenNow+seen+projection.wild.kcal/(365*t.years))/t.kcal));
+  if(world.regionalYield){
+    // While evidence is incomplete, preserve the provisional consumption
+    // heuristic but allocate the camp's standing stock just once by demand.
+    const share=projection.yieldShare,stock=projection.wild.kcal*share;
+    const recurring=projection.recurring??Math.max(0,projection.eatenNow+seen*share);
+    result.yieldEvidence=projection.recurring!==null?'two-comparable-years':'provisional';
+    result.landSecurity=Math.min(...projection.horizons.map(t=>(recurring+stock/(365*t.years))/t.kcal));
+  }else result.landSecurity=Math.min(...projection.horizons.map(t=>Math.max(0,projection.eatenNow+seen+projection.wild.kcal/(365*t.years))/t.kcal));
   result.security=Math.min(result.workSecurity,result.leanSecurity,result.landSecurity);
   result.illnessCover=(projection.storedKcal+R.illnessCoverDays*projection.coverHours*p.rate)/(R.illnessCoverDays*projection.kcalNow);
   const reason=youngest<spacingDays?'Wants more time after the youngest child':

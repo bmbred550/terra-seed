@@ -1,6 +1,10 @@
 # Current status
 
-## v0.7.2 — current balance foundation audit
+## v0.7.3 — paid regional contact and experimental outlook
+
+Schema v24. New normal worlds permit bounded same-day visits across a remembered intermediate valley, after subsistence, with real work/travel time and revalidated household departure. Independent experimental `regionalYield` mode estimates recurring delivered harvest and comparable observed net changes; paid seasonal surveys improve observational coverage. Historical saves preserve their rules. Institutional leadership remains deferred. See [v0.7.3 audit, trials and limits](V073_CONTACT_YIELD.md).
+
+## v0.7.2 — balance foundation audit
 
 Schema v23, explicit `regionalBalance` mode (new normal browser worlds), preserving old saved-world rules. Fractional nutrition damage is carried without daily upward rounding, conception meal checks use the existing numerical tolerance, and a migrating household pays one-way arrival-day travel time. 269 Node tests pass, and paired trials diagnose land expectations and separation of eligible adults. No rate changes or guaranteed growth. See [v0.7.2 evidence and limitations](V072_BALANCE_AUDIT.md).
 

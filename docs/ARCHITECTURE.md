@@ -148,3 +148,10 @@ Schema v22 adds sparse per-person `mind.raisedWith` safeguarding facts in psycho
 ## Balance foundation audit — v0.7.2
 
 Schema v23 introduces `regionalBalance` independently of advice, only atop regional learning. Each affected human has integer micro-health-point remainders for water, energy and combined malnutrition, preserving integer health and deterministic persistence. Old saves get `regionalBalance:false` with no new per-person fields. Arrival-day journeys return an ephemeral ID→hours map from the validated departure handler into subsistence before water/care/work; it is consumed in the same atomic daily boundary and not persisted. The day still abstracts the route itself. The read-only diagnostic runner samples opportunities monthly and checks conservation. See [audit](V072_BALANCE_AUDIT.md).
+
+
+## Regional contact and food outlook — v0.7.3
+
+Schema v24 adds independent `regionalContact` and `regionalYield` switches above balance. v23 and older saves migrate with both disabled. Contact uses the existing valley news map, with fresh memory of an intermediate valley required for two-step visits. Only the social scheduler may initiate extended travel; it executes after actual local food/water and before outlook updates. Departure still revalidates every family member, health, route and inhabited destination, then charges distance-scaled one-way time and transfers actual stocks. Counters track extended visits and people moved. No per-person regional directory or runtime all-world pair scan is added. Camps still share paid travel news through the existing aggregate model.
+
+Experimental yield evidence lives in each ecology's `yieldEvidence`: a rolling 365-day harvest total, a bounded snapshot keyed by known patches, and two completed comparable yearly observations. Surveys are ordinary paid observation transactions. Evidence resets on abandonment/reoccupation; the recurring estimate is computed only from those observed inputs and shared by current camp demand. Every new diagnostic field is validated at load. The oracle in `scripts/yield-audit.mjs` is intentionally outside the simulation. See [audit](V073_CONTACT_YIELD.md).

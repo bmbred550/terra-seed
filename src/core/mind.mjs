@@ -133,7 +133,7 @@ export function exchangeNews(world,here,there,everybody){
   const all=new Map(everybody.map(h=>[h.id,h]));
   for(const h of everybody)if(isAlive(h)&&(h.valley===here||h.valley===there)){
     const other=h.valley===here?there:here;
-    for(const [id,t] of Object.entries(h.mind.ties))if(t.died===null&&t.at===other){const o=all.get(id);if(!o||!isAlive(o))grieve(world,h,id,true);else t.at=o.valley;}
+    for(const [id,t] of Object.entries(h.mind.ties))if(t.died===null&&t.at===other){const o=all.get(id);if(world.regionalContact&&(!o||o.valley!==other))continue;if(!o||!isAlive(o))grieve(world,h,id,true);else t.at=o.valley;}
   }
 }
 /** Everybody in both camps knows who walked over; the ones who left know who stayed. */
@@ -275,7 +275,7 @@ export function misses(world,h){
   if(!world.regionalPsychology||contentment(h,'belonging')>=R.reunionBelonging)return null;
   let id=null,top=R.reunionTie;const here=placeOf(world);
   for(const [k,t] of Object.entries(h.mind.ties)){if(t.died!==null)continue;const v=attachmentTo(world,h,k);if(v>top){top=v;id=k;}}
-  const t=id&&h.mind.ties[id];return t&&Math.abs(t.at-here)===1?{id,at:t.at}:null;
+  const t=id&&h.mind.ties[id];return t&&(world.regionalContact?Math.abs(t.at-here)>0&&Math.abs(t.at-here)<=2:Math.abs(t.at-here)===1)?{id,at:t.at}:null;
 }
 /** Children under 18 are looked after by whoever they are closest to, if willing. */
 export const closestTo=(world,child)=>Object.entries(child.mind.ties).filter(([,t])=>t.died===null&&t.attachment>.05).sort((a,b)=>b[1].attachment-a[1].attachment||num(a[0])-num(b[0])).map(([id])=>id);
