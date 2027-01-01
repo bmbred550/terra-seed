@@ -1,3 +1,6 @@
+import {naturalArableArea} from './agriculture.mjs';
+import {regionalWeather} from './environment.mjs';
+import {STRUCTURES,builtArea,dryingWeather,recordSettlementWork} from './settlement.mjs';
 import {exchangeQuote,matchExchange,noteExchange,rememberQuote,freshQuote,EXCHANGE_RULES} from './exchange.mjs';
 import {noteTribeLesson,noteTribeTrade} from './tribes.mjs';
 /** G3–G7. Autonomous, bounded craft decisions use observed local needs and
@@ -59,6 +62,7 @@ export function collectMaterial(w,h,p,kind,hours){
   pay(w,h,hours,travelToPatch(w,h,p));h.subsistence.lastPatchId=p.id;
   if(kind==='fibre')p.grassKg-=grams/1000;else d[kind]-=grams;
   t.stock[kind]+=grams;
+  if(w.regionalSettlement&&grams>0){recordSettlementWork(w.ecology,h,'materials',hours);if(kind==='wood')w.ecology.settlement.woodCollectedG+=grams;}
   const estimate=(mass,k)=>Math.floor(Math.max(0,mass)*(.85+.3*unit(w.seed,actorNumber(h),day(w),w.ecology.patches.indexOf(p)*3+k)));
   t.observed[p.id]={day:day(w),mass:{stone:estimate(d.stone,0),wood:estimate(d.wood,1),fibre:estimate(Math.max(0,p.grassKg-p.landM2*.02)*1000,2)}};
   if(grams===0)t.observed[p.id].mass[kind]=0;
@@ -242,6 +246,46 @@ function prepareProject(w,h,id,r,available){
 /** A camp doesn't need a full-time craft role until spare time and demand
  * support it. One bounded craft and one lesson pass per inhabited camp/day.
  * Craft hours, not age/gender/title, determine who specialises. */
+/** Simple shelter/rack assembly requires previously learned binding and actual
+ * spare labor and materials. No construction knowledge granted by ownership. */
+export function buildStructure(w,h,kind){
+  const e=w.ecology,s=e?.settlement,r=STRUCTURES[kind],p=e?.patches[0];
+  if(!w.regionalSettlement||!Object.hasOwn(STRUCTURES,kind)||!canPay(w,h,r.hours)||h.technology.lastActionDay===day(w)||ageYears(h,w.tick)<18||!knows(w,h,'cordage')||
+    state(w).stock.wood<r.wood||state(w).stock.fibre<r.fibre||p.farmM2+p.pastureM2+builtArea(e,p)+r.area>p.landM2-p.woodlandM2||p.farmM2>naturalArableArea(w,p)-r.area)return false;
+  pay(w,h,r.hours);state(w).stock.wood-=r.wood;state(w).stock.fibre-=r.fibre;s[r.stock]++;s[r.built]++;s.buildHours+=r.hours;recordSettlementWork(e,h,'build',r.hours);return true;
+}
+/** A drying rack processes at most 1 dry kg per day. Moisture removal is not
+ * additional edible dry mass; no claim of real-world food safety. */
+export function dryFood(w,h,kind,kg){
+  const e=w.ecology,s=e?.settlement,hours=kg*2;
+  if(!w.regionalSettlement||!['meat','fish'].includes(kind)||!Number.isFinite(kg)||kg<=0||!canPay(w,h,hours)||h.technology.lastActionDay===day(w)||ageYears(h,w.tick)<18||!knows(w,h,'cordage')||!dryingWeather(w)||
+    e.store[kind]<kg||kg+(s.dryDay===day(w)?s.driedTodayKg:0)>s.racks+1e-8)return false;
+  pay(w,h,hours);if(s.dryDay!==day(w)){s.dryDay=day(w);s.driedTodayKg=0;}
+  e.store[kind]-=kg;e.store[kind==='fish'?'driedFish':'driedMeat']+=kg;s.driedKg+=kg;s.driedTodayKg+=kg;s.dryHours+=hours;recordSettlementWork(e,h,'dry',hours);return true;
+}
+function settlementWork(w,available){
+  if(!w.regionalSettlement)return false;
+  const e=w.ecology,s=e.settlement,t=state(w),people=w.humans.filter(isAlive).length,food=e.store.fish+e.store.meat;
+  const qualified=available.filter(h=>ageYears(h,w.tick)>=18&&knows(w,h,'cordage'));
+  const workers=role=>qualified.slice().sort((a,b)=>(s.roles[b.id]?.[role]??0)-(s.roles[a.id]?.[role]??0)||stable(a,b));
+  if(food>=.1&&s.racks&&dryingWeather(w)){
+    for(const h of workers('dry')){
+      const kind=e.store.fish>e.store.meat?'fish':'meat',kg=Math.min(e.store[kind],Math.max(0,s.racks-(s.dryDay===day(w)?s.driedTodayKg:0)),Math.max(0,spare(w,h)-travelToCamp(w,h))/2);
+      if(kg>=.1&&dryFood(w,h,kind,kg))return true;
+    }
+  }
+  const cold=regionalWeather(w,day(w)).temperatureC<12;
+  // Respond to observed local cold or perishable surplus, not a fixed build queue.
+  const kind=food>=.5&&s.racks===0?'rack':cold&&s.shelters*2<people?'shelter':null;
+  if(!kind)return false;
+  const r=STRUCTURES[kind];
+  for(const h of workers('build')){
+    const missing=['wood','fibre'].find(k=>t.stock[k]<r[k]);
+    if(missing){if(collectFor(w,h,missing,r[missing]-t.stock[missing]))return true;}
+    else if(buildStructure(w,h,kind))return true;
+  }
+  return false;
+}
 export function updateTechnology(w){
   if(!w.regionalTechnology)return;
   const t=state(w),people=w.humans.filter(h=>local(w,h)).sort(stable);
@@ -280,6 +324,7 @@ export function updateTechnology(w){
       if(h&&collectFor(w,h,kind,grams))return;
     }
   }
+  if(settlementWork(w,available))return;
   if(w.regionalInvention&&tryInvention(w,available,target))return;
   // Prioritise experiments whose prerequisites and parts exist, then replenish
   // missing stock. Known tools pass down through actual craft/teaching.
@@ -375,9 +420,9 @@ function attemptResourceExchange(w,v,h,from,to,source,dest){
   const old=source.exchange.quotes[to],oldOther=dest.exchange.quotes[from];
   const refresh=(!old||today-old.day>=EXCHANGE_RULES.quoteDays)&&(!oldOther||today-oldOther.day>=EXCHANGE_RULES.quoteDays);
   if(!deal&&(!refresh||!a.offers.length&&!b.offers.length))return false;
-  const hours=EXCHANGE_RULES.meetingHours;
-  if(!withValley(w,from,()=>canPay(w,v,hours))||!withValley(w,to,()=>canPay(w,h,hours))||refuses(w,v,h)||refuses(w,h,v))return false;
-  campPay(w,from,v,hours);campPay(w,to,h,hours);
+  const hours=EXCHANGE_RULES.meetingHours,carry=w.regionalSettlement&&deal?Math.abs(to-from)*(deal.give.grams+deal.take.grams)/1000*.15:0;
+  if(!withValley(w,from,()=>canPay(w,v,hours+carry))||!withValley(w,to,()=>canPay(w,h,hours))||refuses(w,v,h)||refuses(w,h,v))return false;
+  campPay(w,from,v,hours+carry);campPay(w,to,h,hours);
   rememberQuote(source,today,to,b);rememberQuote(dest,today,from,a);
   v.technology.lastLessonDay=h.technology.lastLessonDay=today;
   if(!deal)return true;

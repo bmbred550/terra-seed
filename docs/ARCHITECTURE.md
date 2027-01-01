@@ -172,3 +172,7 @@ See [TRIBAL_EVOLUTION.md](TRIBAL_EVOLUTION.md). Tribal affiliation, founding-gro
 ## Regional geography and exchange (schema 28)
 
 [Regional geography and exchange](REGIONAL_GEOGRAPHY_EXCHANGE.md). Independent `regionalGeography` and `regionalExchange` flags atop tribes preserve old modes. Canonical `geographyAt` determines actual cell and sampled patch profiles, local material deposits and substrate practice. `regionalWeather` is derived from common climate history plus deterministic local profile/weather seed. Regional ecology is still single-owner within `withValley`. `exchange.mjs` is a local quote/ledger seam; the existing technology-contact executor commits validated paid bilateral transactions after both daily budgets initialize. No trade without actual encounter, no remote inventory access, and all physical imports/exports use existing ecology/stone ledgers. Historical quotes/ledger summaries are bounded; only directly remembered fresh offers can motivate extra travel.
+
+## Settlement ecology (schema 29)
+
+[Settlement contract](SETTLEMENT_ECOLOGY.md). `settlement.mjs` contains finite structure mass/area, weather exposure allocation and bounded recent paid task practice. Geography defines canopy and aquatic area; ecology and hydrology own living stocks. Subsistence and technology commit validated transfers only; exchange and migration share the same typed dry-food stores. The new scenario is opt-in. Existing saves and default remain on their previous rules.

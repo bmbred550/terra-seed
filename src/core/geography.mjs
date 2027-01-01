@@ -24,8 +24,28 @@ export function regionalProfile(world,n=world.valleys?.here??0){
   if(!world.regionalGeography)return null;
   const band=Math.floor((n+1)/2);return REGIONAL_PROFILES[((band%5)+5)%5];
 }
+// New cover is physical and coordinate-defined: a 60-column canopy strip in each selected 100-column patch of
+// woodland, plus a downstream widening of the existing freshwater channel.
+export function streamWidth(world,r,n=world?.valleys?.here??0){
+  if(!world?.regionalSettlement||r<100)return 1;
+  return ({'wet-lowland':20,'fertile-lowland':5,'cool-lowland':8,'stony-lowland':3,'dry-lowland':2})[regionalProfile(world,n).id];
+}
+export function woodlandAt(world,q,r,n=world?.valleys?.here??0){
+  if(!world?.regionalSettlement)return false;
+  const start=({'wet-lowland':600,'fertile-lowland':700,'cool-lowland':500,'stony-lowland':800,'dry-lowland':900})[regionalProfile(world,n).id];
+  return q>=start&&r>=100&&q%100<60;
+}
+export function woodlandArea(world,p){
+  let columns=0;for(let q=p.q;q<p.q+p.columns;q++)if(woodlandAt(world,q,p.r))columns++;
+  return columns*p.rows;
+}
 export function geographyAt(world,q,r,n=world.valleys?.here??0){
-  return geographyFor(world.seed,q+n*VALLEY_SPAN,r,{region:regionalProfile(world,n)});
+  const g=geographyFor(world.seed,q+n*VALLEY_SPAN,r,{region:regionalProfile(world,n)});
+  if(world.regionalSettlement){
+    if(r>=100&&q>=1&&q<=streamWidth(world,r,n))g.geography.biome='freshwater-marsh';
+    else if(woodlandAt(world,q,r,n))g.geography.biome='temperate-woodland';
+  }
+  return g;
 }
 export function geographyFor(seed,q,r,{legacy=false,region=null}={}){
   // Deterministic coordinate hash. Not a geological reconstruction or a discovered resource.
@@ -45,7 +65,7 @@ export function geographyFor(seed,q,r,{legacy=false,region=null}={}){
 }
 export function validGeography(g){
   const p=profiles[g?.profileId];
-  return !!p&&Object.hasOwn(profiles,g.profileId)&&g.biome==='temperate-grassland'&&(g.landform==='plain'&&g.surfaceWater==='none'||g.landform==='riverbank'&&g.surfaceWater==='river'||g.landform==='stream-channel'&&g.surfaceWater==='stream')&&g.elevationM===0&&g.slopeDeg===0&&
+  return !!p&&Object.hasOwn(profiles,g.profileId)&&['temperate-grassland','temperate-woodland','freshwater-marsh'].includes(g.biome)&&(g.landform==='plain'&&g.surfaceWater==='none'||g.landform==='riverbank'&&g.surfaceWater==='river'||g.landform==='stream-channel'&&g.surfaceWater==='stream')&&g.elevationM===0&&g.slopeDeg===0&&
     g.soilTexture===p.soilTexture&&g.drainage===p.drainage&&g.fertilityIndex===p.fertilityIndex&&
     g.climateZone==='temperate'&&(g.regionalProfile===undefined||REGIONAL_PROFILES.some(p=>p.id===g.regionalProfile))&&g.bedrock==='unassessed'&&g.resourceSurvey==='unassessed';
 }

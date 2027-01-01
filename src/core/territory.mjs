@@ -53,6 +53,6 @@ export function territoryGeographyAt(world,q,r){
   if(!t||!Number.isInteger(q)||!Number.isInteger(r)||q<0||r<0||q>=t.columns||r>=t.rows)return null;
   const cell=getTile(world,q,r);
   const geography={...(cell?.geography??geographyAt(world,q,r).geography)};
-  if(!cell&&world.ecology?.hydrology&&isStreamCoordinate(q,r))Object.assign(geography,{landform:'stream-channel',surfaceWater:'stream'});
+  if(!cell&&world.ecology?.hydrology&&isStreamCoordinate(q,r,world))Object.assign(geography,{landform:'stream-channel',surfaceWater:'stream'});
   return {q,r,materialized:!!cell,geography};
 }

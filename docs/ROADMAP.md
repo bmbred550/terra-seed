@@ -133,3 +133,7 @@ Done: the player as an assistant ([PHASE_I_ADVICE.md](PHASE_I_ADVICE.md)). Next:
 ## v0.11.0 — geography and resource exchange
 
 [Implementation and evidence](REGIONAL_GEOGRAPHY_EXCHANGE.md). Five flat lowland climates/soils, local deterministic weather and exact conserved direct food/raw and raw/raw exchange, paid quotes, bounded preparation and known-route decisions. Prior tribal mode stays available. Next gates are multiple seeds/horizons across different profiles, physical productive options in harsh locations, actual transport/storage and cost of exchange, broader ecology/terrain, and scaling. Do not introduce full markets, war, state governance or political territorial claims without their own contracts and owner approval.
+
+## v0.12.0 — settlement economy (experimental opt-in)
+
+[Contract and trial evidence](SETTLEMENT_ECOLOGY.md): woodland mosaic/renewal, freshwater marsh proxy and paid fishing; shelter and drying material/time accounting; bounded local task practice and three-valley day trips. Next: isolate regional viable-area/yield and labor bottlenecks, compare paired multi-seed 60–200-year results, test autonomous drying/capital adoption, then real terrain, tidal/coastal ecosystems, boat/cargo transport and explicit division of labor. No arbitrary demographic targets or assumption of a viable global market.

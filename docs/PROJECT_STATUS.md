@@ -1,5 +1,9 @@
 # Current status
 
+## v0.12.0 — experimental settlement economy
+
+[Settlement ecology and economy](SETTLEMENT_ECOLOGY.md): schema 29 adds an opt-in physical woodland mosaic, broader freshwater reaches, renewable deadwood, paid fish harvesting, material/labor-backed shelters and drying racks, bounded recent occupational practice and longer paid contacts. The Five regions browser default and historical saves keep previous rules. The 100-founder new mode is not yet viable enough to be the default; preserve failed controls. Next priority is diagnosis of food insecurity, storage adoption and calibrated habitat, not arbitrary yield/birth adjustment or warfare.
+
 ## v0.11.0 — regional geography and exchanges
 
 [Regional geography and exchange](REGIONAL_GEOGRAPHY_EXCHANGE.md): schema 28 adds independent opt-in physical climate/soil diversity and actual local raw/food barter, dated paid quotes and bounded preparation work above tribes. Browser new-world default uses both. Older worlds remain unchanged. Next priorities: diagnose dry-region/food insecurity and transport/market constraints with multi-seed trials, expand physical subsistence and environmental opportunities before governance.

@@ -120,7 +120,7 @@ export function validTechnology(world){
   const day=e.day,patches=new Map(e.patches.map(p=>[p.id,p]));
   if(Object.keys(t.deposits).length!==patches.size||!Object.entries(t.deposits).every(([id,p])=>patches.has(id)&&p&&int(p.stone)&&int(p.wood)))return false;
   const original=e.patches.map(p=>materialDeposit(world,p));
-  if(t.stoneInitialG!==original.reduce((n,p)=>n+p.stone,0)||e.patches.some((p,i)=>t.deposits[p.id].stone>original[i].stone||t.deposits[p.id].wood>original[i].wood))return false;
+  if(t.stoneInitialG!==original.reduce((n,p)=>n+p.stone,0)||e.patches.some((p,i)=>t.deposits[p.id].stone>original[i].stone||t.deposits[p.id].wood>original[i].wood+(p.renewedWoodG??0)))return false;
   if(!Object.entries(t.observed).every(([id,o])=>e.knownPatches.includes(id)&&date(o.day,day)&&massValid(o.mass)))return false;
   const ids=new Set();
   for(const g of t.goods){

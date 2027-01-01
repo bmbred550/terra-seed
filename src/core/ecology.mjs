@@ -1,3 +1,4 @@
+import {builtArea,structureDryKg,wearStructures,validSettlement} from './settlement.mjs';
 import {initialExchange,validExchange} from './exchange.mjs';
 import {initialTechnology,technologyDryKg,validTechnology} from './technology-state.mjs';
 import {initialYieldEvidence,validYieldEvidence} from './food-forecast.mjs';
@@ -9,7 +10,7 @@ import {FARM_RULES,storageCapacity,farmingDryKg,initialFarming,validFarming,seas
 import {CRAFT_RULES as C,WILD_PLANTS} from './methods.mjs';
 import {patchImpression,OBSERVATION_RULES} from './observation.mjs';
 import {territoryPatches} from './territory.mjs';
-import {geographyFor} from './geography.mjs';
+import {woodlandArea,geographyFor} from './geography.mjs';
 import {coordinate,tileCenter} from './grid.mjs';
 import {sampledSoil,regionalWeather,availableMoisture} from './environment.mjs';
 import {initialHydrology,hydrologyTotals,validHydrology,channelTilesInPatch,isChannelCell,routeLandSurplus,beginRiverDay,advanceRiver,FISH_EDIBLE_DRY_KG} from './hydrology.mjs';
@@ -21,18 +22,23 @@ export const FOOD_TYPES=Object.freeze({
   seed:Object.freeze({kcal:4500,proteinKg:.16,fatKg:.20}),
   root:Object.freeze({kcal:3500,proteinKg:.08,fatKg:.02}),
   meat:Object.freeze({kcal:4500,proteinKg:.45,fatKg:.25}),
-  crop:Object.freeze({kcal:3800,proteinKg:.13,fatKg:.06})
+  crop:Object.freeze({kcal:3800,proteinKg:.13,fatKg:.06}),
+  fish:Object.freeze({kcal:4000,proteinKg:.55,fatKg:.12}),
+  driedFish:Object.freeze({kcal:4000,proteinKg:.55,fatKg:.12}),
+  driedMeat:Object.freeze({kcal:4500,proteinKg:.45,fatKg:.25})
 });
-export const FOOD_KEYS=Object.keys(FOOD_TYPES);
+export const FOOD_KEYS=['seed','root','meat','crop'];
+export const SETTLEMENT_FOOD_KEYS=[...FOOD_KEYS,'fish','driedFish','driedMeat'];
+export const foodKeys=e=>e.settlement?SETTLEMENT_FOOD_KEYS:FOOD_KEYS;
 export const STORE_CAPACITY_KG=25; // open camp stash, scenario limit
-export const storeRoom=e=>Math.max(0,storageCapacity(e)-FOOD_KEYS.reduce((n,k)=>n+e.store[k],0)-(e.farming?.seedReserveKg??0));
+export const storeRoom=e=>Math.max(0,storageCapacity(e)-foodKeys(e).reduce((n,k)=>n+e.store[k],0)-(e.farming?.seedReserveKg??0));
 const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
 const finite=v=>Number.isFinite(v)&&v>=0;
 const int=v=>Number.isSafeInteger(v)&&v>=0;
 const sum=(values)=>values.reduce((a,b)=>a+b,0);
 const biomassFields=['grassKg','wildKg','seedKg','rootKg','cropKg','cropFoodKg','detritusKg'];
 const animals=p=>(p.herbivores+p.herbivoreRecruitment)*.8+(p.predators+p.predatorRecruitment)*2+(p.domestic+p.domesticRecruitment)*.8;
-const dry=p=>sum(biomassFields.map(k=>p[k]))+animals(p);
+const dry=p=>sum(biomassFields.map(k=>p[k]))+animals(p)+(p.woodKg??0);
 const AQUATIC_BODY_KG=.0001;
 const aquaticDry=a=>a.algaeKg+a.detritusKg+(a.consumers+a.recruitment)*AQUATIC_BODY_KG;
 export function patchForCell(world,c){
@@ -55,23 +61,24 @@ function profile(world,p){
 }
 export function ecologyTotals(e){
   const a=e.hydrology?hydrologyTotals(e.hydrology):{dryKg:aquaticDry(e.aquatic),waterL:0,nitrogenKg:aquaticDry(e.aquatic)*N_PER_KG+e.aquatic.soilNkg};
-  const landDry=sum(e.patches.map(dry))+sum(FOOD_KEYS.map(k=>e.store[k]))+farmingDryKg(e)+technologyDryKg(e);
+  const landDry=sum(e.patches.map(dry))+sum(foodKeys(e).map(k=>e.store[k]))+farmingDryKg(e)+technologyDryKg(e)+structureDryKg(e);
   return {dryKg:landDry+a.dryKg,waterL:sum(e.patches.map(p=>p.waterL))+a.waterL,
     nitrogenKg:landDry*N_PER_KG+sum(e.patches.map(p=>p.soilNkg))+a.nitrogenKg};
 }
 export function initialEcology(world,{refined=false}={}){
   const patches=territoryPatches(world).map(p=>{
-    const f=refined?sampledSoil(world,p):profile(world,p),landM2=p.areaM2-(refined?channelTilesInPatch(p):p.q===0&&p.r===0?1:0);
+    const f=refined?sampledSoil(world,p):profile(world,p),landM2=p.areaM2-(refined?channelTilesInPatch(p,world):p.q===0&&p.r===0?1:0);
+    const forest=world.regionalSettlement?woodlandArea(world,p):0,open=landM2-forest;
     return {id:p.id,q:p.q,r:p.r,columns:p.columns,rows:p.rows,areaM2:p.areaM2,landM2,
       capacityL:f.capacity*landM2,waterL:(refined?f.wilt+(f.field-f.wilt)*.8:f.moisture)*landM2,...(refined?{fieldCapacityL:f.field*landM2,wiltL:f.wilt*landM2,drainRate:f.drain}:{}),soilNkg:.025*f.fertility*landM2,
-      fertility:f.fertility,grassKg:f.grass*landM2,wildKg:.016*landM2,
-      seedKg:.0007*landM2,rootKg:.0012*landM2,cropKg:0,cropFoodKg:0,detritusKg:5.5*landM2,
-      herbivores:Math.floor(landM2/1600),predators:0,domestic:0,farmM2:0,pastureM2:0,
+      fertility:f.fertility,grassKg:f.grass*open,wildKg:.016*open,...(world.regionalSettlement?{woodlandM2:forest,woodKg:forest*4,renewedWoodG:0}:{}),
+      seedKg:.0007*open,rootKg:.0012*open,cropKg:0,cropFoodKg:0,detritusKg:5.5*landM2,
+      herbivores:Math.floor(open/1600),predators:0,domestic:0,farmM2:0,pastureM2:0,
       herbivoreRecruitment:0,predatorRecruitment:0,domesticRecruitment:0};
   });
   // Half of the existing symbolic riverbank tile is channel surface; this
   // is a tiny algal/invertebrate web, not a fishery or new water source.
-  const e={day:0,patches,hydrology:refined?initialHydrology(world):null,aquatic:refined?null:{areaM2:.5,algaeKg:.012,detritusKg:.025,soilNkg:.002,consumers:12,recruitment:0},store:Object.fromEntries(FOOD_KEYS.map(k=>[k,0])),
+  const e={day:0,patches,hydrology:refined?initialHydrology(world):null,aquatic:refined?null:{areaM2:.5,algaeKg:.012,detritusKg:.025,soilNkg:.002,consumers:12,recruitment:0},store:Object.fromEntries((world.regionalSettlement?SETTLEMENT_FOOD_KEYS:FOOD_KEYS).map(k=>[k,0])),
     knownPatches:[patches[0].id],observed:{[patches[0].id]:{seedKg:patches[0].seedKg,rootKg:patches[0].rootKg,herbivores:patches[0].herbivores,...(refined?{day:0}:{}),...(world.regionalLearning?patchImpression(world.seed,world.humans[0].id,0,patches[0],0,OBSERVATION_RULES.spread):{})}},ledger:{initial:null,rainL:0,debugWaterL:0,evaporationL:0,transpirationL:0,drainageL:0,overflowL:0,
       growthKg:0,respirationKg:0,consumedKg:0,debugTrimKg:0,leachedNkg:0,harvestedKg:0,spoiledKg:0,...(world.regionalLearning?{arrivedKg:0,departedKg:0}:{}),...(refined?{riverEvaporationL:0,riverDischargeL:0,drinkingL:0,riverNOutKg:0}:{})},
     metrics:{energyDemandKcal:0,energyIntakeKcal:0,shortfallDays:0,proteinShortfallDays:0,fatShortfallDays:0,waterShortfallDays:0,personDays:0,harvestKg:0,travelHours:0,labourHours:0,...(world.regionalLearning?{reserveHunted:0}:{}),...(world.regionalYield?{yieldSurveyVisits:0}:{})},
@@ -80,7 +87,8 @@ export function initialEcology(world,{refined=false}={}){
   patches[Math.min(11,patches.length-1)].predators=1;
   if(world.regionalAgriculture)e.farming=initialFarming(world.regionalEcologyRefinement,world.regionalLearning);
   if(world.regionalTechnology)e.technology=initialTechnology(world,e);
-  if(world.regionalExchange)e.exchange=initialExchange();
+  if(world.regionalSettlement)e.settlement={roles:{},dryDay:null,driedTodayKg:0,fishSeen:{},fishHours:0,fishCaught:0,driedKg:0,shelters:0,racks:0,shelterWear:0,rackWear:0,builtShelters:0,builtRacks:0,buildHours:0,dryHours:0,woodCollectedG:0};
+  if(world.regionalExchange)e.exchange=initialExchange(world.regionalSettlement);
   e.ledger.initial=ecologyTotals(e);
   return e;
 }
@@ -98,12 +106,13 @@ export function validEcology(world){
   if(e.hydrology!==null){if(a!==null||!validHydrology(world,e.hydrology))return false;}
   else if(!a||a.areaM2!==.5||![a.algaeKg,a.detritusKg,a.soilNkg,a.recruitment].every(finite)||a.recruitment>=1||!int(a.consumers))return false;
   const layout=territoryPatches(world);
-  if(e.patches.length!==layout.length||!FOOD_KEYS.every(k=>finite(e.store[k]))||FOOD_KEYS.reduce((n,k)=>n+e.store[k],0)+(e.farming?.seedReserveKg??0)>storageCapacity(e)+1e-8)return false;
+  if(!validSettlement(world)||Object.keys(e.store).length!==foodKeys(e).length||e.patches.length!==layout.length||!foodKeys(e).every(k=>finite(e.store[k]))||foodKeys(e).reduce((n,k)=>n+e.store[k],0)+(e.farming?.seedReserveKg??0)>storageCapacity(e)+1e-8)return false;
   for(let i=0;i<layout.length;i++){
     const p=e.patches[i],x=layout[i];
-    if(!p||!['id','q','r','columns','rows','areaM2'].every(k=>p[k]===x[k])||p.landM2!==p.areaM2-(e.hydrology?channelTilesInPatch(p):i===0?1:0)||
+    if(!p||!['id','q','r','columns','rows','areaM2'].every(k=>p[k]===x[k])||p.landM2!==p.areaM2-(e.hydrology?channelTilesInPatch(p,world):i===0?1:0)||
       ![p.capacityL,p.waterL,p.soilNkg,p.fertility,p.farmM2,p.pastureM2,...biomassFields.map(k=>p[k])].every(finite)||p.capacityL<=0||p.waterL>p.capacityL+1e-8||p.fertility>1||p.farmM2+p.pastureM2>p.landM2||
       ![p.herbivores,p.predators,p.domestic].every(int)||!['herbivoreRecruitment','predatorRecruitment','domesticRecruitment'].every(k=>finite(p[k])&&p[k]<1))return false;
+    if(world.regionalSettlement&& (p.woodlandM2!==woodlandArea(world,p)||!finite(p.woodKg)||p.woodKg>p.woodlandM2*8+1e-8||!int(p.renewedWoodG)||!p.woodlandM2&&p.renewedWoodG!==0||p.farmM2+p.pastureM2>p.landM2-p.woodlandM2-builtArea(e,p)))return false;
     if(world.regionalGeography){
       const soil=sampledSoil(world,p);
       if(p.capacityL!==soil.capacity*p.landM2||p.fieldCapacityL!==soil.field*p.landM2||p.wiltL!==soil.wilt*p.landM2||p.drainRate!==soil.drain||p.fertility!==soil.fertility)return false;
@@ -130,7 +139,7 @@ export function projectEcology(world){
     if(isChannelCell(c))continue;
     const p=patchForCell(world,c);
     c.waterL=clamp(p.waterL/p.capacityL)*c.capacityL;
-    c.grassKgM2=clamp(p.grassKg/p.landM2,0,.35);
+    c.grassKgM2=c.geography.biome==='temperate-woodland'?0:clamp(p.grassKg/Math.max(1,p.landM2-(p.woodlandM2??0)),0,.35);
     c.organicKgM2=p.detritusKg/p.landM2;
   }
 }
@@ -181,7 +190,13 @@ export function updatePatchDay(e,p,weather,day,regenerative=false,wildRegrowth=1
   if(e.hydrology)routeLandSurplus(e,p,overflow,drain,leached);else{l.drainageL+=drain;l.leachedNkg+=leached;}
   const moisture=e.hydrology?availableMoisture(p):clamp(p.waterL/(p.capacityL*.45)),temperature=clamp((weather.temperatureC-2)/18);
   const f=moisture*temperature*weather.sunlight*(e.hydrology?.reaches?(.7+.3*p.fertility):1);
-  const freeArea=area-p.farmM2;
+  const freeArea=area-p.farmM2-(p.woodlandM2??0)-builtArea(e,p);
+  if(p.woodlandM2){
+    grow(e,p,'woodKg',p.woodlandM2*8,.0008,f);
+    const fallen=Math.floor(p.woodKg*.00006*1000);
+    p.woodKg-=fallen/1000;p.renewedWoodG+=fallen;e.technology.deposits[p.id].wood+=fallen;
+    const rot=Math.floor(e.technology.deposits[p.id].wood*.0005);e.technology.deposits[p.id].wood-=rot;p.detritusKg+=rot/1000;
+  }
   for(const [key,cap] of [['grassKg',.30*freeArea],['wildKg',.027*freeArea],['cropKg',.16*p.farmM2]]){
     // Once habitat is allocated elsewhere, excess vegetation dies into litter.
     p.detritusKg+=loss(p,key,Math.max(0,p[key]-cap)*.03);
@@ -255,14 +270,15 @@ export function advanceEnvironment(world){
     const protectedSeed=Math.min(f.seedReserveKg,f.bins*FARM_RULES.binCapacityKg),spoiled=protectedSeed*.0005+(f.seedReserveKg-protectedSeed)*.001;f.seedReserveKg-=spoiled;f.wildSeedKg=f.seedReserveKg+spoiled>0?f.wildSeedKg*f.seedReserveKg/(f.seedReserveKg+spoiled):0;p.detritusKg+=spoiled;f.seedSpoiledKg+=spoiled;e.ledger.spoiledKg+=spoiled;
   }
   let protectedRoom=e.farming?Math.max(0,e.farming.bins*FARM_RULES.binCapacityKg-e.farming.seedReserveKg):0;
-  for(const key of FOOD_KEYS){
+  for(const key of foodKeys(e)){
     const protectedKg=key==='seed'||key==='crop'?Math.min(protectedRoom,e.store[key]):0;protectedRoom-=protectedKg;
     const inPits=key==='root'&&e.farming?.pits?Math.min(e.store.root,e.farming.pits*C.pitCapacityKg):0;
     if(key==='root')recordPitTrial(world,inPits);
-    const spoiled=inPits*C.pitRootSpoilage+(e.store[key]-protectedKg-inPits)*(key==='meat'?.08:key==='root'?.012:.002)+protectedKg*.0005;
+    const spoiled=inPits*C.pitRootSpoilage+(e.store[key]-protectedKg-inPits)*(key==='meat'||key==='fish'?.08:key==='driedFish'||key==='driedMeat'?.006:key==='root'?.012:.002)+protectedKg*.0005;
     e.store[key]-=spoiled;e.patches[0].detritusKg+=spoiled;e.ledger.spoiledKg+=spoiled;
   }
   if(world.regionalLearning)wearFiberGoods(e);
+  if(e.settlement){e.settlement.driedTodayKg=0;wearStructures(e);}
   return weather;
 }
 /** Rot that has built up in the pit and in the open stash since the experimenter
@@ -281,8 +297,8 @@ function wearFiberGoods(e){
     f[wear]+=f[items]/life;
     while(f[wear]>=1&&f[items]>0){f[wear]--;f[items]--;f[total]++;litter.detritusKg+=fiber;}
   }
-  let excess=FOOD_KEYS.reduce((n,k)=>n+e.store[k],0)+f.seedReserveKg-storageCapacity(e);
-  for(const key of ['crop','root','seed','meat']){
+  let excess=foodKeys(e).reduce((n,k)=>n+e.store[k],0)+f.seedReserveKg-storageCapacity(e);
+  for(const key of [...['crop','root','seed','meat'],...(e.settlement?['fish','driedFish','driedMeat']:[])]){
     if(excess<=0)break;
     const lost=Math.min(excess,e.store[key]);e.store[key]-=lost;excess-=lost;litter.detritusKg+=lost;e.ledger.spoiledKg+=lost;
   }
@@ -316,7 +332,7 @@ export function regionalFoodReport(world){
   return {day:e.day,...(e.hydrology?{fishCount:sum(e.hydrology.reaches.map(r=>r.fish)),fishStandingEdibleDryKg:sum(e.hydrology.reaches.map(r=>r.fish))*FISH_EDIBLE_DRY_KG}:{}),standingEdibleKcal:sum(e.patches.map(energy)),
     knownObservedEdibleKcal:sum(e.knownPatches.map(id=>{const o=e.observed[id];return o.seedKg*FOOD_TYPES.seed.kcal+o.rootKg*FOOD_TYPES.root.kcal+o.herbivores*SMALL_ANIMAL_EDIBLE_DRY_KG*FOOD_TYPES.meat.kcal;})),
     knownActualEdibleKcal:sum(e.patches.filter(p=>known.has(p.id)).map(energy)),
-    storedKcal:sum(FOOD_KEYS.map(k=>e.store[k]*FOOD_TYPES[k].kcal)),
+    storedKcal:sum(foodKeys(e).map(k=>e.store[k]*FOOD_TYPES[k].kcal)),
     harvestedDryKg:e.ledger.harvestedKg,consumedDryKg:e.ledger.consumedKg,spoiledDryKg:e.ledger.spoiledKg,
     energyDemandKcal:e.metrics.energyDemandKcal,energyIntakeKcal:e.metrics.energyIntakeKcal,
     shortfallPersonDays:e.metrics.shortfallDays,proteinShortfallPersonDays:e.metrics.proteinShortfallDays,
