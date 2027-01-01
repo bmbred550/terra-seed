@@ -1,3 +1,4 @@
+import {exchangeQuote,matchExchange,noteExchange,rememberQuote,freshQuote,EXCHANGE_RULES} from './exchange.mjs';
 import {noteTribeLesson,noteTribeTrade} from './tribes.mjs';
 /** G3–G7. Autonomous, bounded craft decisions use observed local needs and
  * inventories; writers recheck real time, material, actor and site first. */
@@ -265,6 +266,20 @@ export function updateTechnology(w){
     const h=available.filter(h=>knows(w,h,g.kind)).sort((a,b)=>craftExperience(w,b,g.kind)-craftExperience(w,a,g.kind)||stable(a,b))[0];
     if(h&&repairTechnology(w,h,g))return;
   }
+  // One bounded batch of material may be prepared for an actual recently
+  // expressed request, if this camp also wants a material/food the other
+  // side offered. No production based on unseen inventories or global demand.
+  if(w.regionalExchange&&day(w)%EXCHANGE_RULES.prepareEveryDays===0){
+    const q=exchangeQuote(w,w.ecology,w.humans),e=w.ecology;
+    for(const n of Object.keys(e.exchange.quotes).map(Number).sort((a,b)=>a-b)){
+      const other=freshQuote(e,n,day(w));if(!other||!other.offers.some(o=>q.wants.includes(o.key)))continue;
+      const kind=MATERIAL_KEYS.find(k=>other.wants.includes('raw:'+k)&&t.stock[k]<EXCHANGE_RULES.rawReserveG+EXCHANGE_RULES.rawG&&!q.wants.includes('raw:'+k));
+      if(!kind)continue;
+      const grams=EXCHANGE_RULES.rawReserveG+EXCHANGE_RULES.rawG-t.stock[kind];
+      const h=available.find(h=>h.technology.lastActionDay!==day(w)&&ageYears(h,w.tick)>=18&&h.learning.study.plantHours>=30);
+      if(h&&collectFor(w,h,kind,grams))return;
+    }
+  }
   if(w.regionalInvention&&tryInvention(w,available,target))return;
   // Prioritise experiments whose prerequisites and parts exist, then replenish
   // missing stock. Known tools pass down through actual craft/teaching.
@@ -340,6 +355,40 @@ function transferRaw(from,to,k,grams){
   if(k==='stone'){from.technology.stoneOutG+=grams;to.technology.stoneInG+=grams;}
   else {from.ledger.departedKg+=grams/1000;to.ledger.arrivedKg+=grams/1000;}
 }
+function transferLot(from,to,lot){
+  const [type,k]=lot.key.split(':');
+  if(type==='raw')transferRaw(from,to,k,lot.grams);
+  else{
+    const kg=lot.grams/1000;
+    from.store[k]-=kg;to.store[k]+=kg;from.ledger.departedKg+=kg;to.ledger.arrivedKg+=kg;
+  }
+}
+function attemptResourceExchange(w,v,h,from,to,source,dest){
+  if(!w.regionalExchange||ageYears(v,w.tick)<18||ageYears(h,w.tick)<18)return false;
+  // Only at a real encounter after both camps' daily work. Each side
+  // evaluates its own finite surplus/need and presents a local quote.
+  const a=withValley(w,from,()=>exchangeQuote(w,source,w.humans));
+  const b=withValley(w,to,()=>exchangeQuote(w,dest,w.humans));
+  const deal=matchExchange(a,b),today=day(w);
+  // A paid discussion can refresh knowledge even without a matched bargain.
+  // Don't replace each old technology meeting with repeated failed quotes.
+  const old=source.exchange.quotes[to],oldOther=dest.exchange.quotes[from];
+  const refresh=(!old||today-old.day>=EXCHANGE_RULES.quoteDays)&&(!oldOther||today-oldOther.day>=EXCHANGE_RULES.quoteDays);
+  if(!deal&&(!refresh||!a.offers.length&&!b.offers.length))return false;
+  const hours=EXCHANGE_RULES.meetingHours;
+  if(!withValley(w,from,()=>canPay(w,v,hours))||!withValley(w,to,()=>canPay(w,h,hours))||refuses(w,v,h)||refuses(w,h,v))return false;
+  campPay(w,from,v,hours);campPay(w,to,h,hours);
+  rememberQuote(source,today,to,b);rememberQuote(dest,today,from,a);
+  v.technology.lastLessonDay=h.technology.lastLessonDay=today;
+  if(!deal)return true;
+  transferLot(source,dest,deal.give);transferLot(dest,source,deal.take);
+  v.technology.lastLessonDay=h.technology.lastLessonDay=day(w);
+  source.technology.tradeCount++;dest.technology.tradeCount++;
+  noteExchange(source,day(w),to,v.id,h.id,deal.give,deal.take);
+  noteExchange(dest,day(w),from,h.id,v.id,deal.take,deal.give);
+  noteTribeTrade(w,v,h);
+  return true;
+}
 export function resolveTechnologyVisits(w){
   const list=encounters.get(w)??[];encounters.delete(w);
   if(!w.regionalTechnology)return;
@@ -354,6 +403,7 @@ export function resolveTechnologyVisits(w){
       campPay(w,from,v,hours);campPay(w,to,h,hours);
       withValley(w,from,()=>finishLesson(w,h,v,id,hours,to));continue;
     }
+    if(attemptResourceExchange(w,v,h,from,to,source,dest))continue;
     // View the item in a real encounter. Offer a spare finished thing for
     // a real batch of raw material; both sides need what the other offers.
     const seen=dest.technology.goods.find(g=>!reserved(dest,g)&&!source.technology.goods.some(x=>x.kind===g.kind)&&(v.technology.methods[g.kind]?.learnedDay==null||v.technology.methods[g.kind]?.usedHours>0));

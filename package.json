@@ -1,6 +1,6 @@
 {
   "name": "terra-seed",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
   "description": "A deterministic, offline-first emergent civilization sandbox foundation.",
@@ -25,7 +25,8 @@
     "ecology:scale": "node scripts/ecology-scale.mjs",
     "check": "node --check src/main.mjs && node --check src/view/renderer.mjs && node --test",
     "technology:trials": "node scripts/technology-trials.mjs",
-    "tribe:trials": "node scripts/tribe-trials.mjs"
+    "tribe:trials": "node scripts/tribe-trials.mjs",
+    "region:trials": "node scripts/region-trials.mjs"
   },
   "engines": {
     "node": ">=20"

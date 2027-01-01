@@ -1,7 +1,7 @@
 /** G3–G8: finite material goods and personal craft evidence. All masses are
  * integer grams; ecology still owns organic dry mass and nitrogen in kg. */
 import {unit,soilSampleCoordinates} from './environment.mjs';
-import {geographyFor,landOffset} from './geography.mjs';
+import {geographyAt,landOffset} from './geography.mjs';
 import {powerIn} from './dmath.mjs';
 import {generateDesigns,newInventionPerson,newInventionCamp,validInventionPerson,validInventionCamp,principleEvidence,INVENTION_RULES} from './invention.mjs';
 
@@ -42,7 +42,7 @@ const counts=()=>({experiments:0,failures:0,productionFailures:0,discoveries:0,l
  * and scattered dry branches. No invented wood regrowth. */
 export function materialDeposit(world,p){
   const offset=landOffset(world);
-  const gravel=soilSampleCoordinates(world.seed,p,offset).filter(({q,r})=>geographyFor(world.seed,q+offset,r).geography.profileId==='gravel').length/25;
+  const gravel=soilSampleCoordinates(world.seed,p,offset).filter(({q,r})=>geographyAt(world,q,r).geography.profileId==='gravel').length/25;
   const variation=.5+unit(world.seed,p.q+offset,p.r,710);
   return {stone:Math.floor(p.landM2*gravel*35*variation),wood:Math.floor(p.landM2*(p.q===0?1.4:.15)*variation)};
 }

@@ -1,5 +1,9 @@
 # Current status
 
+## v0.11.0 — regional geography and exchanges
+
+[Regional geography and exchange](REGIONAL_GEOGRAPHY_EXCHANGE.md): schema 28 adds independent opt-in physical climate/soil diversity and actual local raw/food barter, dated paid quotes and bounded preparation work above tribes. Browser new-world default uses both. Older worlds remain unchanged. Next priorities: diagnose dry-region/food insecurity and transport/market constraints with multi-seed trials, expand physical subsistence and environmental opportunities before governance.
+
 ## v0.10.0 — Tribal evolution track H1–H10
 
 [Contract and tests](TRIBAL_EVOLUTION.md): schema 27 opts in to five independent actual founding valleys, stable affiliations distinct from clans/residence, paid observation/contact, directionally recorded real encounters, material lessons and exchange, informal local influence, voluntary splitting/integration and exact life-cycle accounting. Browser observer and local tribal advice added. Previous worlds preserve G9 rules. Next priorities: longer and broader regional trials, ecological/geographical diversity and calibrated food/land/yield constraints; then player-facing information boundaries and additional social/physical domains. Do not treat the prototype as a tested planetary simulation.

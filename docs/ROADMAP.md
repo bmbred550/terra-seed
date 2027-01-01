@@ -129,3 +129,7 @@ Done: the player as an assistant ([PHASE_I_ADVICE.md](PHASE_I_ADVICE.md)). Next:
 ## v0.10.0 — Tribal evolution H1–H10 minimum slice
 
 [Tribal evolution](TRIBAL_EVOLUTION.md) implements independent founding populations, stable membership and lineage, shared existing survival systems, paid travel and contact, personal directed opinions, real technology exchange, informal influence, voluntary fragmentation/integration and extinction, and a diagnostic local advice interface. H1–H10 here refer to the owner-approved **tribal track**, not the previous Phase H psychology and culture. Next gates: many-seed, long-horizon viability, wider actual geography, measured scalability and discovered-only player information. Formal governance, warfare and political borders remain separate unapproved designs.
+
+## v0.11.0 — geography and resource exchange
+
+[Implementation and evidence](REGIONAL_GEOGRAPHY_EXCHANGE.md). Five flat lowland climates/soils, local deterministic weather and exact conserved direct food/raw and raw/raw exchange, paid quotes, bounded preparation and known-route decisions. Prior tribal mode stays available. Next gates are multiple seeds/horizons across different profiles, physical productive options in harsh locations, actual transport/storage and cost of exchange, broader ecology/terrain, and scaling. Do not introduce full markets, war, state governance or political territorial claims without their own contracts and owner approval.

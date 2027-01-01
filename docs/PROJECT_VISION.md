@@ -1,6 +1,6 @@
 # Terra Seed — project vision, delivery plan and agent handover
 
-**Current release:** 2027-01-01, v0.9.0 / schema v26 / [main](https://github.com/bmbred550/terra-seed/tree/main). This is a strategic overview and entry point for developers, not a second competing implementation roadmap. [ROADMAP.md](ROADMAP.md) owns the detailed delivery history and next scoped milestones; [PROJECT_STATUS.md](PROJECT_STATUS.md) owns release evidence. Update the baseline, status and next priorities in this document when a milestone changes. Detailed contracts and owner decisions take precedence over this summary. Proposed future scopes and numerical targets require review; this document does not authorize implementing them all.
+**Current release:** 2027-01-01, v0.11.0 / schema v28 / [main](https://github.com/bmbred550/terra-seed/tree/main). This is a strategic overview and entry point for developers, not a second competing implementation roadmap. [ROADMAP.md](ROADMAP.md) owns the detailed delivery history and next scoped milestones; [PROJECT_STATUS.md](PROJECT_STATUS.md) owns release evidence. Update the baseline, status and next priorities in this document when a milestone changes. Detailed contracts and owner decisions take precedence over this summary. Proposed future scopes and numerical targets require review; this document does not authorize implementing them all.
 
 ## 1. Vision
 
@@ -105,3 +105,7 @@ For future agents: the owner wants the foundation correct before adding breadth.
 ## v0.10.0: autonomous tribes before final player identity
 
 Owner authorized the tribal H1–H10 track (distinct from earlier minds/culture H). [Tribal evolution](TRIBAL_EVOLUTION.md) implements five founder communities, local paid discovery and interactions, political identity separate from cultural origin/kin/residence, informal influence, real material exchange, voluntary settlement splits/integration, observer and optional local advice. Existing survival and invention remain authoritative. Initial numbers are test parameters, not a population target. Continue with broader geography, longer multi-seed evidence, group resource/knowledge opportunities and measured performance; keep the final player/leader role, institutions and war separate until the owner decides.
+
+## v0.11.0: physical divergence and local exchange
+
+[Regional geography and exchange](REGIONAL_GEOGRAPHY_EXCHANGE.md) introduces five physical temperate lowland profiles with local weather, common substrate lookup and conserved stock transactions. Independent regional flags allow matched experimental controls, and all old saves retain their rules. Contacts can buy or barter tiny raw/food lots with actual need, local reserve, voluntary willingness and time gates; successful or attempted exchanges create dated local evidence, not an omniscient market. Continue by diagnosing adverse-region viability and actual trade costs, then broaden physical subsistence, shelter, water/transport and material opportunities. Do not use fixed tribes, geography bonuses or extra resources to guarantee victory.

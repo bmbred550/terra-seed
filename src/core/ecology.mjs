@@ -1,3 +1,4 @@
+import {initialExchange,validExchange} from './exchange.mjs';
 import {initialTechnology,technologyDryKg,validTechnology} from './technology-state.mjs';
 import {initialYieldEvidence,validYieldEvidence} from './food-forecast.mjs';
 /** Regional ecology E1–E3/E5–E6. Patch stocks are authoritative; local cells
@@ -10,7 +11,7 @@ import {patchImpression,OBSERVATION_RULES} from './observation.mjs';
 import {territoryPatches} from './territory.mjs';
 import {geographyFor} from './geography.mjs';
 import {coordinate,tileCenter} from './grid.mjs';
-import {sampledSoil,refinedWeather,availableMoisture} from './environment.mjs';
+import {sampledSoil,regionalWeather,availableMoisture} from './environment.mjs';
 import {initialHydrology,hydrologyTotals,validHydrology,channelTilesInPatch,isChannelCell,routeLandSurplus,beginRiverDay,advanceRiver,FISH_EDIBLE_DRY_KG} from './hydrology.mjs';
 
 export const N_PER_KG=.02;
@@ -79,6 +80,7 @@ export function initialEcology(world,{refined=false}={}){
   patches[Math.min(11,patches.length-1)].predators=1;
   if(world.regionalAgriculture)e.farming=initialFarming(world.regionalEcologyRefinement,world.regionalLearning);
   if(world.regionalTechnology)e.technology=initialTechnology(world,e);
+  if(world.regionalExchange)e.exchange=initialExchange();
   e.ledger.initial=ecologyTotals(e);
   return e;
 }
@@ -102,6 +104,10 @@ export function validEcology(world){
     if(!p||!['id','q','r','columns','rows','areaM2'].every(k=>p[k]===x[k])||p.landM2!==p.areaM2-(e.hydrology?channelTilesInPatch(p):i===0?1:0)||
       ![p.capacityL,p.waterL,p.soilNkg,p.fertility,p.farmM2,p.pastureM2,...biomassFields.map(k=>p[k])].every(finite)||p.capacityL<=0||p.waterL>p.capacityL+1e-8||p.fertility>1||p.farmM2+p.pastureM2>p.landM2||
       ![p.herbivores,p.predators,p.domestic].every(int)||!['herbivoreRecruitment','predatorRecruitment','domesticRecruitment'].every(k=>finite(p[k])&&p[k]<1))return false;
+    if(world.regionalGeography){
+      const soil=sampledSoil(world,p);
+      if(p.capacityL!==soil.capacity*p.landM2||p.fieldCapacityL!==soil.field*p.landM2||p.wiltL!==soil.wilt*p.landM2||p.drainRate!==soil.drain||p.fertility!==soil.fertility)return false;
+    }
     if(e.hydrology&&(![p.fieldCapacityL,p.wiltL,p.drainRate].every(finite)||!(p.wiltL<p.fieldCapacityL&&p.fieldCapacityL<p.capacityL&&p.drainRate>0&&p.drainRate<=1)))return false;
   }
   if(!e.observed||!e.knownPatches.every(id=>e.observed[id]&&finite(e.observed[id].seedKg)&&finite(e.observed[id].rootKg)&&int(e.observed[id].herbivores)&&(world.regionalLearning?e.observed[id].wildKg===null||finite(e.observed[id].wildKg):e.observed[id].wildKg===undefined)&&(!e.hydrology||int(e.observed[id].day)&&e.observed[id].day<=e.day)))return false;
@@ -112,7 +118,7 @@ export function validEcology(world){
   if(!e.ledger.initial||!['dryKg','waterL','nitrogenKg'].every(k=>finite(e.ledger.initial[k]))||!keys.every(k=>finite(e.ledger[k]))||
      !['energyDemandKcal','energyIntakeKcal','shortfallDays','proteinShortfallDays','fatShortfallDays','waterShortfallDays','personDays','harvestKg','travelHours','labourHours'].every(k=>finite(e.metrics[k]))||(world.regionalLearning?!int(e.metrics.reserveHunted):e.metrics.reserveHunted!==undefined))return false;
   if(e.day===0?e.lastDay!==null:(!e.lastDay||!['energyDemandKcal','energyIntakeKcal','shortfalls'].every(k=>finite(e.lastDay[k]))))return false;
-  if((world.regionalYield?!int(e.metrics.yieldSurveyVisits):e.metrics.yieldSurveyVisits!==undefined)||!validYieldEvidence(world)||!validFarming(world)||!validTechnology(world))return false;
+  if((world.regionalYield?!int(e.metrics.yieldSurveyVisits):e.metrics.yieldSurveyVisits!==undefined)||!validYieldEvidence(world)||!validFarming(world)||!validTechnology(world)||!validExchange(world))return false;
   // Daily rounding adds up in long worlds (about 0.02 L of 224 million L after 44
   // years), so the allowance grows with age once a world is past 20 years.
   const balance=ecologyBalance(e),tot=ecologyTotals(e),age=Math.max(1,e.day/7300);
@@ -226,7 +232,7 @@ export function updateAquaticDay(e,weather,hasFlow){
 }
 export function advanceEnvironment(world){
   const e=world.ecology;e.day++;
-  const weather=e.hydrology?refinedWeather(world.seed,e.day,world.climate):weatherFor(e.day,world.climate);
+  const weather=e.hydrology?regionalWeather(world,e.day):weatherFor(e.day,world.climate);
   if(e.hydrology)beginRiverDay(e.hydrology);
   // During a tending test, fresh growth leaves signs on both grounds and they fade.
   // Nobody knows these amounts: a paid look later turns them into an estimate.
