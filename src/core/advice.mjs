@@ -83,15 +83,16 @@ function answer(world,h,ask,n,answered,from=null){
 }
 /** Say something. `world` is the camp being spoken to. Refusing the request itself
  * changes nothing; once said, it is said, whatever people answer. */
-export function suggest(world,{id=null,topic,side=null,about=null,method=null}){
+export function suggest(world,{id=null,topic,side=null,about=null,method=null,tribeId=null}){
   const no=reason=>({ok:false,reason}),t=TOPICS[topic];
   if(!on(world))return no('This world has no assistant.');
   if(!Object.hasOwn(TOPICS,topic??'')||side!==null&&side!==1&&side!==-1)return no('Unknown suggestion.');
+  if(tribeId!==null&&(!world.regionalTribes||id!==null||!world.tribes.groups.some(g=>g.id===tribeId&&g.endedDay===null)))return no('Unknown tribal audience.');
   const person=id===null?null:world.humans.find(h=>h.id===id);
   if(id!==null&&!isAlive(person))return no('Unknown or deceased person.');
   if(person&&!grown(world,person))return no('Too young to be asked.');
   if(!person&&!t.camp)return no('This can only be said to one person.');
-  const adults=person?[person]:world.humans.filter(h=>grown(world,h));if(!adults.length)return no('No adult lives here.');
+  const adults=person?[person]:world.humans.filter(h=>grown(world,h)&&(tribeId===null||h.tribeId===tribeId));if(!adults.length)return no('No adult lives here.');
   const ask={topic};
   if(topic==='scout'||topic==='move'){
     if(side===null)return no('Choose a direction.');ask.to=world.valleys.here+side;
@@ -104,7 +105,7 @@ export function suggest(world,{id=null,topic,side=null,about=null,method=null}){
     if(!world.humans.some(h=>h!==person&&isAlive(h)&&knowsMethod(world,h,method)))return no('Nobody here knows that, and you cannot teach it yourself.');ask.method=method;
   }
   if(voiceLeft(world)<=0)return no('People have heard enough from you for now. Wait some days.');
-  const w=world.advice,n=w.next++,row={n,day:day(world),valley:world.valleys.here,id,topic,to:ask.to??null,about:ask.id??null,method:ask.method??null,yes:0,no:0,cannot:0},answered=new Map(),answers=[];
+  const w=world.advice,n=w.next++,row={n,day:day(world),valley:world.valleys.here,id,...(world.regionalTribes?{tribeId}:{}),topic,to:ask.to??null,about:ask.id??null,method:ask.method??null,yes:0,no:0,cannot:0},answered=new Map(),answers=[];
   w.said=[...w.said.filter(d=>d>day(world)-A.voiceDays),day(world)];
   // Those who trust the assistant most speak first; the rest hear them.
   for(const h of [...adults].sort((a,b)=>b.advice.trust-a.advice.trust||num(a.id)-num(b.id))){
@@ -174,5 +175,5 @@ export function validAdviceWorld(world){
   const w=world.advice;if(!on(world))return w===null;
   const today=day(world),when=d=>count(d)&&d<=today;
   return keys(w,4)&&count(w.next)&&w.next>0&&Array.isArray(w.said)&&w.said.length<=A.voice&&w.said.every(when)&&keys(w.counts,6)&&Object.keys(initialAdviceWorld().counts).every(k=>count(w.counts[k]))&&
-    Array.isArray(w.log)&&w.log.length<=A.logLimit&&w.log.every(r=>keys(r,11)&&count(r.n)&&r.n<w.next&&when(r.day)&&Number.isSafeInteger(r.valley)&&person(r.id)&&Object.hasOwn(TOPICS,r.topic)&&place(r.to)&&person(r.about)&&(r.method===null||methodsIn(world).includes(r.method))&&['yes','no','cannot'].every(k=>count(r[k])));
+    Array.isArray(w.log)&&w.log.length<=A.logLimit&&w.log.every(r=>keys(r,world.regionalTribes?12:11)&&(!world.regionalTribes||r.tribeId===null||r.id===null&&world.tribes.groups.some(g=>g.id===r.tribeId))&&count(r.n)&&r.n<w.next&&when(r.day)&&Number.isSafeInteger(r.valley)&&person(r.id)&&Object.hasOwn(TOPICS,r.topic)&&place(r.to)&&person(r.about)&&(r.method===null||methodsIn(world).includes(r.method))&&['yes','no','cannot'].every(k=>count(r[k])));
 }

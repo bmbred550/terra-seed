@@ -1,3 +1,4 @@
+import {noteTribeEncounter} from './tribes.mjs';
 /** Phase H: what people feel, how content they are, and what they make of the
  * people they know. Three separate things, as docs/PSYCHOLOGY_RELATIONSHIPS.md asks:
  * emotions answer events and fade in days or weeks; satisfaction compares life now
@@ -174,7 +175,7 @@ export function meet(world,a,b){
   const hungry=a.subsistence.deficitDays+b.subsistence.deficitDays>0?.02:0,chance=(.003+.04*grudge+.02*(a.mind.emotions.anger+b.mind.emotions.anger)+hungry)*(1-.5*close);
   const quarrel=!small&&unit(world.seed,num(a.id),num(b.id),100000+day(world))<chance;
   if(quarrel)world.minds.quarrels++;
-  const unfair=[company(world,a,b,quarrel),company(world,b,a,quarrel)];if(!quarrel)talk(world,a,b);return unfair;
+  const unfair=[company(world,a,b,quarrel),company(world,b,a,quarrel)];if(!quarrel)talk(world,a,b);noteTribeEncounter(world,a,b,quarrel);return unfair;
 }
 /** Company someone looks for: people here they care about, not those they avoid. */
 function favourite(world,h,present){

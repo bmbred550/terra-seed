@@ -1,5 +1,9 @@
 # Current status
 
+## v0.10.0 — Tribal evolution track H1–H10
+
+[Contract and tests](TRIBAL_EVOLUTION.md): schema 27 opts in to five independent actual founding valleys, stable affiliations distinct from clans/residence, paid observation/contact, directionally recorded real encounters, material lessons and exchange, informal local influence, voluntary splitting/integration and exact life-cycle accounting. Browser observer and local tribal advice added. Previous worlds preserve G9 rules. Next priorities: longer and broader regional trials, ecological/geographical diversity and calibrated food/land/yield constraints; then player-facing information boundaries and additional social/physical domains. Do not treat the prototype as a tested planetary simulation.
+
 ## v0.9.0 — G9 composition-driven invention
 
 Schema 26, explicit `regionalInvention` above material technology. Two existing work problems, three evidence-driven principles, property-constrained head/handle/joint combinations, paid prototypes, real field-use history, bounded demand-sensitive adoption and existing transmission/retention. Older saves stay on their original rules. See [G9 contract and acceptance evidence](PHASE_G9_INVENTION.md). Fire, shelter, pottery, fishing and renewable woodland remain future work.

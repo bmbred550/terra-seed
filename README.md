@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.9.0 — composition-driven invention and material technology.**
+**Version 0.10.0 — independent tribal communities, contact and evolution.**
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
@@ -96,7 +96,7 @@ Select **Phase E (v0.4.5 rules)** for the earlier no-grant subsistence control. 
 
 The historical **Phase G1 (v0.4.6 rules)** scenario remains selectable without starting method grants. Inspect learning progress, method provenance and distinct proficiency on the human, and field/bin state at the home patch. Cultivation requires genuine planted/observed/harvested evidence; woven storage requires real material construction; transfer requires paid co-present teaching. Phase E and historical method-grant farm cases remain selectable. Run `npm run knowledge:trials` and `npm run ecology:scale -- --knowledge`. [G1 contract and observed results](docs/PHASE_G1_KNOWLEDGE.md). No general beliefs, full tool economy or multigenerational viability claim.
 
-## Phase G9 composition-driven invention (current)
+## Phase G9 composition-driven invention (historical)
 
 New normal worlds compose designs from stone/wood heads, handle lengths and fibre joints, when individuals have practiced relevant material principles, actually worked on a problem, and can pay the physical prototype and its parts. Real productive field use is recorded separately from manufacture knowledge. No automatic unlock or stock target for every theoretical combination. Inspect **Technology history** or a person's practiced capabilities. The earlier **Material technology (v0.8.0 rules)** scenario remains selectable; older saves preserve their own rules. Start `npm run technology:trials -- 2 60 invention normal 9`; see [G9 contract and evidence](docs/PHASE_G9_INVENTION.md). Fire, shelter, pottery, fishing and woodland ecology are future scope.
 
@@ -135,3 +135,8 @@ Schema v15 opts into individual food expectations, voluntary birth spacing, shar
 ## Ecology sustainability refinement v0.4.7
 
 New worlds default to **Emergent community · refined ecology** without a method grant; choose **Refined ecology (fixed population)** for controls. Mixed paid excursions, voluntary seed-bank retention, finite root-supported regrowth, nutrient-aware allocation and harvest-based planning improve real access without faster skill or crop growth. All three 10-year growing trials reach ten people without modeled shortfalls; one constant-population control sustains three founders for 30 years, but all three growing extensions eventually fail. See [sustainability contract and evidence](docs/ECOLOGY_SUSTAINABILITY_REFINEMENT.md). Run `npm run ecology:sustainability-trials`. v13 saves preserve the older rules.
+
+
+## Tribal evolution H1–H10 (v0.10.0)
+
+New normal browser scenario starts five independent tribes (20 adults each) in separate actual valleys. Inspect **Tribes · world observer** to see identities, membership, origins, informal local influence, observed contact and completed intertribal exchange. The old **Emergent invention · nine founders** scenario remains available. The world develops autonomously; optional advice can address a present tribe and each adult may decline. Migration, split, voluntary integration and extinction preserve people and ledgers. Core callers explicitly opt into schema 27 with `regionalTribes:true` above G9/culture. Run `npm run tribe:trials -- 1 10 5 20`; see [tribal evolution contract and validation](docs/TRIBAL_EVOLUTION.md). This is a regional experimental foundation, not a calibrated planetary world or a final player-leadership model.

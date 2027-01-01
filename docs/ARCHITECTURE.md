@@ -163,3 +163,8 @@ See [PHASE_G3_G8_TECHNOLOGY.md](PHASE_G3_G8_TECHNOLOGY.md). A camp owns finite d
 ## G9: evidence-constrained composition (schema 26)
 
 [PHASE_G9_INVENTION.md](PHASE_G9_INVENTION.md). `invention.mjs` is a pure property-constrained design grammar, not a writer. Stable candidate IDs and immutable recipes compose existing material primitives; valid alternatives never grant knowledge. `technology.mjs` remains the single physical craft writer, pays parts and work through earlier transactions, and uses actual productive work, individual craft/use evidence and local field history for proposal/retention. Personal work/attempt counters and camp work/effort/field-use counters are bounded in shape. No runtime AI, no player-visible future-design checklist, no effect outside implemented actual applications. Preserve prior schema/mode behavior.
+
+
+## Tribal identities and regional interactions (schema 27)
+
+See [TRIBAL_EVOLUTION.md](TRIBAL_EVOLUTION.md). Tribal affiliation, founding-group origin, physical valley and existing clan/kin accounting are distinct. `tribes.mjs` owns a compact political lineage ledger, observed directional encounter summaries and willingness-only social coordination. `withValley()` is still the exclusive authority for local ecosystem integration. No simulation actor reads the global tribe observer report or historical aggregate opinion. A founding, birth, death, committed voluntary split or affiliation choice must reconcile the per-tribe and global population ledgers; current knowledge, goods and beliefs remain person- or camp-local. Old schema-26 saves migrate with the mode off. Preserve the actual time, stock and independent-consent gates for migration, instruction, exchange and advice.

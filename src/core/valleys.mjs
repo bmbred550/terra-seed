@@ -1,3 +1,4 @@
+import {noteTribeMove,coordinationMargin,curiousToVisit,considerAffiliations,TRIBE_RULES} from './tribes.mjs';
 /** More than one camp (v0.4.12). Each camp has a valley of its own: 1 km² of land,
  * a stream, stores, a field, tests under way and what is remembered there. Valleys
  * lie side by side, numbered from the founding one (0) to either side. Everything
@@ -96,6 +97,12 @@ function reach(world,n,scout){
   }finally{s.here=kept.here;Object.assign(world,{ecology:kept.ecology,knowledge:kept.knowledge,cells:kept.cells,climate:kept.climate,humans:kept.humans});}
   s.list.push(v);s.list.sort((a,b)=>a.n-b.n);return v;
 }
+/** A founding population occupies its own actual ground from day zero.
+ * No route or other camp memory is created for any resident. */
+export function foundValley(world,n,founder){
+  if(world.tick!==0||!world.regionalTribes||!Number.isSafeInteger(n)||n===0||valleyRecord(world,n))throw new RangeError('Invalid founding valley');
+  const v=reach(world,n,founder);v.foundedDay=0;return v;
+}
 // Everybody, also while one valley is the world here.
 const livingAt=(world,n)=>(world.valleys.entered?.humans??world.humans).filter(h=>h.valley===n&&isAlive(h));
 
@@ -131,7 +138,8 @@ export function visitValley(world,h,n,{social=false,seekId=null}={}){
     const sorted=[...present].sort(byId),offset=sorted.length?(Math.floor(day/R.partnerEveryDays)+Number(h.id.split(':')[1]))%sorted.length:0;
     met=[...sorted.slice(offset),...sorted.slice(0,offset)].sort((a,b)=>Number(b.id===seekId)-Number(a.id===seekId)).slice(0,3);
   }
-  if(world.regionalPsychology){
+  if(world.regionalTribes&&!social)met=[]; // paid distant sighting, not a conversation
+  if(world.regionalPsychology&&(!world.regionalTribes||met.length)){
     exchangeNews(world,here,n,s.entered?.humans??world.humans);
     const conversations=world.regionalContact?met:[...met].sort((a,b)=>close(b)-close(a)||byId(a,b)).slice(0,3);
     for(const o of conversations){const q=world.minds.quarrels;meet(world,h,o);const quarrel=world.minds.quarrels>q;visited(world,h,o,quarrel,liking(world,h,o)>0);visited(world,o,h,quarrel,liking(world,o,h)>0);}
@@ -236,6 +244,20 @@ export function considerTechnologyContacts(world){
   for(const h of people)for(const n of dest)if(hasTime(world,h,Math.abs(here-n))&&visitValley(world,h,n,{social:true}))return;
 }
 
+/** An earned social visit can also be motivated by curiosity and existing
+ * contacts, not just a search for a partner. One candidate trip per camp slot. */
+export function considerTribalContacts(world){
+  if(!world.regionalTribes||world.sensitivity?.valleys===false)return;
+  const s=world.valleys,here=s.here,day=world.ecology.day;
+  if(day%TRIBE_RULES.contactEveryDays!==Math.abs(here*17)%TRIBE_RULES.contactEveryDays)return;
+  const news=s.news[here]??{},going=leaving(world);
+  const candidates=[here-1,here+1,here-2,here+2].filter(n=>routeKnown(world,here,n)&&(!news[n]||day-news[n].day>=TRIBE_RULES.contactEveryDays&&(news[n].people>0||day-news[n].day>=R.staleDays)));
+  candidates.sort((a,b)=>(news[a]?.day??-1)-(news[b]?.day??-1)||Math.abs(a-here)-Math.abs(b-here)||a-b);
+  const adults=world.humans.filter(h=>canGo(world,h)&&fedForVisit(world,h)&&!going.has(h.id)&&h.subsistence.travelHours<1).sort(byId);
+  for(const n of candidates)for(const h of adults)if(hasTime(world,h,Math.abs(n-here))&&curiousToVisit(world,h,n)&&visitValley(world,h,n,{social:true}))return;
+}
+export function updateTribalAffiliations(world){considerAffiliations(world,household);}
+
 const couldPair=(world,a,b)=>{
   const ok=h=>{const y=age(world,h);return y>=18&&h.demography.wantsChild&&y<=(h.demography.role==='gestational'?45:65);};
   return a!==b&&ok(a)&&ok(b)&&a.demography.role!==b.demography.role&&!kin(a,b)&&(!world.regionalPsychology||inclination(world,a,b)>0&&inclination(world,b,a)>0);
@@ -270,7 +292,7 @@ function chooseToMove(world,doubters,only=null){
     const unit=household(world,h),grown=unit.filter(x=>age(world,x)>=18);
     if(unit.some(x=>going.has(x.id)||party.has(x))||!grown.every(x=>willing.has(x)))continue;
     const share=there/(news[n].people+party.size+unit.length),now=plantsHere/Math.max(1,living-party.size);
-    if(!grown.every(x=>share>now*(1+Math.max(moveFloor(world,x,n),adviceMargin(world,x,n)+R.baseMargin+R.cautionMargin*x.outlook.caution+pullToStay(world,x,(id,t)=>t.at===n||going.has(id)||[...party,...unit].some(p=>p.id===id),news[n].people>0)))))continue;
+    if(!grown.every(x=>share>now*(1+Math.max(moveFloor(world,x,n),adviceMargin(world,x,n)+coordinationMargin(world,x,party)+R.baseMargin+R.cautionMargin*x.outlook.caution+pullToStay(world,x,(id,t)=>t.at===n||going.has(id)||[...party,...unit].some(p=>p.id===id),news[n].people>0)))))continue;
     for(const x of unit)party.add(x);adults+=grown.length;
   }
   if(adults>=(news[n].people>0?1:R.minPioneers))s.moving.push({from:here,to:n,ids:[...party].sort(byId).map(h=>h.id)});
@@ -307,7 +329,7 @@ export function setOut(world,emit){
     // and household are revalidated in their source valley.
     const distance=Math.abs(m.to-m.from);
     if(world.regionalContact&&(!routeKnown(world,m.from,m.to)||distance>1&&(!fresh(s.news[m.from]?.[m.to],world.ecology.day)||!livingAt(world,m.to).length)))continue;
-    const ids=new Set(m.ids),left=residents(world,m.from).filter(isAlive),there=residents(world,m.to);
+    const ids=new Set(m.ids),left=residents(world,m.from).filter(isAlive),there=residents(world,m.to),wasEmpty=!there.some(isAlive);
     const ready=withValley(world,m.from,()=>{
       if(!adults.every(h=>canGo(world,h)&&physicalWorkCapacity(world,h)>=distance*tripHours/2))return false;
       const required=new Set(adults.flatMap(h=>household(world,h).map(x=>x.id)));
@@ -316,15 +338,15 @@ export function setOut(world,emit){
     if(!ready)continue;
     const places=placesFor(world,there,party.length);if(!places)continue;
     withValley(world,m.from,()=>{for(const h of party){abandonKnowledgeTrial(world,h);const f=h.learning.field;h.learning.field=f.sownDay===null||f.sownDay===world.ecology.farming.sownDay?{...f,sownDay:null,close:false,seen:null}:fieldMemory(world,h);}});
-    if(!there.some(isAlive))forgetPlace(world,m.to,adults[0]);
+    if(wasEmpty)forgetPlace(world,m.to,adults[0]);
     const stock=Object.values(from.store).reduce((a,b)=>a+b,0),take=Math.min(R.carryKg*adults.length,stock*party.length/left.length,storeRoom(to));
     if(stock>0&&take>0){for(const k of Object.keys(from.store)){const kg=from.store[k]*take/stock;from.store[k]=Math.max(0,from.store[k]-kg);to.store[k]+=kg;from.ledger.departedKg+=kg;to.ledger.arrivedKg+=kg;}}
     party.forEach((h,i)=>{
       if(world.regionalBalance)journeys.set(h.id,distance*tripHours/2);
-      h.valley=m.to;h.position={...places[i]};h.target=null;h.subsistence.lastPatchId=null;
+      h.valley=m.to;if(world.regionalTribes)h.tribeResidenceDay=world.ecology.day;h.position={...places[i]};h.target=null;h.subsistence.lastPatchId=null;
       h.outlook.land={elapsed:0,visits:0,sum:0,last:null,trend:null};h.outlook.crop={today:0,now:0,last:0,previous:0}; // the old field stays behind
     });
-    noteMove(world,party,m.from,m.to);
+    noteMove(world,party,m.from,m.to);noteTribeMove(world,party,m.to,wasEmpty);
     const day=world.ecology.day,v=valleyRecord(world,m.to),plants=n=>withValley(world,n,()=>rememberedPlants(world));
     const founded=v&&v.foundedDay===null;if(founded)v.foundedDay=day;
     if(distance>1){
