@@ -1,6 +1,6 @@
 import {policyFor} from './core/governance.mjs';
 import {needsAid} from './core/exchange.mjs';
-import {seasonalOutlook,strategyReport,playerAffiliation,STRATEGIC_POLICIES,recommendStrategy} from './core/strategy.mjs';
+import {seasonalOutlook,strategyReport,playerAffiliation,STRATEGIC_POLICIES,recommendStrategy,MILESTONES} from './core/strategy.mjs';
 import {settlementReport} from './core/settlement.mjs';
 import {exchangeReport} from './core/exchange.mjs';
 import {tribeReport,localInfluence} from './core/tribes.mjs';
@@ -349,11 +349,22 @@ function updateGovernancePanel(){
   if(!whole.strategy)return;
   const r=strategyReport(whole),leaderId=localInfluence(state,state.humans).find(x=>x.tribeId===tribe)?.id,leader=state.humans.find(h=>h.id===leaderId),f=here?seasonalOutlook(state,state.humans.filter(isAlive),leader?[leader]:[]):null,percent=x=>Math.round(x*100)+'%';
   $('seasonal-outlook').textContent=f?'Local store: '+f.reserveDays.toFixed(1)+' days · planning target '+f.targetDays+' days · '+(f.provisional?'seasonal evidence incomplete':'estimated lean-season yield risk '+percent(f.nextRisk))+' · suggested policy: '+POLICY_NAMES[recommendStrategy(state,leader)]:'Your community does not live in this camp.';
+  const institution=$('institutions-details');institution.hidden=!whole.regionalInstitutions||!here;
+  if(!institution.hidden){
+    const i=state.ecology.institution,mandate=i.mandate??i.lastMandate,active=Object.values(i.pacts).filter(p=>p.endedDay===null&&state.ecology.day-p.lastTradeDay<=90).length,goods=state.ecology.technology.goods.filter(g=>g.kind==='carved-water-vessel').length;
+    $('mandate-report').textContent=mandate?(i.mandate?'Current':'Previous')+' mandate: '+Object.entries(mandate.actions).map(([k,v])=>k+' '+v).join(' · '):'No mandate outcomes recorded.';
+    $('compact-report').textContent=active+' active exchange compacts · '+i.fulfilled+' fulfilled follow-up transactions · '+i.visits+' paid follow-up visits · '+i.cancelled+' cancelled compacts · '+goods+' usable water vessels.'+Object.entries(i.outreach).filter(([,x])=>x).map(([k,x])=>' Last '+k+' visit to '+valleyName(x.to)+': '+x.result.replaceAll('-',' ')+'.').join('');
+    $('compact-list').replaceChildren(...Object.entries(i.pacts).map(([n,p])=>el('li','muted',valleyName(Number(n))+' · '+tribeName(p.partnerTribe)+' · '+(p.endedDay!==null?'declined on day '+p.endedDay:state.ecology.day-p.lastTradeDay>90?'expired':'active')+' · '+p.fulfilled+' follow-up exchanges · last exchange day '+p.lastTradeDay)));
+    const g=r.milestone,x=g.current,choice=$('milestone-choice');choice.value=g.kind;choice.disabled=whole.strategy.window.days!==0;
+    const activity=g.kind==='security'?'signed food actions '+x.food+'/7; annual reserve coverage ≥50%':g.kind==='diplomacy'?'cross-tribal exchanges '+x.exchanges+'/2; compact fulfilments '+x.fulfilled+'/1':'goods manufactured '+x.crafts+'/2; productive tool hours '+x.serviceHours.toFixed(1)+'/4';
+    $('milestone-report').textContent=MILESTONES[g.kind]+': '+(g.completedDay!==null?'achieved on day '+g.completedDay:g.streak+'/3 qualified years')+' · '+activity+' · annual food ≥95%, protein/fat ≥85%, water ≥98%, fairness ≥50%, two adults.'+(g.last?' Previous year: '+(g.last.qualified?'qualified':'not qualified')+'.':'');
+  }
   const q=r.lastYear??r.current;
   $('strategy-progress').textContent=r.ended?'Your current community has ended.':r.victoryDay!==null?'Founding community objective achieved on day '+r.victoryDay+'.':'Secure years in a row '+r.years+'/'+r.yearsNeeded+' · residents '+r.people+' ('+r.children+' children) · learned methods '+r.methods+'/2 · intertribal deals '+r.deals+'/1 · agreed plans carried out: '+(r.collectiveGoal?'enough':'not yet (storing food '+Math.min(r.enacted.food,7)+'/7, and one of: trade visits '+Math.min(r.enacted.outreach,2)+'/2, sharing in hard times '+Math.min(r.enacted.allocation,3)+'/3, a move '+Math.min(r.enacted.migration,1)+'/1)');
   $('strategy-health').textContent=(r.lastYear?'Last full year':'Current incomplete year')+': food '+percent(q.food)+' · protein & fat '+percent(q.macro)+' · water '+percent(q.water)+' · fairness '+percent(q.fairness)+' · three-day reserve '+percent(q.reserve);
   $('strategy-successors').replaceChildren(...r.options.map(id=>{const b=el('button','','Continue as '+tribeName(id));b.onclick=()=>{if(confirm('Continue with this community? Your current objective streak resets.')){const result=dispatch(whole,{type:'governance.follow',tribe:id});status(result.ok?'Community continuity selected.':result.reason);updateUI();}};return b;}));
 }
+$('milestone-choice').addEventListener('change',e=>{const result=dispatch(whole,{type:'governance.milestone',valley:shown,kind:e.target.value});status(result.ok?'Milestone selected.':result.reason);updateUI();});
 for(const policy of ['reserve','preserve','immediate',...STRATEGIC_POLICIES,'seek-aid'])$('policy-'+policy).addEventListener('click',()=>{
   const r=dispatch(whole,{type:'governance.propose',valley:shown,policy});status(r.ok?'Proposal queued for local consideration.':r.reason);updateUI();
 });

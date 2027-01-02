@@ -20,7 +20,11 @@ const int=x=>Number.isSafeInteger(x)&&x>=0;
 const totalRaw=e=>Object.values(e.technology.stock).reduce((a,b)=>a+b,0);
 const req=(w,people,days=R.foodReserveDays)=>{
   const r={energyKcal:0,proteinKg:0,fatKg:0};
-  for(const h of people)if(isAlive(h)){const n=needsFor(h,w.tick);for(const k of Object.keys(r))r[k]+=n[k]*days;}
+  let proteinRatio=0,fatRatio=0;
+  for(const h of people)if(isAlive(h)){const n=needsFor(h,w.tick);for(const k of Object.keys(r))r[k]+=n[k]*days;if(w.regionalInstitutions){proteinRatio=Math.max(proteinRatio,n.proteinKg/n.energyKcal);fatRatio=Math.max(fatRatio,n.fatKg/n.energyKcal);}}
+  // Match the camp's real common meal rule: a mixed household must retain
+  // enough of both nutrients for its highest per-calorie requirement.
+  if(w.regionalInstitutions){r.proteinKg=r.energyKcal*proteinRatio;r.fatKg=r.energyKcal*fatRatio;}
   return r;
 };
 function mealCoverage(e,needs){
@@ -68,6 +72,49 @@ export function matchExchange(a,b){
     if(give.key!==take.key&&!(give.key.startsWith('food:')&&take.key.startsWith('food:'))&&b.wants.includes(give.key)&&a.wants.includes(take.key))return {give,take};
   return null;
 }
+/** Local marginal barter quote, in bounded bundle units. A camp independently
+ * evaluates what it gives up and gains; no universal currency or remote prices.
+ * Quotes remembered for route planning remain one-bundle advertisements. */
+const bundle=k=>k.startsWith('food:')?R.foodG:R.rawG;
+function tradeSchedule(w,e,people,q,key,side,n){
+  const [type,k]=key.split(':'),grams=bundle(key)*n;
+  if(side==='give'&&!q.offers.some(o=>o.key===key)||side==='take'&&!q.wants.includes(key))return null;
+  if(type==='raw'){
+    const stock=e.technology.stock[k];
+    if(side==='give'&&stock-grams<R.rawReserveG||side==='take'&&totalRaw(e)+grams>TECH_RULES.storageG)return null;
+    // An additional bundle is less valuable once a local buffer exists.
+    return Array.from({length:n},(_,i)=>1+400/(200+Math.max(0,stock+(side==='give'?-(i+1):i)*R.rawG))).reduce((a,b)=>a+b,0);
+  }
+  const kg=grams/1000,p=e.governance?.plan;
+  const days=w.strategy&&p&&e.day-p.day<30&&['outreach','seasonal'].includes(p.policy)&&people.some(h=>isAlive(h)&&h.tribeId===p.tribe&&p.members.includes(h.id))?3:R.foodReserveDays;
+  const needs=req(w,people,days);
+  if(side==='give'&&(e.store[k]<kg||!covered(mealCoverage(foodEdit(e,k,-kg),needs)))||side==='take'&&storeRoom(e)<kg)return null;
+  const before=mealCoverage(e,needs),after=mealCoverage(foodEdit(e,k,side==='give'?-kg:kg),needs);
+  if(side==='take'&&Object.keys(before).some(x=>after[x]+1e-8<before[x]))return null;
+  const stockKcal=foodKeys(e).reduce((a,k)=>a+e.store[k]*FOOD_TYPES[k].kcal,0);
+  const unitKcal=FOOD_TYPES[k].kcal*bundle(key)/1000;
+  let value=0;
+  for(let i=0;i<n;i++){
+    const stock=Math.max(0,stockKcal+(side==='give'?-(i+1):i)*unitKcal);
+    value+=(unitKcal/1000)*(.8+Math.min(4,needs.energyKcal/Math.max(1,stock)))*1.4;
+  }
+  if(side==='take')value+=Object.keys(before).reduce((a,k)=>a+Math.max(0,after[k]-before[k]),0)*4;
+  return value;
+}
+export function negotiateExchange(w,source,dest,from,to,a=exchangeQuote(w,source,from),b=exchangeQuote(w,dest,to)){
+  if(!w.regionalInstitutions)return matchExchange(a,b);
+  let best=null;
+  for(const give of a.offers)for(const take of b.offers){
+    if(give.key===take.key||give.key.startsWith('food:')&&take.key.startsWith('food:')||!b.wants.includes(give.key)||!a.wants.includes(take.key))continue;
+    for(let x=1;x<=3;x++)for(let y=1;y<=3;y++){
+      const lossA=tradeSchedule(w,source,from,a,give.key,'give',x),gainA=tradeSchedule(w,source,from,a,take.key,'take',y),lossB=tradeSchedule(w,dest,to,b,take.key,'give',y),gainB=tradeSchedule(w,dest,to,b,give.key,'take',x);
+      if([lossA,gainA,lossB,gainB].some(z=>z===null)||gainA<lossA-1e-9||gainB<lossB-1e-9)continue;
+      const score=Math.min(gainA-lossA,gainB-lossB);
+      if(!best||score>best.score+1e-9)best={score,give:{key:give.key,grams:bundle(give.key)*x},take:{key:take.key,grams:bundle(take.key)*y}};
+    }
+  }
+  return best?{give:best.give,take:best.take}:null;
+}
 /** Commit only after both participants' validated payment and matched quotes.
  * Actual mass transfer is done by the technology contact resolver. */
 export function noteExchange(e,day,partner,actor,other,give,take){
@@ -75,8 +122,8 @@ export function noteExchange(e,day,partner,actor,other,give,take){
   x.recent.push({seq:x.transactions,day,partner,actor,other,give:{...give},take:{...take}});
   if(x.recent.length>R.historyLimit)x.recent.shift();
 }
-function validLot(lot,allowed){
-  return lot&&Object.keys(lot).length===2&&allowed.includes(lot.key)&&lot.grams===(lot.key.startsWith('food:')?R.foodG:R.rawG);
+function validLot(lot,allowed,flexible=false){
+  return lot&&Object.keys(lot).length===2&&allowed.includes(lot.key)&&(flexible?int(lot.grams)&&lot.grams>=bundle(lot.key)&&lot.grams<=3*bundle(lot.key)&&lot.grams%bundle(lot.key)===0:lot.grams===bundle(lot.key));
 }
 export function validExchange(w){
   const e=w.ecology,x=e?.exchange,allowed=keys(w.regionalSettlement),range=w.regionalSettlement?3:2;
@@ -88,11 +135,11 @@ export function validExchange(w){
   const organic=m=>allowed.filter(k=>k!=='raw:stone').reduce((n,k)=>n+m[k],0)/1000;
   if(x.sentG['raw:stone']>e.technology.stoneOutG||x.receivedG['raw:stone']>e.technology.stoneInG||organic(x.sentG)>e.ledger.departedKg+1e-7||organic(x.receivedG)>e.ledger.arrivedKg+1e-7)return false;
   const count=m=>allowed.reduce((n,k)=>n+m[k]/(k.startsWith('food:')?R.foodG:R.rawG),0);
-  if(count(x.sentG)!==x.transactions||count(x.receivedG)!==x.transactions)return false;
+  if(w.regionalInstitutions?[count(x.sentG),count(x.receivedG)].some(n=>n<x.transactions||n>3*x.transactions):count(x.sentG)!==x.transactions||count(x.receivedG)!==x.transactions)return false;
   const sent=zero(w.regionalSettlement),received=zero(w.regionalSettlement);let last=x.transactions-x.recent.length,priorDay=-1;
   for(const r of x.recent){
     if(!r||r.seq!==++last||!int(r.day)||r.day>e.day||r.day<priorDay||!Number.isSafeInteger(r.partner)||r.partner===w.valleys.here||r.partner!==0&&!w.valleys.list.some(v=>v.n===r.partner)||
-      !/^human:[1-9][0-9]*$/.test(r.actor)||!/^human:[1-9][0-9]*$/.test(r.other)||r.actor===r.other||!validLot(r.give,allowed)||!validLot(r.take,allowed)||r.give.key===r.take.key||r.give.key.startsWith('food:')&&r.take.key.startsWith('food:'))return false;
+      !/^human:[1-9][0-9]*$/.test(r.actor)||!/^human:[1-9][0-9]*$/.test(r.other)||r.actor===r.other||!validLot(r.give,allowed,w.regionalInstitutions)||!validLot(r.take,allowed,w.regionalInstitutions)||r.give.key===r.take.key||r.give.key.startsWith('food:')&&r.take.key.startsWith('food:'))return false;
     sent[r.give.key]+=r.give.grams;received[r.take.key]+=r.take.grams;priorDay=r.day;
   }
   return allowed.every(k=>sent[k]<=x.sentG[k]&&received[k]<=x.receivedG[k]&&(x.transactions>R.historyLimit||sent[k]===x.sentG[k]&&received[k]===x.receivedG[k]));

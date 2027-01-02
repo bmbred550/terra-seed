@@ -173,3 +173,13 @@ Controlled fixtures pass; paired three-year stress trials produced requests
 but no gifts or baskets, and food shortfall increased. See
 [contract and trial evidence](COOPERATION_AND_AGENCY.md); not a default or a
 claim of completed Q3–Q7.
+
+## 2027-01-02 — v0.19.0 Q3–Q7 early tribal foundations (experimental)
+
+Schema 36 adds opt-in negotiated barter, accountable informal mandates,
+bilateral exchange compacts, physical water vessels and selectable welfare-based
+three-year objectives. Older saves/default stay off. 367 tests pass. Controlled mechanisms and
+paired 25-year natural and five-year dry/player trials are documented in
+[the implementation contract and evidence](TRIBAL_FOUNDATIONS.md).
+Spontaneous compacts and vessels were absent at the matched checkpoint;
+severe drought still caused extinction. Not a final balance or default gate.
