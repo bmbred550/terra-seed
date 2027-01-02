@@ -153,3 +153,7 @@ and a tribe-specific multi-year development objective. The balance gate
 remains open until enough paired trials demonstrate meaningful influence,
 early crisis prevention and generational viability; do not advance to
 formal warfare/governments merely because all six code slices exist.
+
+## v0.15.0 — review, balance and speed (implemented)
+
+See [REBALANCE.md](REBALANCE.md). Candidates after this: body fat that is stored in good times, a land outlook that counts fat, help between camps of one people, and cheaper plants and weather for worlds of thousands.

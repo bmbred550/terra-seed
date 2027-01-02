@@ -78,6 +78,17 @@ export const NUTRITION_RULES=Object.freeze({
   protein:Object.freeze({cap:28,grace:7,recovery:.5,damage:3,adequate:1}),
   fat:Object.freeze({cap:28,grace:7,recovery:.5,damage:3,adequate:1})
 });
+/** v0.15.0: how fast going short wears a body down. The older rates killed a healthy
+ * adult in about 16 days without any food and 40 days without fat. Healthy adults on
+ * total hunger strikes have died after some 45 to 73 days, and volunteers on half
+ * rations for 24 weeks grew very thin but lived. `slower` stretches the weeks before
+ * weakness peaks; damage follows the missing share to the power 1.5, so half rations
+ * hurt much less than none. Game values set from those durations, not fitted to
+ * population results; see docs/REBALANCE.md.
+ * `cap` keeps a long lack of fat or protein alone from taking more than about 30% of
+ * someone's strength. Before, people with a full stomach of roots lost three quarters
+ * of it, could no longer walk to food, and starved with tonnes still in the ground. */
+const SLOW_HUNGER=Object.freeze({water:null,energy:Object.freeze({slower:.45,damage:1.75}),protein:Object.freeze({slower:.5,damage:.5,cap:11}),fat:Object.freeze({slower:.5,damage:.5,cap:11})});
 export const initialNutrition=()=>({water:0,energy:0,protein:0,fat:0});
 // Micro-health-point units let fractional damage cross integer health thresholds
 // deterministically without rounding up every day. Keep causes separate and
@@ -110,8 +121,9 @@ export function updateRegionalBiology(world,h,ratios,emit){
     // Absorb floating-point rounding at equality in proportional allocation.
     const meets=ratio+1e-10>=r.adequate;
     adequate&&=meets;
-    n[k]=meets?Math.max(0,n[k]-r.recovery):Math.min(r.cap,n[k]+1-ratio);
-    const excess=!meets&&n[k]>r.grace?(1-ratio)*r.damage:0;
+    const slow=world.regionalRebalance?SLOW_HUNGER[k]:null,missing=1-ratio;
+    n[k]=meets?Math.max(0,n[k]-r.recovery):Math.min(slow?.cap??r.cap,n[k]+(slow?missing*slow.slower:missing));
+    const excess=!meets&&n[k]>r.grace?(slow?missing*Math.sqrt(missing)*slow.damage:missing*r.damage):0;
     damage[k]=world.regionalBalance?excess:Math.ceil(excess);
   }
   let injury={water:damage.water,energy:damage.energy,malnutrition:Math.max(damage.protein,damage.fat)};

@@ -5,6 +5,7 @@ import {ageYears} from './life-events.mjs';
 import {isSymptomatic} from './disease-state.mjs';
 import {tieTo,withdrawn} from './mind.mjs';
 import {localInfluence} from './tribes.mjs';
+import {deference} from './advice.mjs';
 import {unit} from './environment.mjs';
 import {workCapacity,travelToCamp,needsFor} from './subsistence.mjs';
 import {STRATEGIC_POLICIES,playerAffiliation,recommendStrategy} from './strategy.mjs';
@@ -59,18 +60,24 @@ export function updateCouncils(w){
   if(g.request&&(e.day-g.request.day>=PERIOD||w.strategy&&g.request.tribe!==playerAffiliation(w)))g.request=null;
   if(w.governanceMode==='observer'||g.lastDay!==null&&e.day-g.lastDay<PERIOD||!g.request&&e.day%PERIOD!==0)return;
   const people=w.humans.filter(isAlive),eligible=people.filter(h=>canMeet(w,h)),by=new Map(eligible.map(h=>[h.id,h]));
-  const leaders=localInfluence(w,people).filter(x=>by.has(x.id)&&(!g.request||x.tribeId===playerAffiliation(w))&&(w.governanceMode!=='player'||x.tribeId!==playerAffiliation(w)||g.request));
+  let leaders=localInfluence(w,people).filter(x=>by.has(x.id)&&(!g.request||x.tribeId===playerAffiliation(w))&&(w.governanceMode!=='player'||x.tribeId!==playerAffiliation(w)||g.request));
+  // v0.15.0: nobody needs a leading figure to talk something over. What you propose can
+  // also be brought up by whoever here trusts you most.
+  if(!leaders.length&&w.regionalRebalance&&g.request)leaders=eligible.filter(h=>h.tribeId===playerAffiliation(w)).sort((a,b)=>b.advice.trust-a.advice.trust||num(a.id)-num(b.id)).slice(0,1);
   if(!leaders.length)return;
   const leader=by.get(leaders[0].id);
   const attendees=[leader,...eligible.filter(h=>h!==leader&&h.tribeId===leader.tribeId&&tieTo(w,h,leader.id)?.died===null)
     .sort((a,b)=>num(a.id)-num(b.id)).slice(0,MAX_ATTENDEES-1)];
   if(attendees.length<2)return;
-  const policy=g.request?.policy??choose(w,leader);
+  const policy=g.request?.policy??choose(w,leader),yours=w.regionalRebalance&&!!g.request;
   const yes=[];
   for(const h of attendees){
     const t=tieTo(w,h,leader.id),support=h===leader?.7:t?(t.trust+t.respect)*.5*(1-t.resentment)*(1-t.fear):0;
+    // An idea that came from you is weighed by how far each person trusts you, and
+    // how readily they follow any authority, as well as by who speaks for it.
+    const backing=yours?.5*support+.5*(.8*h.advice.trust+.2*deference(w.seed,h.id)):support;
     h.subsistence.workHours+=HOURS;h.subsistence.travelHours+=travelToCamp(w,h);
-    if(unit(w.seed,num(h.id),e.day,70139)<Math.min(.95,.25+support*.7))yes.push(h.id);
+    if(unit(w.seed,num(h.id),e.day,70139)<Math.min(.95,.25+backing*.7))yes.push(h.id);
   }
   g.meetings++;g.hours+=attendees.length*HOURS;g.lastDay=e.day;g.request=null;
   const agreed=yes.length>=2&&yes.length>attendees.length/2&&yes.includes(leader.id);

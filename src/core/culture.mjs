@@ -32,7 +32,7 @@ export const CULTURE_RULES=Object.freeze({
   thriftDays:7,leastReserveDays:3,thriftPatience:.15,homeMargin:.4,welcomeMargin:.3,shareAnger:.5,
   customPeople:3,customShare:.75,customView:.25
 });
-const C=CULTURE_RULES,num=id=>Number(id.split(':')[1]),round=v=>Math.round(v*1e4)/1e4,limit=(v,lo=-1,hi=1)=>Math.max(lo,Math.min(hi,v));
+const C=CULTURE_RULES,num=id=>+id.slice(id.indexOf(':')+1),round=v=>Math.round(v*1e4)/1e4,limit=(v,lo=-1,hi=1)=>Math.max(lo,Math.min(hi,v));
 const day=w=>w.ecology.day,ageOf=(w,h)=>ageYears(h,w.tick)??30,on=w=>!!w.regionalCulture;
 const chance=(world,a,b,salt)=>unit(world.seed,num(a.id),num(b.id),salt+day(world));
 export const initialCulture=()=>({heard:{},values:Object.fromEntries(VALUE_KEYS.map(k=>[k,0]))});

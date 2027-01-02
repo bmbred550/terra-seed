@@ -42,8 +42,17 @@ export function travelToCamp(world,h){
 export function travelToPatch(world,h,p){
   // Round trip from current position through founding camp; aggregate excursion,
   // not a renderer teleport. Camp is the only supported storage/return location.
-  const camp=tileCenter(world.grid,{q:0,r:0}),center=tileCenter(world.grid,{q:p.q+(p.columns-1)/2,r:p.r+(p.rows-1)/2});
-  return travelToCamp(world,h)+2*hypot(center.x-camp.x,center.z-camp.z)/WALK_M_H;
+  return travelToCamp(world,h)+fromCamp(world,p);
+}
+// Ground does not move: the walk from camp to a patch and back is worked out once.
+const walks=new WeakMap();
+function fromCamp(world,p){
+  let hours=walks.get(p);
+  if(hours===undefined){
+    const camp=tileCenter(world.grid,{q:0,r:0}),center=tileCenter(world.grid,{q:p.q+(p.columns-1)/2,r:p.r+(p.rows-1)/2});
+    walks.set(p,hours=2*hypot(center.x-camp.x,center.z-camp.z)/WALK_M_H);
+  }
+  return hours;
 }
 const dependentCache=new WeakMap();
 function prepareDependants(world){
@@ -182,16 +191,21 @@ function gatherable(p,kind,stock,emergency,reserve=1,crisis=false){
   if(kind==='meat')return Math.max(0,stock.herbivores-leftBehind(p,kind,reserve,crisis))*SMALL_ANIMAL_EDIBLE_DRY_KG;
   return Math.max(0,stock[kind+'Kg']-(emergency?0:leftBehind(p,kind,reserve)));
 }
+// Nobody lives on roots alone: they fill people but hold little fat. This is the
+// least share of a day's energy that must come from seeds, meat or fish instead.
+const FAT_NEED=.05/2400,ROOT_FAT=FOOD_TYPES.root.fatKg/FOOD_TYPES.root.kcal,DENSE_SHARE=(FAT_NEED-ROOT_FAT)/(FOOD_TYPES.seed.fatKg/FOOD_TYPES.seed.kcal-ROOT_FAT);
+/** Energy that can really be eaten as whole meals from so much root and richer food. */
+export const wholeMeals=(rootKcal,richKcal)=>Math.min(rootKcal+richKcal,richKcal/DENSE_SHARE);
 /** Remembered (possibly stale) routine wild food on patches the camp has visited. */
 export function knownWildFood(world){
-  const e=world.ecology,known=new Set(e.knownPatches);let kcal=0,areaM2=0;
+  const e=world.ecology,known=new Set(e.knownPatches);let kcal=0,areaM2=0,rootKcal=0;
   const patches=world.regionalYield?[]:null;
   for(const p of e.patches)if(known.has(p.id)){
     areaM2+=p.landM2;let value=0;
     if(patches)for(const k of foragingKinds)value+=gatherable(p,k,e.observed[p.id],false,reserveOf(world))*FOOD_TYPES[k].kcal;
-    if(patches){kcal+=value;patches.push({id:p.id,day:e.observed[p.id].day,kcal:value,areaM2:p.landM2});}else for(const k of foragingKinds)kcal+=gatherable(p,k,e.observed[p.id],false,reserveOf(world))*FOOD_TYPES[k].kcal;
+    if(patches){kcal+=value;patches.push({id:p.id,day:e.observed[p.id].day,kcal:value,areaM2:p.landM2});}else for(const k of foragingKinds){const v=gatherable(p,k,e.observed[p.id],false,reserveOf(world))*FOOD_TYPES[k].kcal;kcal+=v;if(k==='root')rootKcal+=v;}
   }
-  return {kcal,areaM2,...(patches?{patches}:{})};
+  return {kcal,areaM2,...(patches?{patches}:{}),...(world.regionalRebalance?{rootKcal}:{})};
 }
 /** Committed multi-food excursion: same time/stock/storage validation for all
  * components. No actual stock is consulted by the planner; failed visits cost time. */
@@ -236,14 +250,14 @@ export function fishAt(world,h,p,hours){
   e.ledger.harvestedKg+=kg;e.metrics.harvestKg+=kg;recordReturn(world,h,'fish',kg);if(count>0)recordSettlementWork(e,h,'fish',hours);
   noticePatch(world,h,p);return {ok:true,harvestedKg:kg,count};
 }
-const nutrientStock=(stock,cropKg)=>Object.entries(stock).reduce((n,[k,kg])=>{
-  const f=FOOD_TYPES[k],mass=k==='crop'?cropKg:kg;n.energy+=mass*f.kcal;n.protein+=mass*f.proteinKg;n.fat+=mass*f.fatKg;return n;
-},{energy:0,protein:0,fat:0});
-function stockValue(n,req,days){
-  const coverage=(k,d)=>Math.min(1,n[k]/Math.max(1e-9,req[k]*d));
-  return 8*(coverage('energy',1)+.18*coverage('protein',1)+.38*coverage('fat',1))+
-    coverage('energy',days)+.18*coverage('protein',days)+.38*coverage('fat',days);
+function nutrientStock(stock,cropKg){
+  const n={energy:0,protein:0,fat:0};
+  for(const k in stock){const f=FOOD_TYPES[k],mass=k==='crop'?cropKg:stock[k];n.energy+=mass*f.kcal;n.protein+=mass*f.proteinKg;n.fat+=mass*f.fatKg;}
+  return n;
 }
+const coverage=(have,need)=>Math.min(1,have/Math.max(1e-9,need));
+const stockValue=(n,req,days)=>8*(coverage(n.energy,req.energy)+.18*coverage(n.protein,req.protein)+.38*coverage(n.fat,req.fat))+
+  coverage(n.energy,req.energy*days)+.18*coverage(n.protein,req.protein*days)+.38*coverage(n.fat,req.fat*days);
 /** G2: the best single meal today's store allows. A heap of roots holds plenty of
  * fat in total, but nobody can eat a heap; only the meal says what is missing. */
 function mealToday(e,req){
@@ -257,14 +271,13 @@ function mixedPlan(world,h,req,days,emergency=false,crisis=false,meal=null){
   const full=meal&&meal.energy>=req.energy*.95,gain=(f,k)=>full?Math.max(0,f[k+'Kg']-f.kcal*meal[k]/meal.energy):f[k+'Kg'];
   const start=stockValue(stock,req,days),max=stockValue({energy:Infinity,protein:Infinity,fat:Infinity},req,days);
   if(room<=1e-8||start>=max-1e-9)return null;
-  let best=null,fishBest=null;const power=powerIn(world);
-  const known=new Set(e.knownPatches),efficiency=landEfficiencyToday(world,h);
+  let best=null,fishBest=null,farEnough=Infinity;const power=powerIn(world);
+  const known=new Set(e.knownPatches),efficiency=landEfficiencyToday(world,h),home=travelToCamp(world,h),capacity=workCapacity(world,h),reserve=reserveOf(world);
+  const tools={seed:toolFactor(world,'seed'),root:toolFactor(world,'root')},meatRate=gatheringRate(world,h,null,'meat',1);
   for(const p of e.patches){
     if(!known.has(p.id))continue;
-    const travel=travelToPatch(world,h,p),free=workCapacity(world,h)-s.workHours-s.travelHours-travel-travelToCamp(world,h);
+    const travel=home+fromCamp(world,p),free=capacity-s.workHours-s.travelHours-travel-home;
     if(free<=1e-8)continue;
-    const here=efficiency(p),rates=Object.fromEntries(foragingKinds.map(k=>[k,gatheringRate(world,h,p,k,here)]));
-    const available=Object.fromEntries(foragingKinds.map(k=>[k,gatherable(p,k,e.observed[p.id],emergency,reserveOf(world),crisis)]));
     if(world.regionalSettlement&&p.q===0&&ageYears(h,world.tick)>=12){
       const r=reachForPatch(e,p),seen=e.settlement.fishSeen[r.id];
       if(seen&&e.day-seen.day<=30){
@@ -274,7 +287,12 @@ function mixedPlan(world,h,req,days,emergency=false,crisis=false,meal=null){
         if(count>0&&score>1e-10&&(!fishBest||score>fishBest.score+1e-12))fishBest={p,jobs:[{kind:'fish',hours}],score,benefit,emergency,crisis};
       }
     }
+    // Even a perfect day there cannot beat the best trip found so far: the walk alone
+    // costs too much. Most distant ground is settled by this one comparison.
+    if(travel>farEnough)continue;
+    const seen=e.observed[p.id],available={seed:gatherable(p,'seed',seen,emergency,reserve,crisis),root:gatherable(p,'root',seen,emergency,reserve,crisis),meat:gatherable(p,'meat',seen,emergency,reserve,crisis)};
     if(!foragingKinds.some(k=>available[k]>1e-8))continue;
+    const here=efficiency(p),rates={seed:baseGatherRate('seed')*(here*tools.seed),root:baseGatherRate('root')*(here*tools.root),meat:meatRate};
     for(const order of orders){
       const n={...stock},jobs=[];let time=free,space=room;
       for(const kind of order){
@@ -291,8 +309,10 @@ function mixedPlan(world,h,req,days,emergency=false,crisis=false,meal=null){
         n.energy+=full?0:mass*f.kcal;n.protein+=mass*protein;n.fat+=mass*fat;
       }
       if(!jobs.length)continue;
-      const benefit=stockValue(n,req,days)-start,score=benefit/power(Math.max(.25,travel+free-time),.45);
-      if(score>1e-10&&(!best||score>best.score+1e-12))best={p,jobs,score,benefit,emergency,crisis};
+      const benefit=stockValue(n,req,days)-start,cost=Math.max(.25,travel+free-time);
+      if(best&&benefit<=best.benefit&&cost>=best.cost)continue; // no better meal for no less time
+      const score=benefit/power(cost,.45);
+      if(score>1e-10&&(!best||score>best.score+1e-12)){best={p,jobs,score,benefit,cost,emergency,crisis};farEnough=Math.max(.25,power((max-start)/score,1/.45)*(1+1e-9));}
     }
   }
   // A tiny efficient catch must not displace a substantial meal: compare both
@@ -315,6 +335,7 @@ function refinedGathering(world,everyone,requirements){
   const forecast=active?seasonalOutlook(world,people):null;
   // For an accepted plan, finish today's urgent collection first across all
   // available people; only then spend remaining work on a future reserve.
+  let meal=null; // the best meal the store allows, worked out again only after food came in
   for(const phase of active?['urgent','reserve']:['both'])for(const h of people){
     if(storeRoom(e)<=1e-8)break;
     if(h.needs.intent!=='auto'||workCapacity(world,h)<=0)continue;
@@ -322,7 +343,8 @@ function refinedGathering(world,everyone,requirements){
     // multi-day reserves. Actual meal and emergency seed release remain later.
     if(phase!=='reserve'&&e.day%7===1&&h===people[0]){if(!scout(world,h))refreshKnown(world,h);}
     for(let trip=0;trip<2;trip++){
-      const meal=world.regionalLearning?mealToday(e,req):null,today=meal??nutrientStock(e.store,plannedCropKg(e));
+      if(world.regionalLearning)meal??=mealToday(e,req);
+      const today=meal??nutrientStock(e.store,plannedCropKg(e));
       const urgent=today.energy<req.energy-1e-7||today.protein<req.protein-1e-7||today.fat<req.fat-1e-7;
       if(phase==='urgent'&&!urgent||phase==='reserve'&&urgent)break;
       const crisis=urgent&&huntsReserve(world,h),tryPlan=emergency=>mixedPlan(world,h,req,1,emergency,crisis,meal);
@@ -336,6 +358,7 @@ function refinedGathering(world,everyone,requirements){
       if(world.regionalLearning&&urgent&&plan&&plan.jobs.reduce((n,j)=>n+j.hours*(j.kind==='fish'?fishingRate(e,h)*FISH_EDIBLE_DRY_KG:baseGatherRate(j.kind))*FOOD_TYPES[j.kind].kcal,0)<req.energy/people.length&&scout(world,h))plan=tryPlan(false)||plan;
       if(!plan&&urgent&&(refreshKnown(world,h)||scout(world,h)))plan=tryPlan(false)||tryPlan(true);
       if(!plan)break;
+      meal=null;
       const outcome=plan.jobs[0].kind==='fish'?fishAt(world,h,plan.p,plan.jobs[0].hours):gatherMixed(world,h,plan.p,plan.jobs,{emergency:plan.emergency,crisis:plan.crisis});
       if(!urgent&&(policy==='reserve'||policy==='immediate'||active&&seasonalPolicy(world,h))&&outcome.ok)e.governance.discretionaryTrips++;
       if(!urgent&&outcome.ok&&outcome.harvestedKg>0)enactedPolicy(world,h,'food');

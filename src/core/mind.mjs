@@ -33,7 +33,7 @@ export const MIND_RULES=Object.freeze({
   reunionTie:.4,reunionBelonging:.45
 });
 const R=MIND_RULES,round=v=>Math.round(v*1e4)/1e4,clamp=v=>Math.max(0,Math.min(1,v));
-const num=id=>Number(id.split(':')[1]),day=w=>w.ecology.day,ageOf=(w,h)=>ageYears(h,w.tick)??30;
+const num=id=>+id.slice(id.indexOf(':')+1),day=w=>w.ecology.day,ageOf=(w,h)=>ageYears(h,w.tick)??30;
 const placeOf=world=>world.valleys?.here??0;
 const faded=new Map();
 function fade(world,days,half){

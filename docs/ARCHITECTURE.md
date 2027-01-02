@@ -193,3 +193,7 @@ community's actual outcomes after local processing, before archival. The
 v30 migration initializes strategy to null; old simulation semantics remain.
 The food taxonomy lives in dependency-free `food-types.mjs` and ecology
 re-exports its existing public names.
+
+## Balance (schema 32, opt-in)
+
+`regionalRebalance` is a boolean on the world. It needs `regionalContact` and migrates to false. It adds optional `foodM2` (whole-meal energy per square metre) to valley news and optional `hunger: true` to a planned move. It stores nothing else. The worlds offered on the page are in `src/core/scenarios.mjs`. See [REBALANCE.md](REBALANCE.md).

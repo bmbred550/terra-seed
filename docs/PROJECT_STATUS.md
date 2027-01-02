@@ -1,5 +1,13 @@
 # Current status
 
+## v0.15.0 — review, balance and speed
+
+[Findings, rules, trials and limits](REBALANCE.md): schema 32 adds the opt-in `regionalRebalance` above paid contact and uses it in the new default world. It corrects first-year starvation beside full valleys, the speed of starvation, weakness from lack of fat, dissolving tribes, councils that ignored trust, the land outlook of small camps and trade that never happened. Older worlds and saves keep their rules and results.
+
+## v0.14.0 — strategic governance
+
+[Strategic governance](STRATEGIC_GOVERNANCE.md): schema 31, opt-in seasonal planning, sharing, outreach and relocation by consent, with a community objective.
+
 ## v0.13.0 — experimental regional society
 
 [Regional society](REGIONAL_SOCIETY.md): schema 30 adds an independent woodland producer and bounded voluntary local council mode. Existing scenarios and saves retain their defaults. Player proposals use the same real labour, local evidence and consent as rival autonomous proposals. This is a coordination experiment, not yet a balanced win condition or full political economy. See the validation notes and open gates in the design.
