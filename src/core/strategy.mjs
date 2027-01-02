@@ -10,6 +10,9 @@ import {storageCapacity} from './farm-state.mjs';
 
 export const STRATEGIC_POLICIES=Object.freeze(['seasonal','share','outreach','relocate']);
 export const STRATEGY_RULES=Object.freeze({minReserveDays:7,maxReserveDays:21,protectShare:.15,windowDays:365,secureYears:3,minFood:.98,minMacro:.90,minWater:.98,minFairness:.5,minReserveCoverage:.5,minFoodActions:7,minSharingActions:3,minOutreachActions:2,minMigrationActions:1});
+// v0.15.0: trade now works, so three good years could be had at the very first
+// opportunity. Ten in a row take in bad years, and children who grow up.
+const yearsNeeded=w=>w.regionalRebalance?10:STRATEGY_RULES.secureYears;
 const zero=()=>({days:0,personDays:0,food:0,macro:0,water:0,fairness:0,reserve:0});
 const emptyEnacted=()=>({food:0,allocation:0,outreach:0,migration:0});
 export const initialStrategy=()=>({tribe:'tribe:1',path:['tribe:1'],sinceDay:0,window:zero(),lastYear:null,secureYears:0,victoryDay:null,enacted:emptyEnacted()});
@@ -117,7 +120,7 @@ export function strategyReport(w){
   const deals=Object.values(w.tribes.relations).filter(r=>r.from===s.tribe).reduce((n,r)=>n+r.trades,0);
   const adults=people.filter(h=>ageYears(h,w.tick)>=18).length,children=people.length-adults;
   const ratios=x=>Object.fromEntries(['food','macro','water','fairness','reserve'].map(k=>[k,x?.personDays?x[k]/x.personDays:0]));
-  return {tribe:s.tribe,people:people.length,adults,children,methods:methods.size,deals,years:s.secureYears,lastYear:s.lastYear?ratios(s.lastYear):null,current:ratios(s.window),victoryDay:s.victoryDay,enacted:{...s.enacted},collectiveGoal:governanceObjective(s),options:continuityOptions(w),ended:group(w,s.tribe).endedDay!==null};
+  return {tribe:s.tribe,people:people.length,adults,children,methods:methods.size,deals,years:s.secureYears,yearsNeeded:yearsNeeded(w),lastYear:s.lastYear?ratios(s.lastYear):null,current:ratios(s.window),victoryDay:s.victoryDay,enacted:{...s.enacted},collectiveGoal:governanceObjective(s),options:continuityOptions(w),ended:group(w,s.tribe).endedDay!==null};
 }
 /** At global day boundary, before archival. Existing tribe only: never take
  * world population, another tribe's trade or automatic lineage as victory. */
@@ -136,5 +139,5 @@ export function updateStrategy(w){
   const r=strategyReport(w),q=r.current,R=STRATEGY_RULES;
   const secure=r.adults>=2&&x.personDays>0&&q.food>=R.minFood&&q.macro>=R.minMacro&&q.water>=R.minWater&&q.fairness>=R.minFairness&&q.reserve>=R.minReserveCoverage;
   s.secureYears=secure?s.secureYears+1:0;s.lastYear={...x};s.window=zero();
-  if(s.victoryDay===null&&s.secureYears>=R.secureYears&&r.children>0&&r.methods>=2&&r.deals>=1&&governanceObjective(s))s.victoryDay=day;
+  if(s.victoryDay===null&&s.secureYears>=yearsNeeded(w)&&r.children>0&&r.methods>=2&&r.deals>=1&&governanceObjective(s))s.victoryDay=day;
 }

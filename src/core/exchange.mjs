@@ -49,6 +49,10 @@ export function exchangeQuote(w,e,people){
       // No interest in food that fails to improve the modeled next-day menu.
       if(Object.keys(coverage).some(x=>changed[x]>coverage[x]+1e-8)&&Object.keys(coverage).every(x=>changed[x]+1e-8>=coverage[x]))wants.push('food:'+k);
     }
+    // v0.15.0: while there is room to keep it, more food is a fair return for a material
+    // someone asked for. Before this only a camp short of food took any, and a short camp
+    // has nothing to give, so neighbours met thousands of times and never made a swap.
+    else if(w.regionalRebalance&&storeRoom(e)>=kg)wants.push('food:'+k);
   }
   return {offers,wants};
 }

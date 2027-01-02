@@ -9,7 +9,7 @@ import {unit} from './environment.mjs';
 
 export const TRIBE_RULES=Object.freeze({maxFoundingTribes:15,minFounders:9,maxFounders:30,
   foundingSpacing:2,joinAfterDays:180,joinTrust:.22,joinSupport:.17,
-  coordinationMargin:.18,contactEveryDays:90,historyLimit:160});
+  coordinationMargin:.18,contactEveryDays:90,historyLimit:160,apartDays:3*365,apartFamiliarity:.15});
 const R=TRIBE_RULES,day=w=>w.ecology.day,adult=(w,h)=>isAlive(h)&&ageYears(h,w.tick)>=18;
 const number=id=>Number(id.split(':')[1]),byId=(a,b)=>number(a.id)-number(b.id);
 const idOf=n=>'tribe:'+n,all=w=>w.valleys?.entered?.humans??w.humans;
@@ -57,7 +57,8 @@ function changeMembership(w,party,to){
  * daughter community. Relocating the entire tribe preserves its identity.
  * Merely joining a populated valley never changes membership. */
 export function noteTribeMove(w,party,destination,wasEmpty){
-  if(!w.regionalTribes||!wasEmpty)return;
+  // v0.15.0: settling next door does not make anyone a different people; see considerSeparation.
+  if(!w.regionalTribes||!wasEmpty||w.regionalRebalance)return;
   const parties=new Map();
   for(const h of party){if(!parties.has(h.tribeId))parties.set(h.tribeId,[]);parties.get(h.tribeId).push(h);}
   for(const [id,moved] of parties){
@@ -66,6 +67,29 @@ export function noteTribeMove(w,party,destination,wasEmpty){
     const child=newGroup(w,destination,id);changeMembership(w,moved,child.id);
     // The migrants literally know their previous community; this is history,
     // not a fabricated visit, teaching event or current resource report.
+  }
+}
+/** v0.15.0. Part of a people becomes another people by growing apart, not by walking
+ * over a ridge. When the adults of a camp have lived away from the rest for years and
+ * few of them still know anyone there, they think of themselves as their own tribe.
+ * Visits keep a scattered people together. Called for the whole world. */
+export function considerSeparation(w){
+  if(!w.regionalTribes||!w.regionalRebalance||day(w)%90!==0)return;
+  const byTribe=new Map();
+  for(const h of w.humans)if(isAlive(h)){
+    if(!byTribe.has(h.tribeId))byTribe.set(h.tribeId,new Map());
+    const camps=byTribe.get(h.tribeId);if(!camps.has(h.valley))camps.set(h.valley,[]);camps.get(h.valley).push(h);
+  }
+  for(const [id,camps] of [...byTribe].sort((a,b)=>number(a[0])-number(b[0])))if(camps.size>1){
+    const rest=[...camps].sort((a,b)=>b[1].length-a[1].length||a[0]-b[0]).slice(1),home=new Map([...camps.values()].flat().map(h=>[h.id,h.valley]));
+    for(const [valley,members] of rest){
+      const grown=members.filter(h=>adult(w,h));
+      if(grown.length<3||grown.some(h=>day(w)-h.tribeResidenceDay<R.apartDays))continue;
+      const knows=h=>Object.entries(h.mind.ties).some(([o,t])=>t.died===null&&home.has(o)&&home.get(o)!==valley&&tieTo(w,h,o).familiarity>=R.apartFamiliarity);
+      if(grown.filter(knows).length*3>=grown.length)continue;
+      const child=newGroup(w,valley,id);changeMembership(w,members,child.id);
+      for(const h of members)home.delete(h.id);
+    }
   }
 }
 /** Sparse, directional encounter observations, not a belief or opinion broadcast.

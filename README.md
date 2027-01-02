@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.13.0 — opt-in experimental woodland food and voluntary local councils.**
+**Version 0.15.0 — review, balance and speed.** See [what changed and why](docs/REBALANCE.md). New worlds start with three peoples of 15 by default; every earlier world type is still available.
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 
@@ -136,6 +136,10 @@ Schema v15 opts into individual food expectations, voluntary birth spacing, shar
 
 New worlds default to **Emergent community · refined ecology** without a method grant; choose **Refined ecology (fixed population)** for controls. Mixed paid excursions, voluntary seed-bank retention, finite root-supported regrowth, nutrient-aware allocation and harvest-based planning improve real access without faster skill or crop growth. All three 10-year growing trials reach ten people without modeled shortfalls; one constant-population control sustains three founders for 30 years, but all three growing extensions eventually fail. See [sustainability contract and evidence](docs/ECOLOGY_SUSTAINABILITY_REFINEMENT.md). Run `npm run ecology:sustainability-trials`. v13 saves preserve the older rules.
 
+
+## Balance (v0.15.0)
+
+Choose **Three peoples · 45 founders (recommended)**. Hungry people look for food in the next valley, starvation follows real evidence, neighbours can trade, and councils weigh how far they trust you. See [the findings, trials and limits](docs/REBALANCE.md).
 
 ## Tribal evolution H1–H10 (v0.10.0)
 

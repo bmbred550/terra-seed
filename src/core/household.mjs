@@ -29,6 +29,9 @@ export const HOUSEHOLD_RULES=Object.freeze({
   // G2 household view (schema v17): shared productivity, seasons, own load.
   minPooledHours:120,minSeasonHours:40,cropYearEndDay:280,surePooledHours:2000,doubtMargin:.2,
   loadMemoryDays:60,easyLoad:.6,loadMargin:.6,healthMargin:.5,raiseYears:18,
+  // v0.15.0: share of the food left standing that is new each year. Ripe seed rots at .2%
+  // a day and roots at .07% in this model, so about half and a quarter; the lower is used.
+  renewedShare:.25,newsDays:365,
   adultSharing:.15,baseReserveDays:7,autumnReserveDays:7,memoryReserveDays:14
 });
 const R=HOUSEHOLD_RULES,nonneg=v=>Number.isFinite(v)&&v>=0,ratio=v=>nonneg(v)&&v<=1;
@@ -313,6 +316,22 @@ function sharedChildOutlook(world,h,projection){
     const recurring=projection.recurring??Math.max(0,projection.eatenNow+seen*share);
     result.yieldEvidence=projection.recurring!==null?'two-comparable-years':'provisional';
     result.landSecurity=Math.min(...projection.horizons.map(t=>(recurring+stock/(365*t.years))/t.kcal));
+  }else if(world.regionalRebalance){
+    // What a camp leaves uneaten is not one heap to be finished. Someone who watched
+    // this ground for a whole year saw much of it rot and come again; a share of that
+    // could feed somebody. Only the camp's own share counts, and a year of decline
+    // (seen, below zero) takes away from it just as before.
+    const eaten=world.humans.reduce((n,x)=>n+(isAlive(x)?needsFor(x,world.tick).energyKcal:0),0),share=eaten>0?Math.min(1,projection.eatenNow/eaten):1;
+    const again=o.land.last===null?0:R.renewedShare*o.land.last*projection.wild.areaM2/365,stock=projection.wild.kcal;
+    // People who move about do not live off one valley. What somebody from this camp saw
+    // next door within the year counts in the same way, shared with whoever lives there.
+    // Without this, groups that moved every year never stayed long enough to trust any
+    // land, and grew old without children.
+    const s=world.valleys,here=world.humans.filter(isAlive).length,nearby=[s.here-1,s.here+1].reduce((n,v)=>{
+      const x=s.news[s.here]?.[v];
+      return x?.foodM2===undefined||world.ecology.day-x.day>R.newsDays?n:n+x.foodM2*projection.wild.areaM2*here/(here+x.people);
+    },0)*R.renewedShare/365;
+    result.landSecurity=Math.min(...projection.horizons.map(t=>Math.max(0,projection.eatenNow+share*(seen+again+nearby+stock/(365*t.years)))/t.kcal));
   }else result.landSecurity=Math.min(...projection.horizons.map(t=>Math.max(0,projection.eatenNow+seen+projection.wild.kcal/(365*t.years))/t.kcal));
   result.security=Math.min(result.workSecurity,result.leanSecurity,result.landSecurity);
   result.illnessCover=(projection.storedKcal+R.illnessCoverDays*projection.coverHours*p.rate)/(R.illnessCoverDays*projection.kcalNow);
