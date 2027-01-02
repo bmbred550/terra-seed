@@ -157,3 +157,9 @@ migration. 349 tests pass; paired three-year drought trials for two seeds
 recorded fewer water deficits and dehydration deaths, with more movement.
 [Contract, evidence and remaining Q2–Q7 gates](ENVIRONMENTAL_RESILIENCE.md).
 No long-horizon or browser claim.
+
+## 2027-01-02 — v0.17.0 Q3 regional economy (first experimental slice)
+
+Schema 34 adds opt-in actual food aid at paid meetings, with three-day
+donor nutrition reserve, meaningful receiver need, cargo labor and refusal.
+Separate aid ledger and camp UI; not barter. [Evidence and limits](REGIONAL_AID.md).

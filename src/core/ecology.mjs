@@ -2,7 +2,7 @@ import {initialResilience,validResilience} from './resilience.mjs';
 import {FOOD_TYPES,FOOD_KEYS,SETTLEMENT_FOOD_KEYS,foodKeys} from './food-types.mjs';
 import {initialGovernance,validGovernance} from './governance.mjs';
 import {builtArea,structureDryKg,wearStructures,validSettlement} from './settlement.mjs';
-import {initialExchange,validExchange} from './exchange.mjs';
+import {initialExchange,validExchange,initialAid,validAid} from './exchange.mjs';
 import {initialTechnology,technologyDryKg,validTechnology} from './technology-state.mjs';
 import {initialYieldEvidence,validYieldEvidence} from './food-forecast.mjs';
 /** Regional ecology E1–E3/E5–E6. Patch stocks are authoritative; local cells
@@ -84,6 +84,7 @@ export function initialEcology(world,{refined=false}={}){
   if(world.governanceMode!=null)e.governance=initialGovernance();
   if(world.regionalExchange)e.exchange=initialExchange(world.regionalSettlement);
   if(world.regionalResilience)e.resilience=initialResilience();
+  if(world.regionalAid)e.aid=initialAid();
   e.ledger.initial=ecologyTotals(e);
   return e;
 }
@@ -123,7 +124,7 @@ export function validEcology(world){
   if(!e.ledger.initial||!['dryKg','waterL','nitrogenKg'].every(k=>finite(e.ledger.initial[k]))||!keys.every(k=>finite(e.ledger[k]))||
      !['energyDemandKcal','energyIntakeKcal','shortfallDays','proteinShortfallDays','fatShortfallDays','waterShortfallDays','personDays','harvestKg','travelHours','labourHours'].every(k=>finite(e.metrics[k]))||(world.regionalLearning?!int(e.metrics.reserveHunted):e.metrics.reserveHunted!==undefined))return false;
   if(e.day===0?e.lastDay!==null:(!e.lastDay||!['energyDemandKcal','energyIntakeKcal','shortfalls'].every(k=>finite(e.lastDay[k]))))return false;
-  if((world.regionalYield?!int(e.metrics.yieldSurveyVisits):e.metrics.yieldSurveyVisits!==undefined)||!validYieldEvidence(world)||!validFarming(world)||!validTechnology(world)||!validExchange(world))return false;
+  if((world.regionalYield?!int(e.metrics.yieldSurveyVisits):e.metrics.yieldSurveyVisits!==undefined)||!validYieldEvidence(world)||!validFarming(world)||!validTechnology(world)||!validExchange(world)||!validAid(world))return false;
   // Daily rounding adds up in long worlds (about 0.02 L of 224 million L after 44
   // years), so the allowance grows with age once a world is past 20 years.
   const balance=ecologyBalance(e),tot=ecologyTotals(e),age=Math.max(1,e.day/7300);

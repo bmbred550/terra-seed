@@ -1,6 +1,6 @@
 # Terra Seed — project vision, delivery plan and agent handover
 
-**Current release:** 2027-01-02, v0.16.0 / schema v33 / [main](https://github.com/bmbred550/terra-seed/tree/main). This is a strategic overview and entry point for developers, not a second competing implementation roadmap. [ROADMAP.md](ROADMAP.md) owns the detailed delivery history and next scoped milestones; [PROJECT_STATUS.md](PROJECT_STATUS.md) owns release evidence. Update the baseline, status and next priorities in this document when a milestone changes. Detailed contracts and owner decisions take precedence over this summary. Proposed future scopes and numerical targets require review; this document does not authorize implementing them all.
+**Current release:** 2027-01-02, v0.17.0 / schema v34 / [main](https://github.com/bmbred550/terra-seed/tree/main). This is a strategic overview and entry point for developers, not a second competing implementation roadmap. [ROADMAP.md](ROADMAP.md) owns the detailed delivery history and next scoped milestones; [PROJECT_STATUS.md](PROJECT_STATUS.md) owns release evidence. Update the baseline, status and next priorities in this document when a milestone changes. Detailed contracts and owner decisions take precedence over this summary. Proposed future scopes and numerical targets require review; this document does not authorize implementing them all.
 
 ## 1. Vision
 
@@ -119,3 +119,6 @@ See [Q2 implementation and Q2–Q7 gates](ENVIRONMENTAL_RESILIENCE.md).
 Keep Q1 with Claude. Realized histories may diverge across intentional mechanic
 revisions; deterministic replay of the same rules and seed remains necessary.
 Do not select population outcomes or schedule historical milestones.
+
+Q3's first experimental slice is [regional food aid](REGIONAL_AID.md);
+the remaining economic and society milestones remain open.

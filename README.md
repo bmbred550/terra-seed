@@ -176,3 +176,8 @@ rules. See [P1–P6 implementation and validation](docs/STRATEGIC_GOVERNANCE.md)
 for regional drought, observed water availability and voluntary water-aware
 migration. Previous scenarios remain unchanged. See
 [implementation and evidence](docs/ENVIRONMENTAL_RESILIENCE.md).
+
+**Experimental regional food aid (v0.17.0):** select Water resilience & food
+aid to enable paid same-affiliation surplus sharing. Donors retain a modeled
+three-day nutrition reserve; actual stocks and labor constrain aid. See
+[regional aid](docs/REGIONAL_AID.md).

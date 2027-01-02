@@ -504,6 +504,6 @@ export function validValleys(world){
 /** One line per camp for the interface. */
 export function campOverview(world){
   if(!world.valleys)return [];
-  return [{n:0,foundedDay:0},...world.valleys.list].map(v=>({n:v.n,...(world.regionalGeography?{profile:regionalProfile(world,v.n).label}:{}),foundedDay:v.foundedDay,firstSeenDay:v.firstSeenDay??0,people:people(world,v.n),foodKg:Object.values((v.n===0?world:v).ecology.store).reduce((a,b)=>a+b,0),...(world.regionalResilience?{water:(v.n===0?world:v).ecology.resilience.source.at(-1)??null,downstreamL:(v.n===0?world:v).ecology.resilience.carriedL,waterDepartures:(v.n===0?world:v).ecology.resilience.waterDepartures}:{})}));
+  return [{n:0,foundedDay:0},...world.valleys.list].map(v=>({n:v.n,...(world.regionalGeography?{profile:regionalProfile(world,v.n).label}:{}),foundedDay:v.foundedDay,firstSeenDay:v.firstSeenDay??0,people:people(world,v.n),foodKg:Object.values((v.n===0?world:v).ecology.store).reduce((a,b)=>a+b,0),...(world.regionalResilience?{water:(v.n===0?world:v).ecology.resilience.source.at(-1)??null,downstreamL:(v.n===0?world:v).ecology.resilience.carriedL,waterDepartures:(v.n===0?world:v).ecology.resilience.waterDepartures}:{}),...(world.regionalAid?{aid:(v.n===0?world:v).ecology.aid}:{})}));
 }
 export const valleyName=n=>n===0?'Founding valley':(n>0?'Valley '+n+' east':'Valley '+-n+' west');

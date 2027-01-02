@@ -109,3 +109,30 @@ export function exchangeReport(w){
   for(const {ecology:e} of camps){transactions+=e.exchange.transactions;for(const k of keys(w.regionalSettlement))sentG[k]+=e.exchange.sentG[k];}
   return {transactions:transactions/2,sentG,camps:camps.map(({n,ecology:e})=>({n,...e.exchange}))};
 }
+
+// Q3: a voluntary, non-barter transfer. Both camps must be composed of the
+// same people, and the donor retains its modeled three-day balanced reserve.
+export const AID_RULES=Object.freeze({grams:250,reserveDays:3,meetingHours:.25});
+export const initialAid=()=>({sentG:0,receivedG:0});
+export function aidLot(w,donor,receiver,from,to){
+  const a=from.filter(isAlive),b=to.filter(isAlive),tribe=a[0]?.tribeId;
+  if(!tribe||!b.length||!a.every(h=>h.tribeId===tribe)||!b.every(h=>h.tribeId===tribe))return null;
+  const kg=AID_RULES.grams/1000,needs=req(w,b,1),coverage=mealCoverage(receiver,needs),reserve=req(w,a,AID_RULES.reserveDays);
+  if(covered(coverage)||storeRoom(receiver)<kg)return null;
+  for(const k of foodKeys(donor)){
+    if(donor.store[k]<kg||!covered(mealCoverage(foodEdit(donor,k,-kg),reserve)))continue;
+    const next=mealCoverage(foodEdit(receiver,k,kg),needs);
+    if(Object.keys(coverage).some(x=>next[x]>coverage[x]+1e-8)&&Object.keys(coverage).every(x=>next[x]+1e-8>=coverage[x]))return {key:'food:'+k,grams:AID_RULES.grams};
+  }
+  return null;
+}
+export function validAid(w){
+  const e=w.ecology,a=e.aid;
+  if(!w.regionalAid)return a===undefined;
+  return !!a&&Object.keys(a).length===2&&['sentG','receivedG'].every(k=>int(a[k])&&a[k]%AID_RULES.grams===0)&&a.sentG/1000<=e.ledger.departedKg+1e-7&&a.receivedG/1000<=e.ledger.arrivedKg+1e-7;
+}
+export function aidBalanced(w){
+  if(!w.regionalAid)return true;
+  const stocks=[w.ecology,...w.valleys.list.map(v=>v.ecology)];
+  return stocks.every(e=>e.aid&&int(e.aid.sentG)&&int(e.aid.receivedG))&&stocks.reduce((n,e)=>n+e.aid.sentG-e.aid.receivedG,0)===0;
+}
