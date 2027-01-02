@@ -23,6 +23,7 @@ import {FISH_BODY_DRY_KG,FISH_EDIBLE_DRY_KG,reachForPatch} from './hydrology.mjs
 import {loseDugPlants,FOOD_TYPES,patchDistance,storeRoom,SMALL_ANIMAL_BODY_DRY_KG,SMALL_ANIMAL_EDIBLE_DRY_KG} from './ecology.mjs';
 import {productionAction,createActionRegistry} from './decision/registry.mjs';
 import {evaluatePlans} from './decision/engine.mjs';
+import {seasonalOutlook,strategicReserveDays,strategicShares,seasonalPolicy,enactedPolicy} from './strategy.mjs';
 
 const WALK_M_H=1400,WORK_H=8;
 const clamp=(v,lo=0,hi=100)=>Math.max(lo,Math.min(hi,v));
@@ -310,18 +311,23 @@ function refinedGathering(world,everyone,requirements){
   const e=world.ecology,req=sharedRequirements(everyone,requirements),people=world.regionalPsychology?byReadiness(world,everyone):everyone;
   if(!req.energy)return;
   const days=world.regionalDemography?reserveDays(world,people):e.farming.bins?7:3;
-  for(const h of people){
+  const active=world.strategy&&people.some(h=>policyFor(world,h));
+  const forecast=active?seasonalOutlook(world,people):null;
+  // For an accepted plan, finish today's urgent collection first across all
+  // available people; only then spend remaining work on a future reserve.
+  for(const phase of active?['urgent','reserve']:['both'])for(const h of people){
     if(storeRoom(e)<=1e-8)break;
     if(h.needs.intent!=='auto'||workCapacity(world,h)<=0)continue;
     // First seek today's diverse food; available remaining time can build
     // multi-day reserves. Actual meal and emergency seed release remain later.
-    if(e.day%7===1&&h===people[0]){if(!scout(world,h))refreshKnown(world,h);}
+    if(phase!=='reserve'&&e.day%7===1&&h===people[0]){if(!scout(world,h))refreshKnown(world,h);}
     for(let trip=0;trip<2;trip++){
       const meal=world.regionalLearning?mealToday(e,req):null,today=meal??nutrientStock(e.store,plannedCropKg(e));
       const urgent=today.energy<req.energy-1e-7||today.protein<req.protein-1e-7||today.fat<req.fat-1e-7;
+      if(phase==='urgent'&&!urgent||phase==='reserve'&&urgent)break;
       const crisis=urgent&&huntsReserve(world,h),tryPlan=emergency=>mixedPlan(world,h,req,1,emergency,crisis,meal);
       if(!urgent&&withdrawn(world,h))break;
-      const policy=policyFor(world,h),targetDays=policy==='reserve'?days+2:policy==='immediate'?Math.max(1,days-1):days;
+      const policy=policyFor(world,h),baseDays=policy==='reserve'?days+2:policy==='immediate'?Math.max(1,days-1):days,targetDays=active?strategicReserveDays(world,h,baseDays,forecast):baseDays;
       let plan=urgent?tryPlan(false):mixedPlan(world,h,req,targetDays);
       if(!plan&&urgent)plan=tryPlan(true);
       // G2 memories are rough, so a place already worked can seem to hold a last
@@ -331,7 +337,8 @@ function refinedGathering(world,everyone,requirements){
       if(!plan&&urgent&&(refreshKnown(world,h)||scout(world,h)))plan=tryPlan(false)||tryPlan(true);
       if(!plan)break;
       const outcome=plan.jobs[0].kind==='fish'?fishAt(world,h,plan.p,plan.jobs[0].hours):gatherMixed(world,h,plan.p,plan.jobs,{emergency:plan.emergency,crisis:plan.crisis});
-      if(!urgent&&(policy==='reserve'||policy==='immediate')&&outcome.ok)e.governance.discretionaryTrips++;
+      if(!urgent&&(policy==='reserve'||policy==='immediate'||active&&seasonalPolicy(world,h))&&outcome.ok)e.governance.discretionaryTrips++;
+      if(!urgent&&outcome.ok&&outcome.harvestedKg>0)enactedPolicy(world,h,'food');
     }
   }
   const actual=nutrientStock(e.store,e.store.crop);
@@ -473,7 +480,7 @@ export function dailySubsistence(world,emit,beforeGather=()=>{},journeys,afterMe
   const sharedDemand=recipients.reduce((n,h)=>n+requirements.get(h.id).energyKcal,0);
   const shared=world.regionalEcologyRefinement?sharedRequirements(recipients,requirements):null;
   const meal=sharedDemand?(world.regionalEcologyRefinement?consumeBalanced(e,{energyKcal:sharedDemand,proteinKg:shared.protein+1e-10,fatKg:shared.fat+1e-10}):consume(e,{subsistence:{}},{energyKcal:sharedDemand})):null;
-  const shares=meal&&world.regionalDemography?mealShares(world,recipients,requirements,Math.min(1,meal.energyKcal/sharedDemand)):null;
+  const shares=meal&&world.regionalDemography?strategicShares(world,recipients,requirements,mealShares(world,recipients,requirements,Math.min(1,meal.energyKcal/sharedDemand))):null;
   const start={energyDemandKcal:0,energyIntakeKcal:0,shortfalls:0};
   for(const h of people){
     const req=requirements.get(h.id),s=h.subsistence,n=h.needs,m=e.metrics;

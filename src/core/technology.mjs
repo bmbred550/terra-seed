@@ -19,6 +19,7 @@ import {withValley} from './valleys.mjs';
 import {recordLateWork} from './household.mjs';
 import {methodsIn} from './knowledge-state.mjs';
 import {PURPOSES,APPLICATIONS,INVENTION_RULES as I,designEvidence as generatedEvidence,designPreference,problemHours,newProblemHours,costlyDesign} from './invention.mjs';
+import {seasonalOutlook,seasonalPolicy,enactedPolicy} from './strategy.mjs';
 
 const totalMass=m=>MATERIAL_KEYS.reduce((n,k)=>n+m[k],0);
 const actorNumber=h=>Number(h.id.split(':')[1]);
@@ -268,22 +269,27 @@ function settlementWork(w,available){
   if(!w.regionalSettlement)return false;
   const e=w.ecology,s=e.settlement,t=state(w),people=w.humans.filter(isAlive).length,food=e.store.fish+e.store.meat;
   const qualified=available.filter(h=>ageYears(h,w.tick)>=18&&knows(w,h,'cordage'));
-  const workers=role=>qualified.slice().sort((a,b)=>Number(policyFor(w,b)==='preserve')-Number(policyFor(w,a)==='preserve')||(s.roles[b.id]?.[role]??0)-(s.roles[a.id]?.[role]??0)||stable(a,b));
+  const preservation=h=>policyFor(w,h)==='preserve'||w.strategy&&seasonalPolicy(w,h);
+  const workers=role=>qualified.slice().sort((a,b)=>Number(preservation(b))-Number(preservation(a))||(s.roles[b.id]?.[role]??0)-(s.roles[a.id]?.[role]??0)||stable(a,b));
   if(food>=.1&&s.racks&&dryingWeather(w)){
     for(const h of workers('dry')){
       const kind=e.store.fish>e.store.meat?'fish':'meat',kg=Math.min(e.store[kind],Math.max(0,s.racks-(s.dryDay===day(w)?s.driedTodayKg:0)),Math.max(0,spare(w,h)-travelToCamp(w,h))/2);
-      if(kg>=.1&&dryFood(w,h,kind,kg)){if(policyFor(w,h)==='preserve')e.governance.preserveActions++;return true;}
+      if(kg>=.1&&dryFood(w,h,kind,kg)){if(preservation(h))e.governance.preserveActions++;enactedPolicy(w,h,'food');return true;}
     }
   }
   const cold=regionalWeather(w,day(w)).temperatureC<12;
   // Respond to observed local cold or perishable surplus, not a fixed build queue.
-  const kind=(food>=.5||food>=.1&&qualified.some(h=>policyFor(w,h)==='preserve'))&&s.racks===0?'rack':cold&&s.shelters*2<people?'shelter':null;
+  // Preparation must address an observed use: recent paid fishing practice,
+  // or actual surplus. Do not allocate a scarce rack to an abstract score.
+  const fishEvidence=Object.values(s.roles).some(r=>e.day-r.day<=30&&r.fish>=2);
+  const prepared=w.strategy&&qualified.some(preservation)&&fishEvidence&&seasonalOutlook(w).reserveDays>=3;
+  const kind=(food>=.5||food>=.1&&qualified.some(preservation)||prepared)&&s.racks===0?'rack':cold&&s.shelters*2<people?'shelter':null;
   if(!kind)return false;
   const r=STRUCTURES[kind];
   for(const h of workers('build')){
     const missing=['wood','fibre'].find(k=>t.stock[k]<r[k]);
     if(missing){if(collectFor(w,h,missing,r[missing]-t.stock[missing]))return true;}
-    else if(buildStructure(w,h,kind)){if(kind==='rack'&&policyFor(w,h)==='preserve')e.governance.preserveActions++;return true;}
+    else if(buildStructure(w,h,kind)){if(kind==='rack'&&preservation(h)){e.governance.preserveActions++;enactedPolicy(w,h,'food');}return true;}
   }
   return false;
 }
@@ -297,6 +303,7 @@ export function updateTechnology(w){
   // Keep a modest, demand-proportional pool: components for assembly or a
   // reserve tool for simultaneous workers; never manufacture for a score.
   const target=Math.max(1,Math.ceil(people.length/4));
+  if(w.strategy&&available.some(h=>seasonalPolicy(w,h))&&settlementWork(w,available))return;
   const amount=id=>t.goods.filter(g=>g.kind===id).length;
   const holders=id=>people.some(h=>h.technology.methods[id]?.learnedDay!=null);
   // Lessons before discretionary production when a willing apprentice exists.

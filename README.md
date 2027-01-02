@@ -154,3 +154,16 @@ See [regional society design and validation](docs/REGIONAL_SOCIETY.md). Run matc
 ## Experimental settlement economy (v0.12.0)
 
 Select **Woodland & river settlements** (100 or 45 founders) for actual woodland canopy, wider freshwater reaches, renewable deadwood, paid fishing, shelters, drying racks, recent paid work specialization and three-valley social/trade trips. The existing Five regions scenario is still the default because larger-founder stability has not been established. See [settlement mechanics and trial evidence](docs/SETTLEMENT_ECOLOGY.md). Run `npm run settlement:trials -- 1 10 5 20 settlement`. No saltwater coast, full occupations or multi-day cargo yet.
+
+## Strategic governance v0.14.0 (experimental)
+
+Select **Strategic governance · 45 founders (experimental)** and start a new
+world. Propose seasonal preparation, protection of vulnerable members,
+trade/diplomacy or relocation in the local council; existing reserve,
+preservation and immediate priorities remain available. Agreements require
+actual willing residents and paid time, and real work can fail. The
+founding-community objective requires sustained welfare and reserve security,
+living children, learned technology, real intertribal exchange and
+actual successful signed collective work, not mere survival. You may explicitly continue a valid living successor or
+splinter, without automatic victory. Existing saves retain their former
+rules. See [P1–P6 implementation and validation](docs/STRATEGIC_GOVERNANCE.md).

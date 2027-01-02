@@ -130,3 +130,13 @@ Schema v20, new mode `regionalCulture`. Quarrels stay open until both agree to e
 ## v0.7.0 — Phase I, first part: the player as an assistant
 
 Schema v21, new mode `regionalAdvice`. The player suggests, up to three times in 30 days; each adult decides from trust, respect for authority, beliefs, feelings and what people they respect answered. Orders and changing the land by hand are gone in this mode. **257 tests pass**; older modes give the same results, and a silent assistant changes nothing. In 16 worlds of 60 years, repeating the same advice every month mostly ended with fewer people than saying nothing. See [PHASE_I_ADVICE.md](PHASE_I_ADVICE.md).
+
+## 2027-01-01 — v0.14.0 strategic governance P1–P6
+
+Experimental schema 31 enables the six approved priorities in the **Strategic
+governance · 45 founders** scenario without changing the existing default or
+granting resources, skill or obedience. The new optional strategy state
+tracks the actual selected community and a multi-year objective rather
+than total world headcount. See [the implementation and test evidence](STRATEGIC_GOVERNANCE.md).
+Governance is still informal; full player identity, formal treaties, and
+long-run balance are not complete.

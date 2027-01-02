@@ -141,3 +141,15 @@ Done: the player as an assistant ([PHASE_I_ADVICE.md](PHASE_I_ADVICE.md)). Next:
 ## Society integration gate (v0.13.0 onward)
 
 The revised six-step track has begun with the [regional society experiment](REGIONAL_SOCIETY.md). Advance only after stress trials demonstrate real causal consequences of neglected systems. Next: land stewardship and collective storage/distribution allocation; richer willingness and leadership continuity; varied rival strategies; multi-seed 60–200-year matched trials and an explicit meaningful success condition. Do not force collapse by scripted penalties or retune yields to a target outcome.
+
+## v0.14.0 — P1–P6 strategic governance (experimental)
+
+[Strategic governance contract and validation](STRATEGIC_GOVERNANCE.md).
+Implemented seasonal outlook and active reserve planning, cooperative
+work ordering and preventive physical storage/preservation, optional
+vulnerable-member ration protection with personally experienced fairness,
+explicit successor affiliation, proactive paid contacts/migration planning
+and a tribe-specific multi-year development objective. The balance gate
+remains open until enough paired trials demonstrate meaningful influence,
+early crisis prevention and generational viability; do not advance to
+formal warfare/governments merely because all six code slices exist.

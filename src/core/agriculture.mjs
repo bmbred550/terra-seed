@@ -16,6 +16,7 @@ import {discovered} from './mind.mjs';
 import {workCapacity,travelToCamp,travelToPatch,needsFor} from './subsistence.mjs';
 import {tileAtPoint} from './grid.mjs';
 import {FOOD_TYPES,patchForCell,storeRoom,SMALL_ANIMAL_BODY_DRY_KG,SMALL_ANIMAL_EDIBLE_DRY_KG} from './ecology.mjs';
+import {seasonalOutlook,seasonalPolicy,enactedPolicy} from './strategy.mjs';
 export const METHOD_IDS=['cultivation','domestication','woven-storage'];
 export function initialAgriculture(){return {knownMethods:[],cultivatorId:null,herderId:null,harvestedKg:0,meatHarvestedKg:0,captured:0};}
 export function validAgriculture(world){
@@ -213,7 +214,9 @@ function updateRefinedFarm(world){
   // With G2 the most practised person does the job others would take longer over,
   // so specialists emerge from practice instead of from whoever has the freest day.
   const skilled=(list,id)=>world.regionalLearning?list.map((h,i)=>({h,i,f:skillFactor(world,h,id)})).sort((a,b)=>b.f-a.f||a.i-b.i).map(a=>a.h):list;
-  const farmers=skilled(workers('cultivation'),'cultivation'),weaver=skilled(workers('woven-storage'),'woven-storage')[0];
+  const farmers=skilled(workers('cultivation'),'cultivation'),weavers=skilled(workers('woven-storage'),'woven-storage'),weaver=weavers[0];
+  const planner=world.strategy?weavers.find(h=>seasonalPolicy(world,h)):null;
+  const forecast=planner?seasonalOutlook(world):null;
   const total=world.humans.filter(isAlive).reduce((n,h)=>n+needsFor(h,world.tick).energyKcal,0);
   const yieldKgM2=world.regionalLearning?rememberedCropYield(world,farmers):expectedCropYield(e),target=farmers.length?Math.min(naturalArableArea(world,p),availableLand(world,p)-p.pastureM2,total*365*.25/(3800*yieldKgM2)):0;
   // Seed is set aside for the densest sowing someone here knows or could test.
@@ -224,7 +227,10 @@ function updateRefinedFarm(world){
   const keepFreeKg=world.regionalLearning?CRAFT_RULES.freshFoodDays*total/4000:0;
   const actualEnergy=Object.entries(e.store).reduce((n,[k,kg])=>n+kg*FOOD_TYPES[k].kcal,0);
   const secure=actualEnergy>=total&&(!e.lastDay||e.lastDay.energyIntakeKcal>=.95*e.lastDay.energyDemandKcal);
-  if(secure&&weaver&&storageCapacity(e)<total*7/4000+seedTarget+target*yieldKgM2+keepFreeKg)buildFoodBin(world,weaver.id);
+  // A consenting qualified storage specialist can prepare capacity before
+  // the lean season. Do not spend time on storage while today's food is short.
+  const storageDays=forecast?forecast.targetDays:7;
+  if(secure&&weaver&&storageCapacity(e)<total*storageDays/4000+seedTarget+target*yieldKgM2+keepFreeKg){const worker=planner??weaver;if(buildFoodBin(world,worker.id).ok)enactedPolicy(world,worker,'food');}
   if(harvestSeason(e.day)&&p.cropFoodKg>1e-8){
     for(const h of farmers){
       const kg=Math.min(p.cropFoodKg,storeRoom(e)-keepFreeKg,remainingHours(world,h,travelToPatch(world,h,p))*R.harvestKgHour*landEfficiency(world,h,p)*skillFactor(world,h,'cultivation'));

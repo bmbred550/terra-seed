@@ -44,3 +44,6 @@
 
 /* Tribal observer: long composed design IDs must wrap on narrow screens. */
 #tribe-list,#tribe-contacts,#tribe-history{overflow-wrap:anywhere} #tribe-list .actions{flex-wrap:wrap}
+
+/* Strategic council: keep new controls readable on compact touch displays. */
+#governance-panel button{min-height:44px;margin:3px 2px 3px 0;max-width:100%;white-space:normal}#strategy-details{margin-top:8px;display:grid;gap:8px;font-size:12px;line-height:1.4}#strategy-details[hidden]{display:none}#strategy-details h3{margin:2px 0;font-size:13px}#strategy-successors{display:flex;flex-wrap:wrap;gap:4px}

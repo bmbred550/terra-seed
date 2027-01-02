@@ -180,3 +180,16 @@ See [TRIBAL_EVOLUTION.md](TRIBAL_EVOLUTION.md). Tribal affiliation, founding-gro
 ## Regional society (schema 30, opt-in)
 
 See [REGIONAL_SOCIETY.md](REGIONAL_SOCIETY.md): patch-level woodland producers join the conservation ledger; local councils store one bounded temporary agreement and request per camp. Governance runs after meals and before discretionary contact/craft work. Commitments affect subsequent validated gathering and preservation planning, not the physical payment rules.
+
+## Strategic governance (schema 31, opt-in)
+
+See [STRATEGIC_GOVERNANCE.md](STRATEGIC_GOVERNANCE.md). `strategy.mjs` owns
+seasonal projections, supplemental ration shares, bounded individual
+fairness response, explicit player affiliation continuity and objective
+telemetry. Governance remains a local paid voluntary decision; the core
+subsistence, farm, technology, exchange and valley writers enforce their
+own prerequisites and costs. At the global day boundary record the selected
+community's actual outcomes after local processing, before archival. The
+v30 migration initializes strategy to null; old simulation semantics remain.
+The food taxonomy lives in dependency-free `food-types.mjs` and ecology
+re-exports its existing public names.
