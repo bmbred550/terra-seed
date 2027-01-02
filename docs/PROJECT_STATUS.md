@@ -148,3 +148,12 @@ tracks the actual selected community and a multi-year objective rather
 than total world headcount. See [the implementation and test evidence](STRATEGIC_GOVERNANCE.md).
 Governance is still informal; full player identity, formal treaties, and
 long-run balance are not complete.
+
+## 2027-01-02 — v0.16.0 Q2 environmental resilience (experimental first slice)
+
+Schema 33, explicit opt-in Water resilience scenario. Local drought variability,
+bounded water observations, paid downstream collection and water-aware voluntary
+migration. 349 tests pass; paired three-year drought trials for two seeds
+recorded fewer water deficits and dehydration deaths, with more movement.
+[Contract, evidence and remaining Q2–Q7 gates](ENVIRONMENTAL_RESILIENCE.md).
+No long-horizon or browser claim.

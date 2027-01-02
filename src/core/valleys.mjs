@@ -1,3 +1,4 @@
+import {WATER_RULES,waterSight,waterOutlook,validWaterSight} from './resilience.mjs';
 import {exchangeQuote,matchExchange,freshQuote,EXCHANGE_RULES} from './exchange.mjs';
 import {noteTribeMove,coordinationMargin,curiousToVisit,considerAffiliations,TRIBE_RULES} from './tribes.mjs';
 /** More than one camp (v0.4.12). Each camp has a valley of its own: 1 km² of land,
@@ -159,7 +160,7 @@ export function visitValley(world,h,n,{social=false,seekId=null,fleeing=false}={
     for(const o of met)if(o.mind.ties[h.id])o.mind.ties[h.id].at=here;
   }
   if(world.regionalTechnology&&social)for(const o of met)noteTechnologyVisit(world,h,o,here,n);
-  const seen={day,plantsM2:plants/area,people:present.length,...(world.regionalRebalance?{foodM2:wholeMeals(roots,rich)/area}:{})};
+  const seen={day,plantsM2:plants/area,people:present.length,...(world.regionalRebalance?{foodM2:wholeMeals(roots,rich)/area}:{}),...(world.regionalResilience?{water:waterSight(world,h,e)}:{})};
   (s.news[here]??={})[n]=seen;return {...seen,met};
 }
 /** A person with the children who depend on them and whoever shares those children. */
@@ -180,6 +181,7 @@ export function considerValleys(world){
   const e=world.ecology,here=s.here,day=e.day,sides=[here-1,here+1],news=s.news[here]??{};
   const usual=e.lastDay&&e.lastDay.energyDemandKcal>0;if(!usual)return;
   const adults=world.humans.filter(h=>canGo(world,h)).sort(byId);
+  if(world.regionalResilience)considerWater(world);
   if(world.regionalRebalance)considerHunger(world);
   let doubters=[];
   if(world.strategy&&day%R.considerEveryDays===0){
@@ -327,7 +329,7 @@ export function prospect(world,n){
  * together or not at all. */
 function chooseToMove(world,doubters,only=null){
   const s=world.valleys,here=s.here,day=world.ecology.day,news=s.news[here]??{},plantsHere=rememberedPlants(world),living=world.humans.filter(isAlive).length;
-  const choices=(only===null?[here-1,here+1]:[only]).filter(n=>news[n]&&day-news[n].day<=R.forgetDays).sort((a,b)=>news[b].plantsM2/(news[b].people+1)-news[a].plantsM2/(news[a].people+1)||b-a);
+  const choices=(only===null?[here-1,here+1]:[only]).filter(n=>news[n]&&day-news[n].day<=R.forgetDays&&(!world.regionalResilience||!news[n].water||day-news[n].water.day>WATER_RULES.newsDays||news[n].water.litres>=3*(news[n].people+1))).sort((a,b)=>news[b].plantsM2/(news[b].people+1)-news[a].plantsM2/(news[a].people+1)||b-a);
   if(!choices.length||!(plantsHere>0))return;
   const n=choices[0],there=news[n].plantsM2,going=leaving(world),party=new Set(),willing=new Set(doubters);
   let adults=0;
@@ -340,6 +342,39 @@ function chooseToMove(world,doubters,only=null){
     for(const x of unit)party.add(x);adults+=grown.length;
   }
   if(adults>=(news[n].people>0?1:R.minPioneers))s.moving.push({from:here,to:n,ids:[...party].sort(byId).map(h=>h.id)});
+}
+/** A declining local drinking source or unmet actual water need motivates
+ * paid adjacent reconnaissance. The whole household compares recent news;
+ * it cannot know remote supplies without a visitor. */
+export function considerWater(world){
+  const s=world.valleys,e=world.ecology,here=s.here,day=e.day;
+  const going=leaving(world),living=world.humans.filter(h=>isAlive(h)&&!going.has(h.id));
+  const demand=living.reduce((n,h)=>n+needsFor(h,world.tick).waterL,0);
+  const outlook=waterOutlook(e,demand);
+  const thirsty=h=>h.subsistence.waterL<.95*needsFor(h,world.tick).waterL;
+  const urgent=living.some(thirsty);
+  if(!demand||!outlook||!urgent&&!outlook.warning)return;
+  const adults=living.filter(h=>urgent?canFlee(world,h):canGo(world,h)).sort(byId);
+  if(!adults.length)return;
+  const sides=[here-1,here+1],news=s.news[here]??{};
+  // A visit is a real round trip and survey; at most one new water look/day.
+  const stale=sides.filter(n=>!news[n]?.water||day-news[n].water.day>=WATER_RULES.lookDays).sort((a,b)=>(news[a]?.water?.day??-1)-(news[b]?.water?.day??-1)||a-b);
+  if(stale.length){const h=adults.find(h=>hasTime(world,h));if(h)visitValley(world,h,stale[0],{fleeing:urgent});}
+  const seen=s.news[here]??{},best=sides.filter(n=>seen[n]?.water&&day-seen[n].water.day<=WATER_RULES.newsDays&&seen[n].foodM2>0).sort((a,b)=>seen[b].water.litres/(seen[b].people+1)-seen[a].water.litres/(seen[a].people+1)||a-b)[0];
+  if(best===undefined)return;
+  const party=new Set(),willing=new Set(adults),water=seen[best].water.litres;
+  for(const h of adults){
+    if(party.has(h))continue;
+    const unit=household(world,h),grown=unit.filter(x=>age(world,x)>=18);
+    if(unit.some(x=>going.has(x.id)||party.has(x))||!grown.every(x=>willing.has(x)))continue;
+    const unitDemand=unit.reduce((n,x)=>n+needsFor(x,world.tick).waterL,0);
+    const partyDemand=[...party].reduce((n,x)=>n+needsFor(x,world.tick).waterL,0);
+    const there=water/Math.max(1,3*seen[best].people+partyDemand+unitDemand);
+    const now=outlook.expectedL/Math.max(1,demand-partyDemand);
+    if(there<1||!grown.every(x=>there>now*(1+Math.max(0,WATER_RULES.margin+x.outlook.caution*.5+adviceMargin(world,x,best)+coordinationMargin(world,x,party)))))continue;
+    for(const x of unit)party.add(x);
+  }
+  if(party.size)s.moving.push({from:here,to:best,ids:[...party].sort(byId).map(h=>h.id),water:true,...(urgent?{hunger:true}:{})});
 }
 /** v0.15.0. Long before a year has passed, anyone can see that the seeds, roots and
  * animals around the camp will not last. Someone who expects that, or is already
@@ -358,10 +393,10 @@ function considerHunger(world){
   if(!worried.length)return;
   // While parts of this valley are unseen, an extra pair of eyes here comes first.
   const starving=worried.some(hungry);if(!starving&&e.knownPatches.length<e.patches.length)return;
-  const news=s.news[here]??{},sides=[here-1,here+1],old=sides.filter(n=>!news[n]||news[n].foodM2===undefined||day-news[n].day>=R.hungerLookDays).sort((a,b)=>(news[a]?.day??-1)-(news[b]?.day??-1)||b-a);
+  const news=s.news[here]??{},sides=[here-1,here+1],old=sides.filter(n=>!news[n]||news[n].foodM2===undefined||day-news[n].day>=R.hungerLookDays||world.regionalResilience&&(!news[n].water||day-news[n].water.day>=WATER_RULES.lookDays)).sort((a,b)=>(news[a]?.day??-1)-(news[b]?.day??-1)||b-a);
   for(const n of old){const scout=worried.find(h=>hasTime(world,h)&&visitValley(world,h,n,{fleeing:true}));if(!scout)break;}
   const around=meals/Math.max(1,all.areaM2),seen=s.news[here]??{};
-  const best=sides.filter(n=>seen[n]?.foodM2!==undefined&&day-seen[n].day<=R.hungerNewsDays).sort((a,b)=>seen[b].foodM2/(seen[b].people+1)-seen[a].foodM2/(seen[a].people+1)||b-a)[0];
+  const best=sides.filter(n=>seen[n]?.foodM2!==undefined&&day-seen[n].day<=R.hungerNewsDays&&(!world.regionalResilience||seen[n].water&&day-seen[n].water.day<=WATER_RULES.newsDays&&seen[n].water.litres>=3*(seen[n].people+1))).sort((a,b)=>seen[b].foodM2/(seen[b].people+1)-seen[a].foodM2/(seen[a].people+1)||b-a)[0];
   if(best===undefined)return;
   const party=new Set(),willing=new Set(worried);
   for(const h of worried){
@@ -369,6 +404,7 @@ function considerHunger(world){
     const unit=household(world,h),grown=unit.filter(x=>age(world,x)>=18);
     if(unit.some(x=>going.has(x.id)||party.has(x))||!grown.every(x=>willing.has(x)))continue;
     const there=seen[best].foodM2/(seen[best].people+party.size+unit.length),now=around/Math.max(1,living.length-party.size);
+    if(world.regionalResilience&&seen[best].water.litres<3*(seen[best].people+party.size+unit.length))continue;
     if(grown.every(x=>there>now*(1+R.hungerMargin+R.cautionMargin*.5*x.outlook.caution+adviceMargin(world,x,best)+coordinationMargin(world,x,party))))for(const x of unit)party.add(x);
   }
   if(party.size)s.moving.push({from:here,to:best,ids:[...party].sort(byId).map(h=>h.id),hunger:true});
@@ -389,7 +425,8 @@ function forgetPlace(world,n,first){
     const e=world.ecology,k=world.knowledge,p=e.patches[0];
     e.knownPatches=[p.id];e.observed={[p.id]:patchImpression(world.seed,first.id,e.day,p,0,lookSpread(R.lookHours))};
     if(k.tendingTrial){k.tendingTrial=null;k.craftTrials['wild-tending'].abandoned++;}
-    k.tended={};if(world.regionalRebalance&&e.exchange)e.exchange.quotes={}; // what strangers were told here is not ours
+    k.tended={};if(world.regionalResilience){e.resilience.source=[];e.resilience.reaches={};}
+    if(world.regionalRebalance&&e.exchange)e.exchange.quotes={}; // what strangers were told here is not ours
     if(world.regionalTechnology)e.technology.observed={};if(e.settlement){e.settlement.fishSeen={};e.settlement.roles={};}if(e.governance){e.governance.plan=null;e.governance.request=null;}if(world.regionalYield)e.yieldEvidence=initialYieldEvidence();delete world.valleys.news[n];
   });
 }
@@ -405,6 +442,7 @@ export function setOut(world,emit){
     // another commitment). Do not take food or move anyone until the whole party
     // and household are revalidated in their source valley.
     const distance=Math.abs(m.to-m.from);
+    if(m.water&&(!world.regionalResilience||distance!==1||!s.news[m.from]?.[m.to]?.water||world.ecology.day-s.news[m.from][m.to].water.day>WATER_RULES.newsDays))continue;
     if(distance>2||world.regionalContact&&(!routeKnown(world,m.from,m.to)||distance>1&&(!fresh(s.news[m.from]?.[m.to],world.ecology.day)||!livingAt(world,m.to).length)))continue;
     const ids=new Set(m.ids),left=residents(world,m.from).filter(isAlive),there=residents(world,m.to),wasEmpty=!there.some(isAlive);
     const ready=withValley(world,m.from,()=>{
@@ -416,6 +454,7 @@ export function setOut(world,emit){
     const places=placesFor(world,there,party.length);if(!places)continue;
     withValley(world,m.from,()=>{for(const h of party){abandonKnowledgeTrial(world,h);const f=h.learning.field;h.learning.field=f.sownDay===null||f.sownDay===world.ecology.farming.sownDay?{...f,sownDay:null,close:false,seen:null}:fieldMemory(world,h);}});
     if(world.strategy)withValley(world,m.from,()=>{const actor=adults.find(h=>policyFor(world,h)==='relocate'&&h.tribeId===world.strategy.tribe);if(actor)enactedPolicy(world,actor,'migration');});
+    if(m.water)from.resilience.waterDepartures+=party.length;
     if(wasEmpty)forgetPlace(world,m.to,adults[0]);
     const stock=Object.values(from.store).reduce((a,b)=>a+b,0),take=Math.min(R.carryKg*adults.length,stock*party.length/left.length,storeRoom(to));
     if(stock>0&&take>0){for(const k of Object.keys(from.store)){const kg=from.store[k]*take/stock;from.store[k]=Math.max(0,from.store[k]-kg);to.store[k]+=kg;from.ledger.departedKg+=kg;to.ledger.arrivedKg+=kg;}}
@@ -432,9 +471,10 @@ export function setOut(world,emit){
       const reverse=s.news[m.to]??={};if(!reverse[mid]||reverse[mid].day<memory.day)reverse[mid]={...memory};
       s.longMoves+=party.length;
     }
+    const priorWater=s.news[m.to]?.[m.from]?.water,originWater=from.resilience?.source.at(-1);
     const ripe=n=>world.regionalRebalance?{foodM2:withValley(world,n,()=>{const k=knownMeals(world);return k.areaM2?k.kcal/k.areaM2:0;})}:{};
-    (s.news[m.to]??={})[m.from]={day,plantsM2:plants(m.from),people:people(world,m.from),...ripe(m.from)};
-    const before=s.news[m.from]?.[m.to];(s.news[m.from]??={})[m.to]={day,plantsM2:before?.plantsM2??0,people:people(world,m.to),...(world.regionalRebalance&&before?.foodM2!==undefined?{foodM2:before.foodM2}:{})};
+    (s.news[m.to]??={})[m.from]={day,plantsM2:plants(m.from),people:people(world,m.from),...ripe(m.from),...(world.regionalResilience&&(originWater||priorWater)?{water:{...(originWater??priorWater)}}:{})};
+    const before=s.news[m.from]?.[m.to];(s.news[m.from]??={})[m.to]={day,plantsM2:before?.plantsM2??0,people:people(world,m.to),...(world.regionalRebalance&&before?.foodM2!==undefined?{foodM2:before.foodM2}:{}),...(world.regionalResilience&&before?.water?{water:{...before.water}}:{})};
     s.moves+=party.length;emit(world,founded?'camp.founded':'camp.joined',{valley:m.to,from:m.from,people:party.length});
   }
   return journeys;
@@ -457,13 +497,13 @@ export function validValleys(world){
   let last=-1;for(const c of s.climates){if(!int(c.day)||c.day<=last||!['temperatureC','rainMmPerHour','sunlight'].every(k=>Number.isFinite(c[k])))return false;last=c.day;}
   if(!world.humans.every(h=>numbers.has(h.valley)&&(h.valley===0||valleyRecord(world,h.valley).foundedDay!==null)))return false;
   const validRoute=(a,n)=>int(a)&&int(n)&&Math.abs(n-a)>0&&Math.abs(n-a)<=range(world)&&(Math.abs(n-a)===1||Array.from({length:Math.abs(n-a)-1},(_,i)=>a+(i+1)*Math.sign(n-a)).every(mid=>!!s.news[a]?.[mid]));
-  if(!Object.entries(s.news).every(([a,b])=>numbers.has(Number(a))&&Object.entries(b).every(([n,x])=>numbers.has(Number(n))&&validRoute(Number(a),Number(n))&&int(x.day)&&x.day>=0&&x.day<=day&&nn(x.plantsM2)&&(x.foodM2===undefined||world.regionalRebalance&&nn(x.foodM2))&&int(x.people)&&x.people>=0)))return false;
+  if(!Object.entries(s.news).every(([a,b])=>numbers.has(Number(a))&&Object.entries(b).every(([n,x])=>numbers.has(Number(n))&&validRoute(Number(a),Number(n))&&int(x.day)&&x.day>=0&&x.day<=day&&nn(x.plantsM2)&&(x.foodM2===undefined||world.regionalRebalance&&nn(x.foodM2))&&(x.water===undefined||world.regionalResilience&&validWaterSight(x.water,day))&&int(x.people)&&x.people>=0)))return false;
   const ids=new Set(world.humans.map(h=>h.id)),used=new Set();
-  return s.moving.every(m=>(m.hunger===undefined||world.regionalRebalance&&m.hunger===true)&&numbers.has(m.from)&&numbers.has(m.to)&&Math.abs(m.to-m.from)<=2&&validRoute(m.from,m.to)&&Array.isArray(m.ids)&&m.ids.length>0&&m.ids.every(id=>ids.has(id)&&!used.has(id)&&used.add(id)));
+  return s.moving.every(m=>(m.water===undefined||world.regionalResilience&&m.water===true&&Math.abs(m.from-m.to)===1)&&(m.hunger===undefined||world.regionalRebalance&&m.hunger===true)&&numbers.has(m.from)&&numbers.has(m.to)&&Math.abs(m.to-m.from)<=2&&validRoute(m.from,m.to)&&Array.isArray(m.ids)&&m.ids.length>0&&m.ids.every(id=>ids.has(id)&&!used.has(id)&&used.add(id)));
 }
 /** One line per camp for the interface. */
 export function campOverview(world){
   if(!world.valleys)return [];
-  return [{n:0,foundedDay:0},...world.valleys.list].map(v=>({n:v.n,...(world.regionalGeography?{profile:regionalProfile(world,v.n).label}:{}),foundedDay:v.foundedDay,firstSeenDay:v.firstSeenDay??0,people:people(world,v.n),foodKg:Object.values((v.n===0?world:v).ecology.store).reduce((a,b)=>a+b,0)}));
+  return [{n:0,foundedDay:0},...world.valleys.list].map(v=>({n:v.n,...(world.regionalGeography?{profile:regionalProfile(world,v.n).label}:{}),foundedDay:v.foundedDay,firstSeenDay:v.firstSeenDay??0,people:people(world,v.n),foodKg:Object.values((v.n===0?world:v).ecology.store).reduce((a,b)=>a+b,0),...(world.regionalResilience?{water:(v.n===0?world:v).ecology.resilience.source.at(-1)??null,downstreamL:(v.n===0?world:v).ecology.resilience.carriedL,waterDepartures:(v.n===0?world:v).ecology.resilience.waterDepartures}:{})}));
 }
 export const valleyName=n=>n===0?'Founding valley':(n>0?'Valley '+n+' east':'Valley '+-n+' west');

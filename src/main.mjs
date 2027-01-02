@@ -55,11 +55,12 @@ function updateCamps(){
   const camps=campOverview(whole),settled=camps.filter(c=>c.foundedDay!==null),panel=$('camps-panel');panel.hidden=settled.length<2&&!(whole.regionalContact&&camps.length>1);if(panel.hidden){$('exchange-panel').hidden=true;return;}
   const report=exchangeReport(whole),local=report?.camps.find(c=>c.n===shown);
   const sr=settlementReport(state.ecology??{});
-  const key=JSON.stringify([sr,shown,settled.map(c=>[c.n,c.people,Math.round(c.foodKg)]),camps.length,whole.regionalContact?whole.valleys.longVisits:0,whole.regionalContact?whole.valleys.longMoves:0,whole.regionalTribes?whole.valleys.news[shown]:null,report?.transactions??null,local?.quotes??null,whole.regionalGeography]);if(key===campKey)return;campKey=key;
+  const key=JSON.stringify([sr,shown,settled.map(c=>[c.n,c.people,Math.round(c.foodKg),c.water,c.downstreamL,c.waterDepartures]),camps.length,whole.regionalContact?whole.valleys.longVisits:0,whole.regionalContact?whole.valleys.longMoves:0,whole.regionalTribes?whole.valleys.news[shown]:null,report?.transactions??null,local?.quotes??null,whole.regionalGeography]);if(key===campKey)return;campKey=key;
   const list=$('camp-list');list.replaceChildren();
   for(const c of settled){
     const b=el('button','human');b.type='button';b.setAttribute('aria-pressed',String(c.n===shown));const name=el('span','name',valleyName(c.n)+(c.profile?' · '+c.profile:''));
     name.append(el('small','who',c.people?c.people+(c.people===1?' person':' people')+' · '+Math.round(c.foodKg)+' kg food · '+(c.n===0?'here from the start':'settled in year '+(Math.floor(c.foundedDay/365)+1)):'Nobody lives here now'));
+    if(whole.regionalResilience&&c.people)name.append(el('small','who',c.water?'Water seen: '+Math.round(c.water.litres)+' L (day '+c.water.day+') · '+Math.round(c.downstreamL)+' L collected downstream · '+c.waterDepartures+' water-driven departures':'No local water observation yet'));
     b.append(name);b.addEventListener('click',()=>showCamp(c.n));list.append(b);
   }
   const looked=camps.length-settled.length,note=looked?looked+(looked===1?' more valley has':' more valleys have')+' been visited, but not settled.':'';

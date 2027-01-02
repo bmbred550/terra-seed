@@ -1,3 +1,4 @@
+import {droughtFactor} from './resilience.mjs';
 /** Explicit scenario priors based on soil-water concepts, not measured site fits. */
 import {sin} from './dmath.mjs';
 import {geographyAt,landOffset,regionalProfile} from './geography.mjs';
@@ -51,5 +52,5 @@ export function regionalWeather(world,day){
   if(!p)return refinedWeather(world.seed,day,world.climate);
   const n=world.valleys?.here??0;
   const seed=(world.seed^Math.imul(n,0x9e3779b1))>>>0;
-  return refinedWeather(seed,day,{...world.climate,temperatureC:world.climate.temperatureC+p.temp,rainMmPerHour:world.climate.rainMmPerHour*p.rain});
+  return refinedWeather(seed,day,{...world.climate,temperatureC:world.climate.temperatureC+p.temp,rainMmPerHour:world.climate.rainMmPerHour*p.rain*(world.regionalResilience?droughtFactor(world.seed,n,day):1)});
 }
