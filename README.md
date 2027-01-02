@@ -171,3 +171,8 @@ living children, learned technology, real intertribal exchange and
 actual successful signed collective work, not mere survival. You may explicitly continue a valid living successor or
 splinter, without automatic victory. Existing saves retain their former
 rules. See [P1–P6 implementation and validation](docs/STRATEGIC_GOVERNANCE.md).
+
+**Experimental water resilience (v0.16.0):** select the Water resilience scenario
+for regional drought, observed water availability and voluntary water-aware
+migration. Previous scenarios remain unchanged. See
+[implementation and evidence](docs/ENVIRONMENTAL_RESILIENCE.md).

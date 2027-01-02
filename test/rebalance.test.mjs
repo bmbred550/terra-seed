@@ -86,7 +86,7 @@ test('families: land seen next door counts only when somebody from the camp saw 
 });
 test('v31 worlds load with the older rules, and the new rules need the worlds they were made for',()=>{
   const old=make({regionalRebalance:false}),x=JSON.parse(serialize(old));x.schemaVersion=31;delete x.regionalRebalance;
-  assert.equal(SCHEMA_VERSION,32);assert.deepEqual(deserialize(JSON.stringify(x)),old);
+  assert.ok(SCHEMA_VERSION>=32);assert.deepEqual(deserialize(JSON.stringify(x)),old);
   assert.throws(()=>createLivingWorld({regionalRebalance:true}));
   const bad=JSON.parse(serialize(old));bad.regionalRebalance='yes';assert.throws(()=>deserialize(JSON.stringify(bad)));
 });

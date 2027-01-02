@@ -1,3 +1,4 @@
+import {WATER_RULES,observeSource,waterSight} from './resilience.mjs';
 import {policyFor} from './governance.mjs';
 import {toolFactor} from './technology-state.mjs';
 import {wearTool} from './technology.mjs';
@@ -13,7 +14,7 @@ import {releasePlantingSeed,plannedCropKg} from './farm-state.mjs';
 import {patchImpression,lookSpread,OBSERVATION_RULES} from './observation.mjs';
 import {diseaseWorkFactor} from './disease-state.mjs';
 import {landEfficiency,landEfficiencyToday,landFamiliarity,recordLandPractice} from './adaptation.mjs';
-import {waterAvailableAtCamp,drinkFromWatershed,refillCampBuffer} from './hydrology.mjs';
+import {waterAvailableAtCamp,drinkFromWatershed,refillCampBuffer,collectReachWater} from './hydrology.mjs';
 import {isAlive,damageHealth,nutritionCapacity,updateRegionalBiology} from './biology.mjs';
 import {ageYears} from './life-events.mjs';
 import {tileCenter} from './grid.mjs';
@@ -424,8 +425,10 @@ function waterForDay(world,people,requirements){
   if(world.ecology.hydrology){
     const eligible=people.filter(h=>!h.target&&h.subsistence.travelHours+travelToCamp(world,h)+.10<=WORK_H+1e-9);
     const demand=eligible.reduce((n,h)=>n+requirements.get(h.id).waterL,0);
+    if(world.regionalResilience&&eligible.length)observeSource(world,eligible[0]);
     const fraction=demand?Math.min(1,waterAvailableAtCamp(world.ecology)/demand):0;
     for(const h of eligible){h.subsistence.waterL=drinkFromWatershed(world,requirements.get(h.id).waterL*fraction);h.subsistence.travelHours+=travelToCamp(world,h)+.10;}
+    if(world.regionalResilience&&fraction<1)downstreamWater(world,eligible,requirements);
     refillCampBuffer(world);return;
   }
   const river=source.river,inflow=river.inflowLPerMinute*1440;
@@ -440,6 +443,30 @@ function waterForDay(world,people,requirements){
   }
   const overflow=Math.max(0,available-river.capacityL);river.inflowL+=inflow;river.outflowL+=overflow;
   source.supplies.drinkingWaterL=available-overflow;
+}
+/** Follow the visible channel on foot. One trip per willing adult, with a
+ * finite hand-carried load, and no selection from unseen physical stocks. */
+function downstreamWater(w,people,requirements){
+  const e=w.ecology,r=e.resilience,reachCount=e.hydrology.reaches.length;
+  const deficit=()=>people.reduce((n,h)=>n+Math.max(0,requirements.get(h.id).waterL-h.subsistence.waterL),0);
+  for(const h of people){
+    const need=deficit();
+    if(need<=1e-8)break;
+    if(ageYears(h,w.tick)<18||h.needs.intent!=='auto'||h.target)continue;
+    // Prefer fresh positive sightings. Otherwise walk to the first unobserved
+    // or stale reach. Cost is charged before seeing whether water remains.
+    const travel=i=>travelToCamp(w,h)+2*i*e.hydrology.reaches[0].lengthM/WALK_M_H+.10;
+    const options=Array.from({length:reachCount-1},(_,i)=>i+1).filter(i=>h.subsistence.travelHours+h.subsistence.workHours+travel(i)+travelToCamp(w,h)<=workCapacity(w,h)+1e-9);
+    const fresh=i=>r.reaches[i]&&e.day-r.reaches[i].day<WATER_RULES.lookDays;
+    const found=options.find(i=>fresh(i)&&r.reaches[i].litres>0);
+    const i=found??options.find(i=>!fresh(i));
+    if(i===undefined)continue;
+    h.subsistence.travelHours+=travel(i);r.collectionTrips++;
+    const litres=collectReachWater(w,i,Math.min(need,WATER_RULES.carryL));r.carriedL+=litres;
+    r.reaches[i]=waterSight(w,h,e,i);
+    // Redistribute actual carried water to all recipients in proportion to deficits.
+    for(const o of people)o.subsistence.waterL+=litres*Math.max(0,requirements.get(o.id).waterL-o.subsistence.waterL)/need;
+  }
 }
 export function dailySubsistence(world,emit,beforeGather=()=>{},journeys,afterMeals=null){
   if(!world.regionalAgriculture)prepareDependants(world);

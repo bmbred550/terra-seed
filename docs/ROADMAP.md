@@ -157,3 +157,11 @@ formal warfare/governments merely because all six code slices exist.
 ## v0.15.0 — review, balance and speed (implemented)
 
 See [REBALANCE.md](REBALANCE.md). Candidates after this: body fat that is stored in good times, a land outlook that counts fat, help between camps of one people, and cheaper plants and weather for worlds of thousands.
+
+## v0.16.0 — Q2–Q7 development track
+
+[Q2 first slice and follow-up gates](ENVIRONMENTAL_RESILIENCE.md).
+Q1 is reserved for Claude. Q2 first slice implemented; complete vessel/storage,
+broader hazards/recovery and paired long-run validation. Q3 economy, Q4 political
+and cultural institutions, Q5 intertribal relations, Q6 emergent technology,
+and Q7 gameplay are subsequent gates, not implemented by this release.

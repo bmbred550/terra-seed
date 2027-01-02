@@ -145,3 +145,14 @@ export function refillCampBuffer(world){
   h.bufferL+=a.litres;h.bufferNkg+=a.nitrogen;
   source.river.inflowL+=a.litres;source.supplies.drinkingWaterL=h.bufferL;
 }
+
+/** A collector physically visited reach i; water is carried to camp and used
+ * that day. It leaves the same watershed/N ledger, never a second stock. */
+export function collectReachWater(world,i,litres){
+  const e=world.ecology,h=e.hydrology,source=getTile(world,STREAM_COLUMN,0);
+  if(!world.regionalResilience||!Number.isSafeInteger(i)||i<1||i>=h.reaches.length||!finite(litres))throw new RangeError('Invalid downstream collection');
+  const a=removeWater(h.reaches[i],'waterL','dissolvedNkg',litres);
+  source.river.inflowL+=a.litres;source.river.consumedL+=a.litres;
+  e.ledger.drinkingL+=a.litres;e.ledger.riverNOutKg+=a.nitrogen;
+  return a.litres;
+}
