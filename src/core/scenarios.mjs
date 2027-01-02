@@ -9,6 +9,7 @@ const society={...settled,regionalForestFood:true,governanceMode:'player',region
 const still={lifeEvents:false,reproduction:false};
 export const DEFAULT_SCENARIO='peoples';
 export const SCENARIOS=Object.freeze({
+  institutions:tribes(3,15,{...society,regionalRebalance:true,regionalResilience:true,regionalAid:true,regionalCooperation:true,regionalInstitutions:true}),
   cooperation:tribes(3,15,{...society,regionalRebalance:true,regionalResilience:true,regionalAid:true,regionalCooperation:true}),
   aid:tribes(3,15,{...society,regionalRebalance:true,regionalResilience:true,regionalAid:true}),
   resilience:tribes(3,15,{...society,regionalRebalance:true,regionalResilience:true}),

@@ -1,3 +1,4 @@
+import {openMandate,closeMandate} from './institutions.mjs';
 import {FOOD_TYPES} from './food-types.mjs';
 /** Experimental locally earned, voluntary coordination. No exclusive office,
  * state-wide command, free labour, resource grant or guaranteed compliance. */
@@ -72,7 +73,7 @@ export function policyRelevance(w,h,policy){
 export function updateCouncils(w){
   const e=w.ecology,g=e.governance;
   if(!g)return;
-  if(g.plan&&e.day-g.plan.day>=PERIOD)g.plan=null;
+  if(g.plan&&e.day-g.plan.day>=PERIOD){closeMandate(w);g.plan=null;}
   if(g.request&&(e.day-g.request.day>=PERIOD||w.strategy&&g.request.tribe!==playerAffiliation(w)))g.request=null;
   if(w.governanceMode==='observer'||g.lastDay!==null&&e.day-g.lastDay<PERIOD||!g.request&&e.day%PERIOD!==0)return;
   const people=w.humans.filter(isAlive),eligible=people.filter(h=>canMeet(w,h)),by=new Map(eligible.map(h=>[h.id,h]));
@@ -98,6 +99,6 @@ export function updateCouncils(w){
   g.meetings++;g.hours+=attendees.length*HOURS;g.lastDay=e.day;g.request=null;
   const agreed=yes.length>=2&&yes.length>attendees.length/2&&yes.includes(leader.id);
   g.lastResult={day:e.day,tribe:leader.tribeId,policy,yes:yes.length,no:attendees.length-yes.length,agreed};
-  if(agreed){g.accepted++;g.plan={policy,leader:leader.id,tribe:leader.tribeId,day:e.day,members:yes};}
+  if(agreed){g.accepted++;g.plan={policy,leader:leader.id,tribe:leader.tribeId,day:e.day,members:yes};openMandate(w,g.plan);}
   else{g.rejected++;g.plan=null;}
 }

@@ -186,3 +186,9 @@ three-day nutrition reserve; actual stocks and labor constrain aid. See
 paid aid-seeking, trust-based intertribal gifts, revocable informal council
 commitments, physical carrying baskets and a Seek food assistance proposal.
 See [implementation and mixed trial results](docs/COOPERATION_AND_AGENCY.md).
+
+**Experimental tribal foundations (v0.19.0):** choose Tribal foundations ·
+45 founders for locally negotiated barter, accountable informal mandates,
+conditional exchange compacts, physical water vessels and selectable security,
+diplomacy or craft objectives. No guaranteed inventions or victory. See
+[contract and trial results](docs/TRIBAL_FOUNDATIONS.md).

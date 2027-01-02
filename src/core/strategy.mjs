@@ -1,3 +1,4 @@
+import {noteMandate} from './institutions.mjs';
 /** P1–P6: optional strategic governance. Forecasts are estimates from resident
  * experience, never remote stock or future weather. Progress is diagnostic. */
 import {isAlive} from './biology.mjs';
@@ -15,14 +16,47 @@ export const STRATEGY_RULES=Object.freeze({minReserveDays:7,maxReserveDays:21,pr
 const yearsNeeded=w=>w.regionalRebalance?10:STRATEGY_RULES.secureYears;
 const zero=()=>({days:0,personDays:0,food:0,macro:0,water:0,fairness:0,reserve:0});
 const emptyEnacted=()=>({food:0,allocation:0,outreach:0,migration:0});
-export const initialStrategy=()=>({tribe:'tribe:1',path:['tribe:1'],sinceDay:0,window:zero(),lastYear:null,secureYears:0,victoryDay:null,enacted:emptyEnacted()});
+export const MILESTONES=Object.freeze({security:'Food & water security',diplomacy:'Diplomatic continuity',craft:'Craft continuity'});
+const goalYear=()=>({food:0,exchanges:0,fulfilled:0,crafts:0,serviceHours:0});
+const initialMilestone=(kind='security',day=0)=>({kind,sinceDay:day,streak:0,completedDay:null,current:goalYear(),last:null});
+export const initialStrategy=(institutions=false)=>({...(institutions?{milestone:initialMilestone()}:{}),tribe:'tribe:1',path:['tribe:1'],sinceDay:0,window:zero(),lastYear:null,secureYears:0,victoryDay:null,enacted:emptyEnacted()});
+export function chooseMilestone(w,kind){
+  if(!w.regionalInstitutions||w.governanceMode!=='player'||!Object.hasOwn(MILESTONES,kind))return {ok:false,reason:'Unavailable community milestone.'};
+  const s=w.strategy;
+  if(s.window.days!==0)return {ok:false,reason:'Choose a milestone at a community year boundary.'};
+  if(s.milestone.kind!==kind)s.milestone=initialMilestone(kind,w.ecology.day);
+  return {ok:true};
+}
+export function recordMilestone(w,h,kind,amount=1){
+  if(w.regionalInstitutions&&w.strategy?.tribe===h.tribeId&&isAlive(h)&&Object.hasOwn(goalYear(),kind)&&Number.isFinite(amount)&&amount>0)w.strategy.milestone.current[kind]+=amount;
+}
+export function milestoneQualified(kind,x,q,adults){
+  const welfare=adults>=2&&q.food>=.95&&q.macro>=.85&&q.water>=.98&&q.fairness>=.5;
+  const activity=kind==='security'?x.food>=7&&q.reserve>=.5:kind==='diplomacy'?x.exchanges>=2&&x.fulfilled>=1:kind==='craft'&&x.crafts>=2&&x.serviceHours>=4;
+  return welfare&&activity;
+}
+function closeMilestone(w,q,adults){
+  if(!w.regionalInstitutions)return;
+  const g=w.strategy.milestone,x=g.current,qualified=milestoneQualified(g.kind,x,q,adults);
+  g.streak=qualified?g.streak+1:0;g.last={...x,qualified};g.current=goalYear();
+  if(g.streak>=3&&g.completedDay===null)g.completedDay=w.ecology.day;
+}
+function validMilestone(w,s){
+  const g=s.milestone;if(!w.regionalInstitutions)return g===undefined;
+  if(!g||Object.keys(g).length!==6||!Object.hasOwn(MILESTONES,g.kind)||!Number.isSafeInteger(g.sinceDay)||g.sinceDay<s.sinceDay||g.sinceDay>w.ecology.day||(g.sinceDay-s.sinceDay)%365!==0)return false;
+  const years=Math.floor((w.ecology.day-g.sinceDay)/365),validCounts=x=>x&&Object.keys(goalYear()).every(k=>Number.isFinite(x[k])&&x[k]>=0&&(k==='serviceHours'||Number.isSafeInteger(x[k])));
+  if(!validCounts(g.current)||g.last!==null&&!validCounts(g.last))return false;
+  const camps=[w.ecology,...w.valleys.list.map(v=>v.ecology)],sum=f=>camps.reduce((n,e)=>n+f(e),0),total=k=>g.current[k]+(g.last?.[k]??0);
+  if(total('food')>s.enacted.food||total('exchanges')>Object.values(w.tribes.relations).reduce((n,e)=>n+e.trades,0)/2+sum(e=>e.aid.crossSentG)/250||total('fulfilled')>sum(e=>e.institution.fulfilled)/2||total('crafts')>sum(e=>Object.values(e.technology.counts).reduce((n,c)=>n+c.made,0))||total('serviceHours')>sum(e=>e.technology.assistedHours+8*e.resilience.collectionTrips)+1e-6)return false;
+  return Number.isSafeInteger(g.streak)&&g.streak>=0&&g.streak<=years&&validCounts(g.current)&&Object.keys(g.current).length===5&&(years===0?g.last===null:validCounts(g.last)&&Object.keys(g.last).length===6&&typeof g.last.qualified==='boolean')&&(g.completedDay===null||Number.isSafeInteger(g.completedDay)&&g.completedDay>=g.sinceDay+3*365&&g.completedDay<=w.ecology.day&&(g.completedDay-g.sinceDay)%365===0);
+}
 export const governanceObjective=s=>s.enacted.food>=STRATEGY_RULES.minFoodActions&&(s.enacted.allocation>=STRATEGY_RULES.minSharingActions||s.enacted.outreach>=STRATEGY_RULES.minOutreachActions||s.enacted.migration>=STRATEGY_RULES.minMigrationActions);
 /** Called only on a successful physical/ration/visit transaction. The signed
  * agent must actually belong to the selected community, not a rival. */
 export function enactedPolicy(w,h,kind){
-  if(!w.strategy||h.tribeId!==w.strategy.tribe||!Object.hasOwn(w.strategy.enacted,kind))return;
+  if(!w.strategy||!Object.hasOwn(w.strategy.enacted,kind))return;
   const policy=policyFor(w,h),allowed={food:['seasonal','reserve','preserve'],allocation:['share'],outreach:['outreach','relocate','seek-aid'],migration:['relocate']};
-  if(allowed[kind].includes(policy))w.strategy.enacted[kind]++;
+  if(allowed[kind].includes(policy)){noteMandate(w,h,kind);if(h.tribeId===w.strategy.tribe){w.strategy.enacted[kind]++;if(kind==='food')recordMilestone(w,h,'food');}}
 }
 export const playerAffiliation=w=>w.strategy?.tribe??'tribe:1';
 const all=w=>w.valleys?.entered?.humans??w.humans;
@@ -37,7 +71,7 @@ export function continuityOptions(w){
 }
 export function followCommunity(w,id){
   if(w.governanceMode!=='player'||!continuityOptions(w).includes(id))return {ok:false,reason:'Not a living direct successor or splinter of your community.'};
-  const s=w.strategy;s.tribe=id;s.path.push(id);s.sinceDay=w.ecology.day;s.window=zero();s.lastYear=null;s.secureYears=0;s.victoryDay=null;s.enacted=emptyEnacted();
+  const s=w.strategy;s.tribe=id;s.path.push(id);s.sinceDay=w.ecology.day;s.window=zero();s.lastYear=null;s.secureYears=0;s.victoryDay=null;s.enacted=emptyEnacted();if(w.regionalInstitutions)s.milestone=initialMilestone(s.milestone.kind,w.ecology.day);
   return {ok:true};
 }
 /** Local observed store and decaying personal seasonal work memories. A missing
@@ -111,7 +145,7 @@ const finite=x=>Number.isFinite(x)&&x>=0;
 const validWindow=x=>x&&Object.keys(x).length===7&&Number.isSafeInteger(x.days)&&x.days>=0&&x.days<=365&&Number.isSafeInteger(x.personDays)&&x.personDays>=0&&['food','macro','water','fairness','reserve'].every(k=>finite(x[k])&&x[k]<=x.personDays+1e-7);
 export function validStrategy(w){
   const s=w.strategy;if(s===null)return true;
-  if(!s||Object.keys(s).length!==8||!w.regionalSettlement||!w.regionalTribes||!w.regionalAdvice||!w.governanceMode||!group(w,s.tribe)||!Array.isArray(s.path)||s.path[0]!=='tribe:1'||s.path.at(-1)!==s.tribe||new Set(s.path).size!==s.path.length||!s.path.every((id,i)=>group(w,id)&&(i===0||group(w,id).parent===s.path[i-1]||group(w,s.path[i-1]).successor===id)))return false;
+  if(!s||Object.keys(s).length!==(w.regionalInstitutions?9:8)||!validMilestone(w,s)||!w.regionalSettlement||!w.regionalTribes||!w.regionalAdvice||!w.governanceMode||!group(w,s.tribe)||!Array.isArray(s.path)||s.path[0]!=='tribe:1'||s.path.at(-1)!==s.tribe||new Set(s.path).size!==s.path.length||!s.path.every((id,i)=>group(w,id)&&(i===0||group(w,id).parent===s.path[i-1]||group(w,s.path[i-1]).successor===id)))return false;
   return s.enacted&&Object.keys(s.enacted).length===4&&Object.keys(emptyEnacted()).every(k=>Number.isSafeInteger(s.enacted[k])&&s.enacted[k]>=0)&&Number.isSafeInteger(s.sinceDay)&&s.sinceDay>=0&&s.sinceDay<=w.ecology.day&&validWindow(s.window)&&s.window.personDays<=s.window.days*(w.population.founders+w.population.births)&&s.window.days<365&&s.window.days===(w.ecology.day-s.sinceDay)%365&&(Math.floor((w.ecology.day-s.sinceDay)/365)===0?s.lastYear===null:validWindow(s.lastYear)&&s.lastYear.days===365&&s.lastYear.personDays<=365*(w.population.founders+w.population.births))&&Number.isSafeInteger(s.secureYears)&&s.secureYears>=0&&s.secureYears<=Math.floor((w.ecology.day-s.sinceDay)/365)&&(s.victoryDay===null||Number.isSafeInteger(s.victoryDay)&&s.victoryDay>s.sinceDay&&s.victoryDay<=w.ecology.day&&governanceObjective(s));
 }
 export function strategyReport(w){
@@ -121,7 +155,7 @@ export function strategyReport(w){
   const deals=Object.values(w.tribes.relations).filter(r=>r.from===s.tribe).reduce((n,r)=>n+r.trades,0);
   const adults=people.filter(h=>ageYears(h,w.tick)>=18).length,children=people.length-adults;
   const ratios=x=>Object.fromEntries(['food','macro','water','fairness','reserve'].map(k=>[k,x?.personDays?x[k]/x.personDays:0]));
-  return {tribe:s.tribe,people:people.length,adults,children,methods:methods.size,deals,years:s.secureYears,yearsNeeded:yearsNeeded(w),lastYear:s.lastYear?ratios(s.lastYear):null,current:ratios(s.window),victoryDay:s.victoryDay,enacted:{...s.enacted},collectiveGoal:governanceObjective(s),options:continuityOptions(w),ended:group(w,s.tribe).endedDay!==null};
+  return {...(w.regionalInstitutions?{milestone:structuredClone(s.milestone)}:{}),tribe:s.tribe,people:people.length,adults,children,methods:methods.size,deals,years:s.secureYears,yearsNeeded:yearsNeeded(w),lastYear:s.lastYear?ratios(s.lastYear):null,current:ratios(s.window),victoryDay:s.victoryDay,enacted:{...s.enacted},collectiveGoal:governanceObjective(s),options:continuityOptions(w),ended:group(w,s.tribe).endedDay!==null};
 }
 /** At global day boundary, before archival. Existing tribe only: never take
  * world population, another tribe's trade or automatic lineage as victory. */
@@ -138,6 +172,7 @@ export function updateStrategy(w){
   }
   if(x.days<365)return;
   const r=strategyReport(w),q=r.current,R=STRATEGY_RULES;
+  closeMilestone(w,q,r.adults);
   const secure=r.adults>=2&&x.personDays>0&&q.food>=R.minFood&&q.macro>=R.minMacro&&q.water>=R.minWater&&q.fairness>=R.minFairness&&q.reserve>=R.minReserveCoverage;
   s.secureYears=secure?s.secureYears+1:0;s.lastYear={...x};s.window=zero();
   if(s.victoryDay===null&&s.secureYears>=yearsNeeded(w)&&r.children>0&&r.methods>=2&&r.deals>=1&&governanceObjective(s))s.victoryDay=day;

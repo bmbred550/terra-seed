@@ -1,3 +1,4 @@
+import {activeCompact,closeMandate,INSTITUTION_RULES,openOutreach} from './institutions.mjs';
 import {WATER_RULES,waterSight,waterOutlook,validWaterSight} from './resilience.mjs';
 import {exchangeQuote,matchExchange,freshQuote,EXCHANGE_RULES,needsAid} from './exchange.mjs';
 import {noteTribeMove,coordinationMargin,curiousToVisit,considerAffiliations,TRIBE_RULES} from './tribes.mjs';
@@ -136,7 +137,7 @@ function fedForVisit(world,h){
   return s.energyKcal>=.95*req.energyKcal&&s.waterL>=.95*req.waterL;
 }
 /** One paid day trip; social visits follow the day's actual food and water. */
-export function visitValley(world,h,n,{social=false,seekId=null,fleeing=false}={}){
+export function visitValley(world,h,n,{social=false,seekId=null,fleeing=false,purpose=null}={}){
   const s=world.valleys,here=s?.here,distance=Math.abs(n-here);
   if(!s||!world.humans.includes(h)||world.regionalContact&&h.valley!==here||!routeKnown(world,here,n)||distance>1&&!social||!(fleeing&&world.regionalRebalance?canFlee:canGo)(world,h)||!hasTime(world,h,distance)||world.regionalContact&&social&&!fedForVisit(world,h))return null;
   h.subsistence.travelHours+=distance*tripHours;h.subsistence.workHours+=R.lookHours;s.visits++;
@@ -159,7 +160,7 @@ export function visitValley(world,h,n,{social=false,seekId=null,fleeing=false}={
     for(const o of met)if(h.mind.ties[o.id])h.mind.ties[o.id].at=n;
     for(const o of met)if(o.mind.ties[h.id])o.mind.ties[h.id].at=here;
   }
-  if(world.regionalTechnology&&social)for(const o of met)noteTechnologyVisit(world,h,o,here,n);
+  if(world.regionalTechnology&&social)for(const o of met)noteTechnologyVisit(world,h,o,here,n,purpose);
   const seen={day,plantsM2:plants/area,people:present.length,...(world.regionalRebalance?{foodM2:wholeMeals(roots,rich)/area}:{}),...(world.regionalResilience?{water:waterSight(world,h,e)}:{})};
   (s.news[here]??={})[n]=seen;return {...seen,met};
 }
@@ -277,6 +278,19 @@ export function considerTechnologyContacts(world){
  * contacts, not just a search for a partner. One candidate trip per camp slot. */
 /** Seek a real conversation before a reserve crisis. No remote inventory
  * lookup: only previous paid quotes, sightings and one's living social ties. */
+export function considerCompactContacts(w){
+  if(!w.regionalInstitutions||w.sensitivity?.valleys===false)return false;
+  const e=w.ecology,i=e.institution,here=w.valleys.here,day=e.day;
+  if(day%7!==Math.abs(here)%7)return false;
+  for(const [key,p] of Object.entries(i.pacts)){
+    const n=Number(key);if(!activeCompact(p,day)||day-p.lastTradeDay<INSTITUTION_RULES.visitDays||p.lastVisitDay!==null&&day-p.lastVisitDay<INSTITUTION_RULES.visitDays||!routeKnown(w,here,n))continue;
+    const h=w.humans.find(h=>h.id===p.delegate&&h.tribeId===p.tribe&&canGo(w,h)&&fedForVisit(w,h)&&!leaving(w).has(h.id));
+    if(!h||!hasTime(w,h,Math.abs(n-here)))continue;
+    const t=tieTo(w,h,p.other);if(!t||t.died!==null||t.trust<.2||t.fear>.5||t.resentment>.5)continue;
+    const visit=visitValley(w,h,n,{social:true,seekId:p.other,purpose:'compact'});if(visit){p.lastVisitDay=day;i.visits++;openOutreach(w,'compact',h,n,visit.met);return true;}
+  }
+  return false;
+}
 export function considerAidContacts(w){
   if(!w.regionalCooperation||w.sensitivity?.valleys===false)return false;
   const e=w.ecology,s=w.valleys,here=s.here,day=e.day;
@@ -293,9 +307,9 @@ export function considerAidContacts(w){
       const contact=Object.entries(h.mind.ties).map(([id,t])=>({id,t:tieTo(w,h,id)})).filter(({t})=>t.at===n&&t.died===null&&t.trust>=.2&&t.fear<.5&&t.resentment<.5).sort((a,b)=>b.t.trust-a.t.trust||a.id.localeCompare(b.id,'en'))[0];
       return {n,offer,contact};
     }).filter(x=>x.offer||x.contact).sort((a,b)=>Number(b.offer)-Number(a.offer)||Math.abs(a.n-here)-Math.abs(b.n-here)||a.n-b.n);
-    for(const c of candidates)if(visitValley(w,h,c.n,{social:true,seekId:c.contact?.id??null})){
-      a.requests++;a.lastRequestDay=day;return true;
-    }
+    for(const c of candidates){const visit=visitValley(w,h,c.n,{social:true,seekId:c.contact?.id??null,purpose:w.regionalInstitutions?'aid':null});if(visit){
+      a.requests++;a.lastRequestDay=day;openOutreach(w,'aid',h,c.n,visit.met);return true;
+    }}
   }
   return false;
 }
@@ -323,7 +337,7 @@ export function considerStrategicContacts(w){
     const matched=n=>{const q=freshQuote(e,n,day);return q&&matchExchange(localQuote,q);};
     const ordered=destinations.filter(n=>routeKnown(w,here,n)&&hasTime(w,h,Math.abs(n-here))&&(policy==='relocate'?outlook.reserveDays<outlook.targetDays&&(!news[n]||day-news[n].day>=30):!!matched(n)||!news[n]||news[n].people>0&&day-news[n].day>=30))
       .sort((a,b)=>Number(!!matched(b))-Number(!!matched(a))||(news[a]?.day??-1)-(news[b]?.day??-1)||Math.abs(a-here)-Math.abs(b-here)||a-b);
-    for(const n of ordered)if(visitValley(w,h,n,{social:true})){enactedPolicy(w,h,'outreach');return;}
+    for(const n of ordered)if(visitValley(w,h,n,{social:true})){if(!w.regionalInstitutions||policy==='relocate')enactedPolicy(w,h,'outreach');return;}
   }
 }
 export function updateTribalAffiliations(world){considerAffiliations(world,household);}
@@ -451,7 +465,7 @@ function forgetPlace(world,n,first){
     if(k.tendingTrial){k.tendingTrial=null;k.craftTrials['wild-tending'].abandoned++;}
     k.tended={};if(world.regionalResilience){e.resilience.source=[];e.resilience.reaches={};}
     if(world.regionalRebalance&&e.exchange)e.exchange.quotes={}; // what strangers were told here is not ours
-    if(world.regionalTechnology)e.technology.observed={};if(e.settlement){e.settlement.fishSeen={};e.settlement.roles={};}if(e.governance){e.governance.plan=null;e.governance.request=null;}if(world.regionalYield)e.yieldEvidence=initialYieldEvidence();delete world.valleys.news[n];
+    if(world.regionalTechnology)e.technology.observed={};if(e.settlement){e.settlement.fishSeen={};e.settlement.roles={};}if(e.governance){closeMandate(world);e.governance.plan=null;e.governance.request=null;}if(world.regionalYield)e.yieldEvidence=initialYieldEvidence();delete world.valleys.news[n];
   });
 }
 /** Morning after the decision: the party walks over with what it can carry. Food is

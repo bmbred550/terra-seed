@@ -1,6 +1,6 @@
 {
   "name": "terra-seed",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "private": true,
   "type": "module",
   "description": "A deterministic, offline-first emergent civilization sandbox foundation.",
@@ -30,6 +30,8 @@
     "settlement:trials": "node scripts/settlement-trials.mjs",
     "society:trials": "node scripts/society-trials.mjs",
     "rebalance:trials": "node scripts/rebalance-trials.mjs",
+    "foundation:player-trials": "node scripts/foundation-player-trials.mjs",
+    "foundation:trials": "node scripts/foundation-trials.mjs",
     "cooperation:trials": "node scripts/cooperation-trials.mjs",
     "aid:trials": "node scripts/aid-trials.mjs",
     "resilience:trials": "node scripts/resilience-trials.mjs"

@@ -1,3 +1,4 @@
+import {initialInstitution,validInstitution} from './institutions.mjs';
 import {initialResilience,validResilience} from './resilience.mjs';
 import {FOOD_TYPES,FOOD_KEYS,SETTLEMENT_FOOD_KEYS,foodKeys} from './food-types.mjs';
 import {initialGovernance,validGovernance} from './governance.mjs';
@@ -85,6 +86,7 @@ export function initialEcology(world,{refined=false}={}){
   if(world.regionalExchange)e.exchange=initialExchange(world.regionalSettlement);
   if(world.regionalResilience)e.resilience=initialResilience();
   if(world.regionalAid)e.aid=initialAid(world.regionalCooperation);
+  if(world.regionalInstitutions)e.institution=initialInstitution();
   e.ledger.initial=ecologyTotals(e);
   return e;
 }
@@ -102,7 +104,7 @@ export function validEcology(world){
   if(e.hydrology!==null){if(a!==null||!validHydrology(world,e.hydrology))return false;}
   else if(!a||a.areaM2!==.5||![a.algaeKg,a.detritusKg,a.soilNkg,a.recruitment].every(finite)||a.recruitment>=1||!int(a.consumers))return false;
   const layout=territoryPatches(world);
-  if(!validResilience(world)||!validGovernance(world)||!validSettlement(world)||Object.keys(e.store).length!==foodKeys(e).length||e.patches.length!==layout.length||!foodKeys(e).every(k=>finite(e.store[k]))||foodKeys(e).reduce((n,k)=>n+e.store[k],0)+(e.farming?.seedReserveKg??0)>storageCapacity(e)+1e-8)return false;
+  if(!validInstitution(world)||!validResilience(world)||!validGovernance(world)||!validSettlement(world)||Object.keys(e.store).length!==foodKeys(e).length||e.patches.length!==layout.length||!foodKeys(e).every(k=>finite(e.store[k]))||foodKeys(e).reduce((n,k)=>n+e.store[k],0)+(e.farming?.seedReserveKg??0)>storageCapacity(e)+1e-8)return false;
   for(let i=0;i<layout.length;i++){
     const p=e.patches[i],x=layout[i];
     if(!p||!['id','q','r','columns','rows','areaM2'].every(k=>p[k]===x[k])||p.landM2!==p.areaM2-(e.hydrology?channelTilesInPatch(p,world):i===0?1:0)||

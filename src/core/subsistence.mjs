@@ -1,7 +1,7 @@
 import {WATER_RULES,observeSource,waterSight} from './resilience.mjs';
 import {policyFor} from './governance.mjs';
-import {toolFactor} from './technology-state.mjs';
-import {wearTool} from './technology.mjs';
+import {toolFactor,waterVessel,vesselCapacity} from './technology-state.mjs';
+import {wearTool,useWaterVessel} from './technology.mjs';
 import {hypot,powerIn} from './dmath.mjs';
 import {recordPlantStudy} from './knowledge-state.mjs';
 /** E4 daily camp excursion, finite production transaction and nutrition.
@@ -453,6 +453,8 @@ function downstreamWater(w,people,requirements){
     const need=deficit();
     if(need<=1e-8)break;
     if(ageYears(h,w.tick)<18||h.needs.intent!=='auto'||h.target)continue;
+    const vessel=w.regionalInstitutions?waterVessel(w):null,ownNeed=Math.max(0,requirements.get(h.id).waterL-h.subsistence.waterL);
+    if(w.regionalInstitutions&&!vessel&&ownNeed<=1e-8)continue;
     // Prefer fresh positive sightings. Otherwise walk to the first unobserved
     // or stale reach. Cost is charged before seeing whether water remains.
     const travel=i=>travelToCamp(w,h)+2*i*e.hydrology.reaches[0].lengthM/WALK_M_H+.10;
@@ -462,8 +464,9 @@ function downstreamWater(w,people,requirements){
     const i=found??options.find(i=>!fresh(i));
     if(i===undefined)continue;
     h.subsistence.travelHours+=travel(i);r.collectionTrips++;
-    const litres=collectReachWater(w,i,Math.min(need,WATER_RULES.carryL));r.carriedL+=litres;
+    const litres=collectReachWater(w,i,Math.min(need,w.regionalInstitutions?vessel?vesselCapacity(vessel):ownNeed:WATER_RULES.carryL));r.carriedL+=litres;
     r.reaches[i]=waterSight(w,h,e,i);
+    if(w.regionalInstitutions&&litres>0){h.technology.waterTrips++;if(vessel)useWaterVessel(w,h,vessel,travel(i));else{h.subsistence.waterL+=litres;continue;}}
     // Redistribute actual carried water to all recipients in proportion to deficits.
     for(const o of people)o.subsistence.waterL+=litres*Math.max(0,requirements.get(o.id).waterL-o.subsistence.waterL)/need;
   }

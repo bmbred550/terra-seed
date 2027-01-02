@@ -182,3 +182,13 @@ intertribal relations, physical cargo technology and a specific player proposal.
 The next gate is causal investigation of the negative scarcity trial, then
 richer productive economies, institutions, treaties, technology domains and
 gameplay outcomes. Q3–Q7 remain ongoing.
+
+## v0.19.0 — Q3–Q7 early tribal foundations
+
+Functional experimental milestone: unequal negotiated exchange, accountable
+voluntary mandates, conditional exchange compacts, actual water-carrying
+technology, and selectable objectives tied to real welfare and action. See
+[contract, controlled and natural trials, and next gates](TRIBAL_FOUNDATIONS.md).
+Next priority is diagnosing rare spontaneous emergence and drought failure,
+then broader economy/governance/diplomacy/technology and mobile gameplay
+validation; Q1 remains Claude's scope. No default change.
