@@ -181,3 +181,8 @@ migration. Previous scenarios remain unchanged. See
 aid to enable paid same-affiliation surplus sharing. Donors retain a modeled
 three-day nutrition reserve; actual stocks and labor constrain aid. See
 [regional aid](docs/REGIONAL_AID.md).
+
+**Experimental cooperation & diplomacy (v0.18.0):** choose this scenario for
+paid aid-seeking, trust-based intertribal gifts, revocable informal council
+commitments, physical carrying baskets and a Seek food assistance proposal.
+See [implementation and mixed trial results](docs/COOPERATION_AND_AGENCY.md).

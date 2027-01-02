@@ -1,5 +1,5 @@
 import {WATER_RULES,waterSight,waterOutlook,validWaterSight} from './resilience.mjs';
-import {exchangeQuote,matchExchange,freshQuote,EXCHANGE_RULES} from './exchange.mjs';
+import {exchangeQuote,matchExchange,freshQuote,EXCHANGE_RULES,needsAid} from './exchange.mjs';
 import {noteTribeMove,coordinationMargin,curiousToVisit,considerAffiliations,TRIBE_RULES} from './tribes.mjs';
 /** More than one camp (v0.4.12). Each camp has a valley of its own: 1 km² of land,
  * a stream, stores, a field, tests under way and what is remembered there. Valleys
@@ -30,7 +30,7 @@ import {workCapacity,physicalWorkCapacity,travelToCamp,needsFor,knownWildFood,wh
 import {kin} from './population.mjs';
 import {visited} from './culture.mjs';
 import {adviceMargin,moveFloor,planOf,looked} from './advice.mjs';
-import {liking,exchangeNews,inclination,noteMove,meet,misses,pullToStay} from './mind.mjs';
+import {tieTo,liking,exchangeNews,inclination,noteMove,meet,misses,pullToStay} from './mind.mjs';
 import {policyFor} from './governance.mjs';
 import {seasonalOutlook,enactedPolicy} from './strategy.mjs';
 
@@ -275,6 +275,30 @@ export function considerTechnologyContacts(world){
 
 /** An earned social visit can also be motivated by curiosity and existing
  * contacts, not just a search for a partner. One candidate trip per camp slot. */
+/** Seek a real conversation before a reserve crisis. No remote inventory
+ * lookup: only previous paid quotes, sightings and one's living social ties. */
+export function considerAidContacts(w){
+  if(!w.regionalCooperation||w.sensitivity?.valleys===false)return false;
+  const e=w.ecology,s=w.valleys,here=s.here,day=e.day;
+  const residents=w.humans.filter(isAlive),a=e.aid,news=s.news[here]??{};
+  if(!residents.length||day%7!==Math.abs(here)%7||a.lastRequestDay!==null&&day-a.lastRequestDay<14||!needsAid(w,e,residents))return false;
+  // A poor store alone is normal in foraging economies. First-hand shortage
+  // or a signed outreach plan is also necessary before spending extra time.
+  const pressure=residents.some(h=>h.outlook.shortage>.02||['outreach','seek-aid'].includes(policyFor(w,h)));
+  if(!pressure)return false;
+  const going=leaving(w);
+  for(const h of residents.filter(h=>canGo(w,h)&&fedForVisit(w,h)&&!going.has(h.id)).sort((a,b)=>Number(policyFor(w,b)==='seek-aid')-Number(policyFor(w,a)==='seek-aid')||byId(a,b))){
+    const candidates=Object.entries(news).map(([n,x])=>({n:Number(n),x})).filter(({n,x})=>x.people>0&&day-x.day<=90&&routeKnown(w,here,n)&&hasTime(w,h,Math.abs(n-here))).map(({n,x})=>{
+      const quote=freshQuote(e,n,day),offer=!!quote?.offers.some(o=>o.key.startsWith('food:'));
+      const contact=Object.entries(h.mind.ties).map(([id,t])=>({id,t:tieTo(w,h,id)})).filter(({t})=>t.at===n&&t.died===null&&t.trust>=.2&&t.fear<.5&&t.resentment<.5).sort((a,b)=>b.t.trust-a.t.trust||a.id.localeCompare(b.id,'en'))[0];
+      return {n,offer,contact};
+    }).filter(x=>x.offer||x.contact).sort((a,b)=>Number(b.offer)-Number(a.offer)||Math.abs(a.n-here)-Math.abs(b.n-here)||a.n-b.n);
+    for(const c of candidates)if(visitValley(w,h,c.n,{social:true,seekId:c.contact?.id??null})){
+      a.requests++;a.lastRequestDay=day;return true;
+    }
+  }
+  return false;
+}
 export function considerTribalContacts(world){
   if(!world.regionalTribes||world.sensitivity?.valleys===false)return;
   const s=world.valleys,here=s.here,day=world.ecology.day;

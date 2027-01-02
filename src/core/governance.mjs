@@ -1,9 +1,10 @@
+import {FOOD_TYPES} from './food-types.mjs';
 /** Experimental locally earned, voluntary coordination. No exclusive office,
  * state-wide command, free labour, resource grant or guaranteed compliance. */
 import {isAlive} from './biology.mjs';
 import {ageYears} from './life-events.mjs';
 import {isSymptomatic} from './disease-state.mjs';
-import {tieTo,withdrawn} from './mind.mjs';
+import {tieTo,refuses,withdrawn} from './mind.mjs';
 import {localInfluence} from './tribes.mjs';
 import {deference} from './advice.mjs';
 import {unit} from './environment.mjs';
@@ -16,7 +17,7 @@ const PERIOD=30,HOURS=.25,MAX_ATTENDEES=6;
 const num=id=>Number(id.split(':')[1]);
 export const initialGovernance=()=>({plan:null,request:null,lastDay:null,lastResult:null,meetings:0,accepted:0,rejected:0,hours:0,discretionaryTrips:0,preserveActions:0});
 const enabled=w=>w.governanceMode!==null&&w.governanceMode!==undefined;
-const policies=w=>w.strategy?[...POLICIES,...STRATEGIC_POLICIES]:POLICIES;
+const policies=w=>w.strategy?[...POLICIES,...STRATEGIC_POLICIES,...(w.regionalCooperation?['seek-aid']:[])]:POLICIES;
 const validId=(x,kind)=>typeof x==='string'&&new RegExp('^'+kind+':[1-9][0-9]*$').test(x);
 const count=x=>Number.isSafeInteger(x)&&x>=0;
 export function validGovernance(w){
@@ -39,7 +40,9 @@ export function requestPolicy(w,policy){
 }
 export function policyFor(w,h){
   const p=w.ecology?.governance?.plan;
-  return p&&w.ecology.day-p.day<PERIOD&&p.tribe===h.tribeId&&p.members.includes(h.id)&&isAlive(h)?p.policy:null;
+  if(!(p&&w.ecology.day-p.day<PERIOD&&p.tribe===h.tribeId&&p.members.includes(h.id)&&isAlive(h)))return null;
+  if(w.regionalCooperation){const leader=w.humans.find(a=>a.id===p.leader&&isAlive(a)&&a.valley===h.valley&&a.tribeId===p.tribe);if(!leader||h!==leader&&refuses(w,h,leader))return null;}
+  return p.policy;
 }
 function canMeet(w,h){
   if(!isAlive(h)||ageYears(h,w.tick)<18||h.needs.intent!=='auto'||h.target||isSymptomatic(h)||withdrawn(w,h))return false;
@@ -52,6 +55,19 @@ function choose(w,leader){
   const e=w.ecology;
   if(w.strategy)return recommendStrategy(w,leader);
   return e.store.fish+e.store.meat>=.5?'preserve':'reserve';
+}
+/** Personal experience changes willingness, not a resource grant or an
+ * appointed leader. Values are modest illustrative preference weights. */
+export function policyRelevance(w,h,policy){
+  const e=w.ecology,n=needsFor(h,w.tick),food=Object.entries(e.store).reduce((sum,[k,kg])=>sum+kg*FOOD_TYPES[k].kcal,0),demand=w.humans.filter(isAlive).reduce((sum,a)=>sum+needsFor(a,w.tick).energyKcal,0);
+  const scarce=food<demand*2,short=h.outlook.shortage>.02,thirst=h.subsistence.waterL<n.waterL*.95;
+  if(policy==='immediate')return short?.1:-.05;
+  if(policy==='reserve'||policy==='seasonal')return scarce?.1:0;
+  if(policy==='preserve')return e.store.meat+e.store.fish>=.25?.1:-.08;
+  if(policy==='share')return short||w.humans.some(a=>isAlive(a)&&a.tribeId===h.tribeId&&(ageYears(a,w.tick)<6||a.demography.pregnancy||a.biology.health<60))?.1:-.05;
+  if(policy==='outreach'||policy==='seek-aid')return scarce&&Object.keys(h.mind.ties).some(id=>h.mind.ties[id].at!==h.valley&&tieTo(w,h,id).trust>=.2)?.1:-.05;
+  if(policy==='relocate')return short||thirst?.1:-.08;
+  return 0;
 }
 export function updateCouncils(w){
   const e=w.ecology,g=e.governance;
@@ -77,7 +93,7 @@ export function updateCouncils(w){
     // how readily they follow any authority, as well as by who speaks for it.
     const backing=yours?.5*support+.5*(.8*h.advice.trust+.2*deference(w.seed,h.id)):support;
     h.subsistence.workHours+=HOURS;h.subsistence.travelHours+=travelToCamp(w,h);
-    if(unit(w.seed,num(h.id),e.day,70139)<Math.min(.95,.25+backing*.7))yes.push(h.id);
+    if(unit(w.seed,num(h.id),e.day,70139)<Math.min(.95,Math.max(.05,.25+backing*.7+(w.regionalCooperation?policyRelevance(w,h,policy):0))))yes.push(h.id);
   }
   g.meetings++;g.hours+=attendees.length*HOURS;g.lastDay=e.day;g.request=null;
   const agreed=yes.length>=2&&yes.length>attendees.length/2&&yes.includes(leader.id);

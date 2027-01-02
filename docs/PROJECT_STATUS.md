@@ -163,3 +163,13 @@ No long-horizon or browser claim.
 Schema 34 adds opt-in actual food aid at paid meetings, with three-day
 donor nutrition reserve, meaningful receiver need, cargo labor and refusal.
 Separate aid ledger and camp UI; not barter. [Evidence and limits](REGIONAL_AID.md).
+
+## 2027-01-02 — v0.18.0 Q3–Q7 cooperation and agency (experimental slice)
+
+Schema 35, opt-in Cooperation & diplomacy. Adds aid-seeking based on remembered
+contact, revocable informal council support, qualified intertribal food gifts,
+paid carrying-basket prototypes and a player Seek food assistance proposal.
+Controlled fixtures pass; paired three-year stress trials produced requests
+but no gifts or baskets, and food shortfall increased. See
+[contract and trial evidence](COOPERATION_AND_AGENCY.md); not a default or a
+claim of completed Q3–Q7.

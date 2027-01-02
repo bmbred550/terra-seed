@@ -1,3 +1,5 @@
+import {policyFor} from './core/governance.mjs';
+import {needsAid} from './core/exchange.mjs';
 import {seasonalOutlook,strategyReport,playerAffiliation,STRATEGIC_POLICIES,recommendStrategy} from './core/strategy.mjs';
 import {settlementReport} from './core/settlement.mjs';
 import {exchangeReport} from './core/exchange.mjs';
@@ -317,6 +319,7 @@ function updateTribePanel(){
   const rel=$('tribe-contacts');rel.replaceChildren();
   for(const e of r.relations.filter(x=>x.from===inspectedTribe)){
     const li=el('li');li.append(el('strong','',tribeName(e.to)),el('p','muted','First observed year '+(Math.floor(e.firstDay/365)+1)+' · '+e.encounters+' conversations · '+e.quarrels+' quarrels · '+e.lessons+' completed incoming lessons · '+e.trades+' material exchanges'));
+    if(whole.regionalCooperation)li.append(el('p','muted','Food aid sent '+(e.aidSentG/1000).toFixed(2)+' kg · received '+(e.aidReceivedG/1000).toFixed(2)+' kg'));
     if(e.averages)li.append(el('p','muted','Observed averages: '+Object.entries(e.averages).map(([k,v])=>k+' '+Math.round(v*100)+'%').join(' · ')));
     rel.append(li);
   }
@@ -324,16 +327,23 @@ function updateTribePanel(){
   $('tribe-history').replaceChildren(...r.events.slice(-12).reverse().map(e=>el('li','', 'Year '+(Math.floor(e.day/365)+1)+' · '+tribeName(e.tribe)+' · '+e.type+(e.other?' · '+tribeName(e.other):''))));
 }
 $('tribe-contact-source').onchange=e=>{inspectedTribe=e.target.value;updateTribePanel();};
-const POLICY_NAMES={reserve:'build reserves',preserve:'preserve surplus',immediate:'focus on today',seasonal:'seasonal preparation',share:'protect vulnerable members',outreach:'trade and diplomacy',relocate:'explore relocation'};
+const POLICY_NAMES={reserve:'build reserves',preserve:'preserve surplus',immediate:'focus on today',seasonal:'seasonal preparation',share:'protect vulnerable members',outreach:'trade and diplomacy','seek-aid':'seek food assistance',relocate:'explore relocation'};
 function updateGovernancePanel(){
   const panel=$('governance-panel'),g=state.ecology?.governance;
   panel.hidden=whole.governanceMode!=='player'||!g;if(panel.hidden)return;
   const tribe=playerAffiliation(whole),here=whole.humans.some(h=>isAlive(h)&&h.tribeId===tribe&&h.valley===shown);
   $('governance-title').textContent=tribeName(tribe)+' · Local council';
   $('governance-state').textContent=g.request&&(!whole.strategy||g.request.tribe===tribe)?'Waiting to be talked over: '+POLICY_NAMES[g.request.policy]+'.':g.plan&&g.plan.tribe===tribe&&state.ecology.day-g.plan.day<30?'Agreed: '+POLICY_NAMES[g.plan.policy]+' · '+g.plan.members.length+' volunteers':g.lastResult?.tribe===tribe?'Last proposal: '+POLICY_NAMES[g.lastResult.policy]+' · '+g.lastResult.yes+' yes, '+g.lastResult.no+' no'+(g.lastResult.agreed?' (expired)':' (declined)'):'No current agreement for your tribe.';
-  for(const policy of ['reserve','preserve','immediate',...STRATEGIC_POLICIES]){
-    const b=$('policy-'+policy);b.hidden=STRATEGIC_POLICIES.includes(policy)&&!whole.strategy;
+  for(const policy of ['reserve','preserve','immediate',...STRATEGIC_POLICIES,'seek-aid']){
+    const b=$('policy-'+policy);b.hidden=policy==='seek-aid'?!whole.regionalCooperation:STRATEGIC_POLICIES.includes(policy)&&!whole.strategy;
     b.disabled=!here||!!g.request||g.lastDay!==null&&state.ecology.day-g.lastDay<30;
+  }
+  const cooperation=$('cooperation-status');cooperation.hidden=!whole.regionalCooperation||!here;
+  if(!cooperation.hidden){
+    const a=state.ecology.aid,known=Object.values(state.ecology.exchange.quotes).filter(q=>state.ecology.day-q.day<=90&&q.offers.some(o=>o.key.startsWith('food:'))).length;
+    const active=state.humans.filter(h=>isAlive(h)&&h.tribeId===tribe&&policyFor(state,h)).length;
+    const basket=state.ecology.technology.goods.filter(g=>g.kind==='carrying-basket').length;
+    cooperation.textContent=(needsAid(state,state.ecology,state.humans)?'Next-day nutrition reserve incomplete. ':'Next-day nutrition reserve adequate. ')+known+' remembered food offers (not guaranteed) · '+a.requests+' paid aid-seeking visits · '+(a.crossReceivedG/1000).toFixed(2)+' kg received from other tribes · '+active+' active council volunteers · '+basket+' carrying baskets.';
   }
   const details=$('strategy-details');details.hidden=!whole.strategy;
   if(!whole.strategy)return;
@@ -344,7 +354,7 @@ function updateGovernancePanel(){
   $('strategy-health').textContent=(r.lastYear?'Last full year':'Current incomplete year')+': food '+percent(q.food)+' · protein & fat '+percent(q.macro)+' · water '+percent(q.water)+' · fairness '+percent(q.fairness)+' · three-day reserve '+percent(q.reserve);
   $('strategy-successors').replaceChildren(...r.options.map(id=>{const b=el('button','','Continue as '+tribeName(id));b.onclick=()=>{if(confirm('Continue with this community? Your current objective streak resets.')){const result=dispatch(whole,{type:'governance.follow',tribe:id});status(result.ok?'Community continuity selected.':result.reason);updateUI();}};return b;}));
 }
-for(const policy of ['reserve','preserve','immediate',...STRATEGIC_POLICIES])$('policy-'+policy).addEventListener('click',()=>{
+for(const policy of ['reserve','preserve','immediate',...STRATEGIC_POLICIES,'seek-aid'])$('policy-'+policy).addEventListener('click',()=>{
   const r=dispatch(whole,{type:'governance.propose',valley:shown,policy});status(r.ok?'Proposal queued for local consideration.':r.reason);updateUI();
 });
 function updateUI(){
