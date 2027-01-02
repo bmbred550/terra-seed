@@ -84,7 +84,7 @@ export function initialEcology(world,{refined=false}={}){
   if(world.regionalSettlement)e.settlement={roles:{},dryDay:null,driedTodayKg:0,fishSeen:{},fishHours:0,fishCaught:0,driedKg:0,shelters:0,racks:0,shelterWear:0,rackWear:0,builtShelters:0,builtRacks:0,buildHours:0,dryHours:0,woodCollectedG:0};
   if(world.governanceMode!=null)e.governance=initialGovernance();
   if(world.regionalExchange)e.exchange=initialExchange(world.regionalSettlement);
-  if(world.regionalResilience)e.resilience=initialResilience();
+  if(world.regionalResilience)e.resilience=initialResilience(world.regionalNeighbours);
   if(world.regionalAid)e.aid=initialAid(world.regionalCooperation);
   if(world.regionalInstitutions)e.institution=initialInstitution();
   e.ledger.initial=ecologyTotals(e);

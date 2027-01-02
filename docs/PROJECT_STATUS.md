@@ -183,3 +183,12 @@ paired 25-year natural and five-year dry/player trials are documented in
 [the implementation contract and evidence](TRIBAL_FOUNDATIONS.md).
 Spontaneous compacts and vessels were absent at the matched checkpoint;
 severe drought still caused extinction. Not a final balance or default gate.
+
+## 2027-01-02 — v0.20.0 review of v0.16.0–v0.19.0
+
+Schema 37 adds opt-in `regionalNeighbours`, now the default world. People remember those
+they met in other camps, so alliances can form. Children are walked to water, dry stream
+beds can be dug, and families who just moved count the food around them. A day with
+450 people takes about half as long, with identical results. 374 tests pass. Four 60-year
+worlds end with about as many people as v0.19.0, and four dry years in a row still
+end every world tested. [Rules, evidence and limits](NEIGHBOURS.md).

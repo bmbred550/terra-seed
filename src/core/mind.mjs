@@ -30,6 +30,7 @@ export const MIND_RULES=Object.freeze({
   conceptionPerEncounter:.031, // Wilcox et al. 2001, Contraception 63:211-215: one encounter on a random day
   strangerOpenness:.25,refuseAbove:.5,withdrawShare:.5,
   fearMargin:.4,griefMargin:.3,bondMargin:.75,unhappyMargin:.6,
+  outsidersKept:5,outsiderDays:365,guestTrust:.02,guestFamiliarity:.02,
   reunionTie:.4,reunionBelonging:.45
 });
 const R=MIND_RULES,round=v=>Math.round(v*1e4)/1e4,clamp=v=>Math.max(0,Math.min(1,v));
@@ -70,6 +71,12 @@ export function tieTo(world,h,id){
   const t=h.mind?.ties[id];if(!t)return null;
   const d=day(world)-t.day,v={...t};for(const k of FEELINGS)v[k]=t[k]*fade(world,d,R.tieHalfDays[k]);return v;
 }
+/** v0.20.0. The few people from other camps somebody knows best. Everyone at home is
+ * met daily, so without this a face from elsewhere was always the first forgotten. */
+function outsiders(world,h,ties,id){
+  const met=(world.valleys?.entered?.humans??world.humans).find(o=>o.id===id)?.valley;
+  return new Set(Object.keys(ties).filter(k=>ties[k].died===null&&(k===id?met:ties[k].at)!==h.valley).sort((a,b)=>weight(world,ties[b])-weight(world,ties[a])||num(a)-num(b)).slice(0,R.outsidersKept));
+}
 const attachmentTo=(world,h,id)=>{const t=h.mind.ties[id];return t?t.attachment*fade(world,day(world)-t.day,R.tieHalfDays.attachment):0;};
 // Which tie goes first when someone knows too many people. Cheap on purpose.
 const weight=(world,t)=>(2*t.attachment+t.trust+.5*t.familiarity+t.resentment+t.fear+(t.raised?1:0))/(1+(day(world)-t.day)/365);
@@ -80,7 +87,8 @@ export function change(world,h,id,by){
   t.day=day(world);if(t.died===null)t.at=placeOf(world);
   ties[id]=t;
   const ids=Object.keys(ties);
-  if(ids.length>R.tieLimit){let least=null,low=Infinity;for(const k of ids){const v=weight(world,ties[k]);if(v<low||v===low&&num(k)>num(least)){low=v;least=k;}}delete ties[least];}
+  if(ids.length>R.tieLimit){let least=null,low=Infinity;const safe=world.regionalNeighbours?outsiders(world,h,ties,id):null;
+    for(const k of ids){if(safe?.has(k))continue;const v=weight(world,ties[k]);if(v<low||v===low&&num(k)>num(least)){low=v;least=k;}}delete ties[least];}
   return ties[id]??t;
 }
 // Safeguarding facts survive emotional decay/eviction; do not make them a
@@ -128,6 +136,17 @@ export function mourn(world,dead,cause){
     if(ageOf(world,h)>=R.talkAge)feel(world,h,'fear',cause==='old-age'?.03:.15,'death',dead.id);
     grieve(world,h,dead.id,false);
   }
+}
+/** v0.20.0. Being received well in another camp is a small kept promise on both sides. */
+export function hosted(world,guest,host){
+  if(!world.regionalNeighbours)return;
+  for(const [a,b] of [[guest,host],[host,guest]])if(ageOf(world,a)>=18&&liking(world,a,b)>0)change(world,a,b.id,{familiarity:R.guestFamiliarity,trust:R.guestTrust});
+}
+/** Whom this person would ask for in another camp: somebody they know and don't avoid. */
+export function knownIn(world,h,n){
+  let id=null,top=0;
+  for(const k of Object.keys(h.mind.ties)){const raw=h.mind.ties[k];if(raw.died!==null||raw.at!==n)continue;const t=tieTo(world,h,k),v=t.familiarity+t.trust+t.attachment-t.resentment-t.fear;if(v>top||v===top&&id&&num(k)<num(id)){top=v;id=k;}}
+  return id;
 }
 /** Word of deaths and moves passes between camps only when somebody makes the trip. */
 export function exchangeNews(world,here,there,everybody){
@@ -207,7 +226,7 @@ export function updateMinds(world){
     for(const k of EMOTIONS){const half=R.emotionHalfDays[k]*(k==='sadness'?Math.round(4*(1.3-.6*m.satisfaction.belonging.now))/4:1);m.emotions[k]=round(m.emotions[k]*fade(world,1,half));if(m.emotions[k]<.01){m.emotions[k]=0;delete m.causes[k];}}
     if(meal<.95){feel(world,h,'fear',.1*(1-meal),'hunger');feel(world,h,'anger',.1*(1-meal),'hunger');}
     if(isSymptomatic(h))feel(world,h,'fear',.02*h.biology.disease.severity,'illness');
-    if(today%R.tidyDays===num(h.id)%R.tidyDays)for(const id of Object.keys(m.ties)){const t=tieTo(world,h,id);if(FEELINGS.every(k=>t[k]<R.forgetBelow))delete m.ties[id];}
+    if(today%R.tidyDays===num(h.id)%R.tidyDays)for(const id of Object.keys(m.ties)){const t=tieTo(world,h,id);if(FEELINGS.every(k=>t[k]<R.forgetBelow)&&!(world.regionalNeighbours&&t.died===null&&t.at!==here&&today-t.day<=R.outsiderDays))delete m.ties[id];}
     if(today%R.tidyDays===num(h.id)%R.tidyDays)monthPasses(world,h,R.tidyDays);
   }
   const unfair=new Map(),sick=new Map(),talkers=people.filter(h=>ageOf(world,h)>=R.talkAge);

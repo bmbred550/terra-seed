@@ -31,7 +31,7 @@ import {workCapacity,physicalWorkCapacity,travelToCamp,needsFor,knownWildFood,wh
 import {kin} from './population.mjs';
 import {visited} from './culture.mjs';
 import {adviceMargin,moveFloor,planOf,looked} from './advice.mjs';
-import {tieTo,liking,exchangeNews,inclination,noteMove,meet,misses,pullToStay} from './mind.mjs';
+import {tieTo,liking,exchangeNews,inclination,noteMove,meet,misses,pullToStay,hosted,knownIn} from './mind.mjs';
 import {policyFor} from './governance.mjs';
 import {seasonalOutlook,enactedPolicy} from './strategy.mjs';
 
@@ -140,6 +140,7 @@ function fedForVisit(world,h){
 export function visitValley(world,h,n,{social=false,seekId=null,fleeing=false,purpose=null}={}){
   const s=world.valleys,here=s?.here,distance=Math.abs(n-here);
   if(!s||!world.humans.includes(h)||world.regionalContact&&h.valley!==here||!routeKnown(world,here,n)||distance>1&&!social||!(fleeing&&world.regionalRebalance?canFlee:canGo)(world,h)||!hasTime(world,h,distance)||world.regionalContact&&social&&!fedForVisit(world,h))return null;
+  if(world.regionalNeighbours&&social&&!seekId)seekId=knownIn(world,h,n);
   h.subsistence.travelHours+=distance*tripHours;h.subsistence.workHours+=R.lookHours;s.visits++;
   if(distance>1)s.longVisits++;if(distance===3)s.threeValleyVisits++;
   const e=n===0?s.entered?.ecology??world.ecology:reach(world,n,h).ecology,day=world.ecology.day;
@@ -156,7 +157,7 @@ export function visitValley(world,h,n,{social=false,seekId=null,fleeing=false,pu
   if(world.regionalPsychology&&(!world.regionalTribes||met.length)){
     exchangeNews(world,here,n,s.entered?.humans??world.humans);
     const conversations=world.regionalContact?met:[...met].sort((a,b)=>close(b)-close(a)||byId(a,b)).slice(0,3);
-    for(const o of conversations){const q=world.minds.quarrels;meet(world,h,o);const quarrel=world.minds.quarrels>q;visited(world,h,o,quarrel,liking(world,h,o)>0);visited(world,o,h,quarrel,liking(world,o,h)>0);}
+    for(const o of conversations){const q=world.minds.quarrels;meet(world,h,o);const quarrel=world.minds.quarrels>q;visited(world,h,o,quarrel,liking(world,h,o)>0);visited(world,o,h,quarrel,liking(world,o,h)>0);if(!quarrel)hosted(world,h,o);}
     for(const o of met)if(h.mind.ties[o.id])h.mind.ties[o.id].at=n;
     for(const o of met)if(o.mind.ties[h.id])o.mind.ties[h.id].at=here;
   }
@@ -321,7 +322,9 @@ export function considerTribalContacts(world){
   const candidates=[here-1,here+1,here-2,here+2,...(world.regionalSettlement?[here-3,here+3]:[])].filter(n=>routeKnown(world,here,n)&&(!news[n]||day-news[n].day>=TRIBE_RULES.contactEveryDays&&(news[n].people>0||day-news[n].day>=R.staleDays)));
   candidates.sort((a,b)=>(news[a]?.day??-1)-(news[b]?.day??-1)||Math.abs(a-here)-Math.abs(b-here)||a-b);
   const adults=world.humans.filter(h=>canGo(world,h)&&fedForVisit(world,h)&&!going.has(h.id)&&h.subsistence.travelHours<1).sort(byId);
-  for(const n of candidates)for(const h of adults)if(hasTime(world,h,Math.abs(n-here))&&curiousToVisit(world,h,n)&&visitValley(world,h,n,{social:true}))return;
+  // Somebody who knows a person there is the likelier one to go and see them.
+  const first=n=>!world.regionalNeighbours?adults:[...adults].sort((a,b)=>Number(!!knownIn(world,b,n))-Number(!!knownIn(world,a,n))||byId(a,b));
+  for(const n of candidates)for(const h of first(n))if(hasTime(world,h,Math.abs(n-here))&&curiousToVisit(world,h,n)&&visitValley(world,h,n,{social:true}))return;
 }
 /** Planned visits happen only after meals; ordinary visit/quote resolver
  * charges time, meets real people, and may fail or refuse trade. */
@@ -542,6 +545,6 @@ export function validValleys(world){
 /** One line per camp for the interface. */
 export function campOverview(world){
   if(!world.valleys)return [];
-  return [{n:0,foundedDay:0},...world.valleys.list].map(v=>({n:v.n,...(world.regionalGeography?{profile:regionalProfile(world,v.n).label}:{}),foundedDay:v.foundedDay,firstSeenDay:v.firstSeenDay??0,people:people(world,v.n),foodKg:Object.values((v.n===0?world:v).ecology.store).reduce((a,b)=>a+b,0),...(world.regionalResilience?{water:(v.n===0?world:v).ecology.resilience.source.at(-1)??null,downstreamL:(v.n===0?world:v).ecology.resilience.carriedL,waterDepartures:(v.n===0?world:v).ecology.resilience.waterDepartures}:{}),...(world.regionalAid?{aid:(v.n===0?world:v).ecology.aid}:{})}));
+  return [{n:0,foundedDay:0},...world.valleys.list].map(v=>({n:v.n,...(world.regionalGeography?{profile:regionalProfile(world,v.n).label}:{}),foundedDay:v.foundedDay,firstSeenDay:v.firstSeenDay??0,people:people(world,v.n),foodKg:Object.values((v.n===0?world:v).ecology.store).reduce((a,b)=>a+b,0),...(world.regionalResilience?{water:(v.n===0?world:v).ecology.resilience.source.at(-1)??null,downstreamL:(v.n===0?world:v).ecology.resilience.carriedL,waterDepartures:(v.n===0?world:v).ecology.resilience.waterDepartures,...(world.regionalNeighbours?{soakL:(v.n===0?world:v).ecology.resilience.soakL}:{})}:{}),...(world.regionalAid?{aid:(v.n===0?world:v).ecology.aid}:{})}));
 }
 export const valleyName=n=>n===0?'Founding valley':(n>0?'Valley '+n+' east':'Valley '+-n+' west');

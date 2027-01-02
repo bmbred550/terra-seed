@@ -192,3 +192,19 @@ technology, and selectable objectives tied to real welfare and action. See
 Next priority is diagnosing rare spontaneous emergence and drought failure,
 then broader economy/governance/diplomacy/technology and mobile gameplay
 validation; Q1 remains Claude's scope. No default change.
+
+## v0.20.0 — review, and the order of work from here
+
+[Neighbours, dry streams and speed](NEIGHBOURS.md). The proposed order of work, for the
+owner to confirm. Each stage closes with a check that can be run.
+
+| Stage | Check that closes it |
+|---|---|
+| 1. A game worth an hour: goals of different lengths, a story of events and causes, a guided start | The owner plays an hour on a phone and can say why things went well or badly |
+| 2. Lasting families: stored body fat, land outlook that counts fat, partners from other peoples, changing wishes | 100-year worlds where births follow food and safety, over 10 seeds |
+| 3. Food people grow and keep: more fields, stores, water storage | Camps with fields and stores get through a dry year better than camps without |
+| 4. Goods, trades and routes | Trade grows where places differ and shrinks where they are alike |
+| 5. Customs and disputes | Peoples end up with different customs, and some with none |
+| 6. Towns and thousands | 1,000 people run smoothly on a phone, with the same rules as 45 |
+
+Nothing here sets a population target, a fixed era or a guaranteed leader.

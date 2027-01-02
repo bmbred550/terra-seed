@@ -148,6 +148,16 @@ export function refillCampBuffer(world){
 
 /** A collector physically visited reach i; water is carried to camp and used
  * that day. It leaves the same watershed/N ledger, never a second stock. */
+/** v0.20.0. Water that gathers overnight in a hole dug in the dry stream bed. It comes
+ * out of the same groundwater that would have seeped into the stream. */
+export function collectSoakWater(world,litres){
+  const e=world.ecology,source=getTile(world,STREAM_COLUMN,0);
+  if(!world.regionalNeighbours||!finite(litres))throw new RangeError('Invalid soak collection');
+  const a=removeWater(e.hydrology,'groundwaterL','groundwaterNkg',litres);
+  source.river.inflowL+=a.litres;source.river.consumedL+=a.litres;
+  e.ledger.drinkingL+=a.litres;e.ledger.riverNOutKg+=a.nitrogen;
+  return a.litres;
+}
 export function collectReachWater(world,i,litres){
   const e=world.ecology,h=e.hydrology,source=getTile(world,STREAM_COLUMN,0);
   if(!world.regionalResilience||!Number.isSafeInteger(i)||i<1||i>=h.reaches.length||!finite(litres))throw new RangeError('Invalid downstream collection');
