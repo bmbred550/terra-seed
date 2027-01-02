@@ -16,6 +16,7 @@ import {kin} from './population.mjs';
 import {needsFor} from './subsistence.mjs';
 import {FOOD_TYPES} from './ecology.mjs';
 import {initialCulture,validCulture,firstImpression,hearsay,shareAnger,talk,tryToMakeUp,liveAndLearn,monthPasses,lostHere,movedAway,placeMargin,CULTURE_RULES} from './culture.mjs';
+import {rationExperience} from './strategy.mjs';
 
 export const EMOTIONS=Object.freeze(['joy','anger','fear','sadness']);
 export const DOMAINS=Object.freeze(['needs','safety','belonging','autonomy','fairness','achievement']);
@@ -227,12 +228,13 @@ export function updateMinds(world){
   for(const h of people){
     const m=h.mind,s=h.subsistence,req=needsFor(h,world.tick),spent=effort(h);
     let near=0;for(const [id,t] of Object.entries(m.ties))if(t.died===null&&present.has(id))near+=attachmentTo(world,h,id);
+    const rationFairness=rationExperience(world,h,present);
     const signals={
       needs:.6*Math.min(1,s.energyKcal/req.energyKcal,s.proteinKg/req.proteinKg,s.fatKg/req.fatKg,s.waterL/req.waterL)+.4*cover,
       safety:h.biology.health/100*(isSymptomatic(h)?.5:1)*(sick.has(h.id)?.8:1),
       belonging:near/(near+1),
       autonomy:(h.needs.intent==='auto'?1:.3)-.4*Math.min(1,spent/8),
-      fairness:unfair.has(h.id)?1-unfair.get(h.id):m.satisfaction.fairness.now
+      fairness:rationFairness===null?(unfair.has(h.id)?1-unfair.get(h.id):m.satisfaction.fairness.now):Math.min(rationFairness,1-(unfair.get(h.id)??0))
     };
     for(const [k,v] of Object.entries(signals))experience(m,k,v,keep,hold);
     if(world.regionalCulture)liveAndLearn(world,h,{meal:Math.min(1,s.energyKcal/req.energyKcal,s.proteinKg/req.proteinKg,s.fatKg/req.fatKg),cover,unfair:unfair.get(h.id)??0});

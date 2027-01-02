@@ -1,7 +1,8 @@
 /** Direct bilateral barter at an already paid physical meeting. Quotes are
  * local camp inventory/needs only; they are not a remotely visible market.
  * All lots are integer grams, food ledger stays in dry kg. No currency. */
-import {FOOD_KEYS,foodKeys,SETTLEMENT_FOOD_KEYS,FOOD_TYPES,storeRoom} from './ecology.mjs';
+import {FOOD_KEYS,foodKeys,SETTLEMENT_FOOD_KEYS,FOOD_TYPES} from './food-types.mjs';
+import {storeRoom} from './ecology.mjs';
 import {MATERIAL_KEYS,TECH_RULES} from './technology-state.mjs';
 import {balancedMeal,needsFor} from './subsistence.mjs';
 import {isAlive} from './biology.mjs';
@@ -15,9 +16,9 @@ const zero=(settlement=false)=>Object.fromEntries(keys(settlement).map(k=>[k,0])
 export const initialExchange=(settlement=false)=>({sentG:zero(settlement),receivedG:zero(settlement),transactions:0,recent:[],quotes:{}});
 const int=x=>Number.isSafeInteger(x)&&x>=0;
 const totalRaw=e=>Object.values(e.technology.stock).reduce((a,b)=>a+b,0);
-const req=(w,people)=>{
+const req=(w,people,days=R.foodReserveDays)=>{
   const r={energyKcal:0,proteinKg:0,fatKg:0};
-  for(const h of people)if(isAlive(h)){const n=needsFor(h,w.tick);for(const k of Object.keys(r))r[k]+=n[k]*R.foodReserveDays;}
+  for(const h of people)if(isAlive(h)){const n=needsFor(h,w.tick);for(const k of Object.keys(r))r[k]+=n[k]*days;}
   return r;
 };
 function mealCoverage(e,needs){
@@ -31,7 +32,10 @@ const foodEdit=(e,k,delta)=>({...e,store:{...e.store,[k]:e.store[k]+delta}});
  * Food sellers retain a modeled full next-day balanced meal for living
  * residents; buyers seek improvement to their actual local reserve. */
 export function exchangeQuote(w,e,people){
-  const needs=req(w,people),coverage=mealCoverage(e,needs),offers=[],wants=[];
+  // Local signed outreach/seasonal plan: negotiate earlier, and require
+  // sellers to keep a larger real reserve. Quotes still need actual delivery.
+  const p=e.governance?.plan,days=w.strategy&&p&&e.day-p.day<30&&['outreach','seasonal'].includes(p.policy)&&people.some(h=>isAlive(h)&&h.tribeId===p.tribe&&p.members.includes(h.id))?3:R.foodReserveDays;
+  const needs=req(w,people,days),coverage=mealCoverage(e,needs),offers=[],wants=[];
   for(const k of MATERIAL_KEYS){
     const g=e.technology.stock[k];
     if(g>=R.rawReserveG+R.rawG)offers.push({key:'raw:'+k,grams:R.rawG});

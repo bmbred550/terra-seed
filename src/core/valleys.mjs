@@ -30,6 +30,8 @@ import {kin} from './population.mjs';
 import {visited} from './culture.mjs';
 import {adviceMargin,moveFloor,planOf,looked} from './advice.mjs';
 import {liking,exchangeNews,inclination,noteMove,meet,misses,pullToStay} from './mind.mjs';
+import {policyFor} from './governance.mjs';
+import {seasonalOutlook,enactedPolicy} from './strategy.mjs';
 
 export const VALLEY_RULES=Object.freeze({
   widthM:VALLEY_SPAN*HEX_WIDTH_M,walkMetresHour:1400,lookHours:2,lookPatches:3,
@@ -171,6 +173,13 @@ export function considerValleys(world){
   const usual=e.lastDay&&e.lastDay.energyDemandKcal>0;if(!usual)return;
   const adults=world.humans.filter(h=>canGo(world,h)).sort(byId);
   let doubters=[];
+  if(world.strategy&&day%R.considerEveryDays===0){
+    const outlook=seasonalOutlook(world),volunteers=adults.filter(h=>policyFor(world,h)==='relocate');
+    if(volunteers.length&&outlook.reserveDays<outlook.targetDays&&day%365>=R.setOutFirst&&day%365<=R.setOutLast){
+      const found=sides.filter(n=>news[n]&&day-news[n].day<=90).sort((a,b)=>news[b].plantsM2/(news[b].people+1)-news[a].plantsM2/(news[a].people+1)||a-b)[0];
+      if(found!==undefined)chooseToMove(world,volunteers,found);
+    }
+  }
   // Phase I: someone who took the assistant's advice to look goes when they have a free day.
   if(world.regionalAdvice)for(const h of adults){const p=planOf(world,h,'scout');if(p&&sides.includes(p.to)&&hasTime(world,h)&&visitValley(world,h,p.to))looked(world,h,prospect(world,p.to)>1);}
   // Nobody looks past the valley's edge while there is still ground here unseen.
@@ -265,6 +274,23 @@ export function considerTribalContacts(world){
   const adults=world.humans.filter(h=>canGo(world,h)&&fedForVisit(world,h)&&!going.has(h.id)&&h.subsistence.travelHours<1).sort(byId);
   for(const n of candidates)for(const h of adults)if(hasTime(world,h,Math.abs(n-here))&&curiousToVisit(world,h,n)&&visitValley(world,h,n,{social:true}))return;
 }
+/** Planned visits happen only after meals; ordinary visit/quote resolver
+ * charges time, meets real people, and may fail or refuse trade. */
+export function considerStrategicContacts(w){
+  if(!w.strategy||w.sensitivity?.valleys===false)return;
+  const s=w.valleys,e=w.ecology,here=s.here,day=e.day,news=s.news[here]??{};
+  if(day%14!==Math.abs(here)%14)return;
+  const outlook=seasonalOutlook(w),going=leaving(w);
+  const candidates=w.humans.filter(h=>canGo(w,h)&&fedForVisit(w,h)&&!going.has(h.id)&&['outreach','relocate'].includes(policyFor(w,h))).sort(byId);
+  for(const h of candidates){
+    const policy=policyFor(w,h),localQuote=exchangeQuote(w,e,w.humans);
+    const destinations=policy==='relocate'?[here-1,here+1]:Array.from({length:6},(_,i)=>here+(i<3?i-3:i-2)).filter(n=>routeKnown(w,here,n));
+    const matched=n=>{const q=freshQuote(e,n,day);return q&&matchExchange(localQuote,q);};
+    const ordered=destinations.filter(n=>routeKnown(w,here,n)&&hasTime(w,h,Math.abs(n-here))&&(policy==='relocate'?outlook.reserveDays<outlook.targetDays&&(!news[n]||day-news[n].day>=30):!!matched(n)||!news[n]||news[n].people>0&&day-news[n].day>=30))
+      .sort((a,b)=>Number(!!matched(b))-Number(!!matched(a))||(news[a]?.day??-1)-(news[b]?.day??-1)||Math.abs(a-here)-Math.abs(b-here)||a-b);
+    for(const n of ordered)if(visitValley(w,h,n,{social:true})){enactedPolicy(w,h,'outreach');return;}
+  }
+}
 export function updateTribalAffiliations(world){considerAffiliations(world,household);}
 
 const couldPair=(world,a,b)=>{
@@ -347,6 +373,7 @@ export function setOut(world,emit){
     if(!ready)continue;
     const places=placesFor(world,there,party.length);if(!places)continue;
     withValley(world,m.from,()=>{for(const h of party){abandonKnowledgeTrial(world,h);const f=h.learning.field;h.learning.field=f.sownDay===null||f.sownDay===world.ecology.farming.sownDay?{...f,sownDay:null,close:false,seen:null}:fieldMemory(world,h);}});
+    if(world.strategy)withValley(world,m.from,()=>{const actor=adults.find(h=>policyFor(world,h)==='relocate'&&h.tribeId===world.strategy.tribe);if(actor)enactedPolicy(world,actor,'migration');});
     if(wasEmpty)forgetPlace(world,m.to,adults[0]);
     const stock=Object.values(from.store).reduce((a,b)=>a+b,0),take=Math.min(R.carryKg*adults.length,stock*party.length/left.length,storeRoom(to));
     if(stock>0&&take>0){for(const k of Object.keys(from.store)){const kg=from.store[k]*take/stock;from.store[k]=Math.max(0,from.store[k]-kg);to.store[k]+=kg;from.ledger.departedKg+=kg;to.ledger.arrivedKg+=kg;}}

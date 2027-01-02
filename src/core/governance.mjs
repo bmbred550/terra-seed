@@ -7,6 +7,7 @@ import {tieTo,withdrawn} from './mind.mjs';
 import {localInfluence} from './tribes.mjs';
 import {unit} from './environment.mjs';
 import {workCapacity,travelToCamp,needsFor} from './subsistence.mjs';
+import {STRATEGIC_POLICIES,playerAffiliation,recommendStrategy} from './strategy.mjs';
 
 export const POLICIES=Object.freeze(['reserve','preserve','immediate']);
 export const GOVERNANCE_MODES=Object.freeze(['observer','adaptive','short-sighted','player']);
@@ -14,7 +15,7 @@ const PERIOD=30,HOURS=.25,MAX_ATTENDEES=6;
 const num=id=>Number(id.split(':')[1]);
 export const initialGovernance=()=>({plan:null,request:null,lastDay:null,lastResult:null,meetings:0,accepted:0,rejected:0,hours:0,discretionaryTrips:0,preserveActions:0});
 const enabled=w=>w.governanceMode!==null&&w.governanceMode!==undefined;
-const playerTribe='tribe:1';
+const policies=w=>w.strategy?[...POLICIES,...STRATEGIC_POLICIES]:POLICIES;
 const validId=(x,kind)=>typeof x==='string'&&new RegExp('^'+kind+':[1-9][0-9]*$').test(x);
 const count=x=>Number.isSafeInteger(x)&&x>=0;
 export function validGovernance(w){
@@ -22,18 +23,18 @@ export function validGovernance(w){
   if(!enabled(w))return g===undefined;
   if(!g||!['meetings','accepted','rejected','discretionaryTrips','preserveActions'].every(k=>count(g[k]))||g.accepted+g.rejected!==g.meetings||!Number.isFinite(g.hours)||g.hours<g.meetings*2*HOURS||g.hours>g.meetings*MAX_ATTENDEES*HOURS||!(g.lastDay===null||count(g.lastDay)&&g.lastDay<=w.ecology.day))return false;
   const result=g.lastResult;
-  if(g.lastDay===null?result!==null:!result||result.day!==g.lastDay||!validId(result.tribe,'tribe')||!POLICIES.includes(result.policy)||!count(result.yes)||!count(result.no)||result.yes+result.no<2||result.yes+result.no>MAX_ATTENDEES||typeof result.agreed!=='boolean')return false;
+  if(g.lastDay===null?result!==null:!result||result.day!==g.lastDay||!validId(result.tribe,'tribe')||!policies(w).includes(result.policy)||!count(result.yes)||!count(result.no)||result.yes+result.no<2||result.yes+result.no>MAX_ATTENDEES||typeof result.agreed!=='boolean')return false;
   if(w.governanceMode==='observer'&&(g.meetings!==0||g.plan!==null||g.request!==null||g.discretionaryTrips!==0||g.preserveActions!==0))return false;
-  if(g.plan!==null){const p=g.plan;if(!p||!result?.agreed||result.tribe!==p.tribe||result.policy!==p.policy||result.yes!==p.members?.length||!POLICIES.includes(p.policy)||!validId(p.leader,'human')||!validId(p.tribe,'tribe')||!count(p.day)||p.day!==g.lastDay||!Array.isArray(p.members)||p.members.length<2||p.members.length>MAX_ATTENDEES||new Set(p.members).size!==p.members.length||!p.members.includes(p.leader)||!p.members.every(id=>validId(id,'human')))return false;}
+  if(g.plan!==null){const p=g.plan;if(!p||!result?.agreed||result.tribe!==p.tribe||result.policy!==p.policy||result.yes!==p.members?.length||!policies(w).includes(p.policy)||!validId(p.leader,'human')||!validId(p.tribe,'tribe')||!count(p.day)||p.day!==g.lastDay||!Array.isArray(p.members)||p.members.length<2||p.members.length>MAX_ATTENDEES||new Set(p.members).size!==p.members.length||!p.members.includes(p.leader)||!p.members.every(id=>validId(id,'human')))return false;}
   const r=g.request;
-  return r===null||w.governanceMode==='player'&&r&&POLICIES.includes(r.policy)&&count(r.day)&&r.day<=w.ecology.day;
+  return r===null||w.governanceMode==='player'&&r&&policies(w).includes(r.policy)&&count(r.day)&&r.day<=w.ecology.day&&(!w.strategy||validId(r.tribe,'tribe')&&w.tribes.groups.some(t=>t.id===r.tribe));
 }
 export function requestPolicy(w,policy){
   const g=w.ecology?.governance;
-  if(w.governanceMode!=='player'||!g||!POLICIES.includes(policy))return {ok:false,reason:'Unavailable policy.'};
-  if(!w.humans.some(h=>isAlive(h)&&h.tribeId===playerTribe))return {ok:false,reason:'Your tribe is not here.'};
+  if(w.governanceMode!=='player'||!g||!policies(w).includes(policy))return {ok:false,reason:'Unavailable policy.'};
+  if(!w.humans.some(h=>isAlive(h)&&h.tribeId===playerAffiliation(w)))return {ok:false,reason:'Your tribe is not here.'};
   if(g.request||g.lastDay!==null&&w.ecology.day-g.lastDay<PERIOD)return {ok:false,reason:'Council is not ready for another proposal.'};
-  g.request={policy,day:w.ecology.day};return {ok:true};
+  g.request={policy,day:w.ecology.day,...(w.strategy?{tribe:playerAffiliation(w)}:{})};return {ok:true};
 }
 export function policyFor(w,h){
   const p=w.ecology?.governance?.plan;
@@ -48,16 +49,17 @@ function choose(w,leader){
   if(w.governanceMode==='short-sighted')return 'immediate';
   // Actual local stock, not remote inventories or future weather.
   const e=w.ecology;
+  if(w.strategy)return recommendStrategy(w,leader);
   return e.store.fish+e.store.meat>=.5?'preserve':'reserve';
 }
 export function updateCouncils(w){
   const e=w.ecology,g=e.governance;
   if(!g)return;
   if(g.plan&&e.day-g.plan.day>=PERIOD)g.plan=null;
-  if(g.request&&e.day-g.request.day>=PERIOD)g.request=null;
+  if(g.request&&(e.day-g.request.day>=PERIOD||w.strategy&&g.request.tribe!==playerAffiliation(w)))g.request=null;
   if(w.governanceMode==='observer'||g.lastDay!==null&&e.day-g.lastDay<PERIOD||!g.request&&e.day%PERIOD!==0)return;
   const people=w.humans.filter(isAlive),eligible=people.filter(h=>canMeet(w,h)),by=new Map(eligible.map(h=>[h.id,h]));
-  const leaders=localInfluence(w,people).filter(x=>by.has(x.id)&&(!g.request||x.tribeId===playerTribe)&&(w.governanceMode!=='player'||x.tribeId!==playerTribe||g.request));
+  const leaders=localInfluence(w,people).filter(x=>by.has(x.id)&&(!g.request||x.tribeId===playerAffiliation(w))&&(w.governanceMode!=='player'||x.tribeId!==playerAffiliation(w)||g.request));
   if(!leaders.length)return;
   const leader=by.get(leaders[0].id);
   const attendees=[leader,...eligible.filter(h=>h!==leader&&h.tribeId===leader.tribeId&&tieTo(w,h,leader.id)?.died===null)
