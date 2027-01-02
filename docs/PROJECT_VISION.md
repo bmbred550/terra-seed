@@ -1,6 +1,6 @@
 # Terra Seed — project vision, delivery plan and agent handover
 
-**Current release:** 2027-01-02, v0.19.0 / schema v36 / [main](https://github.com/bmbred550/terra-seed/tree/main). This is a strategic overview and entry point for developers, not a second competing implementation roadmap. [ROADMAP.md](ROADMAP.md) owns the detailed delivery history and next scoped milestones; [PROJECT_STATUS.md](PROJECT_STATUS.md) owns release evidence. Update the baseline, status and next priorities in this document when a milestone changes. Detailed contracts and owner decisions take precedence over this summary. Proposed future scopes and numerical targets require review; this document does not authorize implementing them all.
+**Current release:** 2027-01-02, v0.20.0 / schema v37 / [main](https://github.com/bmbred550/terra-seed/tree/main). This is a strategic overview and entry point for developers, not a second competing implementation roadmap. [ROADMAP.md](ROADMAP.md) owns the detailed delivery history and next scoped milestones; [PROJECT_STATUS.md](PROJECT_STATUS.md) owns release evidence. Update the baseline, status and next priorities in this document when a milestone changes. Detailed contracts and owner decisions take precedence over this summary. Proposed future scopes and numerical targets require review; this document does not authorize implementing them all.
 
 ## 1. Vision
 
@@ -127,7 +127,11 @@ The [Q3–Q7 cooperation/agency slice](COOPERATION_AND_AGENCY.md) links
 local outreach, voluntary councils, intertribal relations, physical technology
 and player proposals. It remains opt-in with mixed stress-trial evidence.
 
-### Current early tribal foundation (v0.19.0)
+### Current default (v0.20.0)
+
+The default world is the v0.19.0 foundation with the corrections in [NEIGHBOURS.md](NEIGHBOURS.md).
+
+### Early tribal foundation (v0.19.0)
 
 The experimental scenario adds local mutually beneficial barter, accountability
 for actual council work, conditional bilateral compacts, earned physical

@@ -447,7 +447,7 @@ function attemptAid(w,v,h,from,to,source,dest){
     if(cross){donor.aid.crossSentG+=lot.grams;recipient.aid.crossReceivedG+=lot.grams;noteTribeAid(w,gift?v:h,gift?h:v,lot.grams);const fulfilled=noteCompact(w,v,h,from,to);for(const a of [v,h]){recordMilestone(w,a,'exchanges');if(fulfilled)recordMilestone(w,a,'fulfilled');}}
     // Only the two adults who actually negotiated learn from the gift.
     const grateful=gift?h:v,helper=gift?v:h;
-    withValley(w,grateful.valley,()=>{const t=change(w,grateful,helper.id,{trust:.035,respect:.02});t.at=helper.valley;});
+    withValley(w,grateful.valley,()=>{const t=change(w,grateful,helper.id,{trust:w.regionalNeighbours?.08:.035,respect:.02});t.at=helper.valley;});
     if(basket)withValley(w,from,()=>wearTool(w,v,'aid-carry',carry));
     if(back)withValley(w,from,()=>{if(policyFor(w,v)==='seek-aid')enactedPolicy(w,v,'outreach');});
   }
@@ -481,7 +481,7 @@ function attemptResourceExchange(w,v,h,from,to,source,dest){
   if(w.regionalInstitutions){
     // Reward only the real participants' experienced fair bargain, not a
     // global tribe reputation or fabricated long-term relationship.
-    for(const [a,b] of [[v,h],[h,v]])withValley(w,a.valley,()=>{const t=change(w,a,b.id,{trust:.025,respect:.01});t.at=b.valley;});
+    for(const [a,b] of [[v,h],[h,v]])withValley(w,a.valley,()=>{const t=change(w,a,b.id,{trust:w.regionalNeighbours?.06:.025,respect:.01});t.at=b.valley;});
     const fulfilled=noteCompact(w,v,h,from,to);if(v.tribeId!==h.tribeId)for(const a of [v,h]){recordMilestone(w,a,'exchanges');if(fulfilled)recordMilestone(w,a,'fulfilled');}withValley(w,from,()=>{if(policyFor(w,v)==='outreach')enactedPolicy(w,v,'outreach');});}
   return true;
 }

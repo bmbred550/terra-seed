@@ -14,7 +14,7 @@ import {releasePlantingSeed,plannedCropKg} from './farm-state.mjs';
 import {patchImpression,lookSpread,OBSERVATION_RULES} from './observation.mjs';
 import {diseaseWorkFactor} from './disease-state.mjs';
 import {landEfficiency,landEfficiencyToday,landFamiliarity,recordLandPractice} from './adaptation.mjs';
-import {waterAvailableAtCamp,drinkFromWatershed,refillCampBuffer,collectReachWater} from './hydrology.mjs';
+import {waterAvailableAtCamp,drinkFromWatershed,refillCampBuffer,collectReachWater,collectSoakWater} from './hydrology.mjs';
 import {isAlive,damageHealth,nutritionCapacity,updateRegionalBiology} from './biology.mjs';
 import {ageYears} from './life-events.mjs';
 import {tileCenter} from './grid.mjs';
@@ -274,6 +274,13 @@ function mixedPlan(world,h,req,days,emergency=false,crisis=false,meal=null){
   if(room<=1e-8||start>=max-1e-9)return null;
   let best=null,fishBest=null,farEnough=Infinity;const power=powerIn(world);
   const known=new Set(e.knownPatches),efficiency=landEfficiencyToday(world,h),home=travelToCamp(world,h),capacity=workCapacity(world,h),reserve=reserveOf(world);
+  // What an extra unit of each nutrient is worth at most: the first is worth the most.
+  const worth=(k,w)=>w*((stock[k]<req[k]?8/Math.max(1e-9,req[k]):0)+(stock[k]<req[k]*days?1/Math.max(1e-9,req[k]*days):0));
+  const perKg=Object.fromEntries(foragingKinds.map(k=>{const f=FOOD_TYPES[k];return [k,(full?0:f.kcal*worth('energy',1))+gain(f,'protein')*worth('protein',.18)+gain(f,'fat')*worth('fat',.38)];}));
+  // Well fed on this diet: nothing gathered would improve it, wherever it grows.
+  const helps=foragingKinds.some(k=>perKg[k]>0);
+  // No trip can score more than `most` reached at the fastest possible rate.
+  const cannotWin=(most,perHour,travel)=>(most+1e-9)/Math.pow(Math.max(.25,travel+most/perHour),.45)<best.score*(1-1e-9);
   const tools={seed:toolFactor(world,'seed'),root:toolFactor(world,'root')},meatRate=gatheringRate(world,h,null,'meat',1);
   for(const p of e.patches){
     if(!known.has(p.id))continue;
@@ -290,12 +297,19 @@ function mixedPlan(world,h,req,days,emergency=false,crisis=false,meal=null){
     }
     // Even a perfect day there cannot beat the best trip found so far: the walk alone
     // costs too much. Most distant ground is settled by this one comparison.
-    if(travel>farEnough)continue;
+    if(!helps||travel>farEnough)continue;
+    const here=efficiency(p),rates={seed:baseGatherRate('seed')*(here*tools.seed),root:baseGatherRate('root')*(here*tools.root),meat:meatRate};
+    const perHour=best?Math.max(rates.seed*perKg.seed,rates.root*perKg.root,rates.meat*perKg.meat)*(1+1e-9)+1e-12:0;
+    if(best&&cannotWin(Math.min(max-start,perHour*free),perHour,travel))continue;
     const seen=e.observed[p.id],available={seed:gatherable(p,'seed',seen,emergency,reserve,crisis),root:gatherable(p,'root',seen,emergency,reserve,crisis),meat:gatherable(p,'meat',seen,emergency,reserve,crisis)};
     if(!foragingKinds.some(k=>available[k]>1e-8))continue;
-    const here=efficiency(p),rates={seed:baseGatherRate('seed')*(here*tools.seed),root:baseGatherRate('root')*(here*tools.root),meat:meatRate};
+    // The same, now with what is remembered to be left there.
+    if(best){
+      let most=0;for(const kind of foragingKinds)most+=Math.min(available[kind],free*rates[kind],room)*perKg[kind];
+      if(cannotWin(Math.min(max-start,perHour*free,most),perHour,travel))continue;
+    }
     for(const order of orders){
-      const n={...stock},jobs=[];let time=free,space=room;
+      const n={energy:stock.energy,protein:stock.protein,fat:stock.fat},jobs=[];let time=free,space=room;
       for(const kind of order){
         const f=FOOD_TYPES[kind],rate=rates[kind];
         // Meat is highly perishable: at most a day's modeled energy in stock,
@@ -312,6 +326,8 @@ function mixedPlan(world,h,req,days,emergency=false,crisis=false,meal=null){
       if(!jobs.length)continue;
       const benefit=stockValue(n,req,days)-start,cost=Math.max(.25,travel+free-time);
       if(best&&benefit<=best.benefit&&cost>=best.cost)continue; // no better meal for no less time
+      // The engine's own power is close enough to rule a trip out, and much quicker.
+      if(best&&benefit/Math.pow(cost,.45)<best.score*(1-1e-9))continue;
       const score=benefit/power(cost,.45);
       if(score>1e-10&&(!best||score>best.score+1e-12)){best={p,jobs,score,benefit,cost,emergency,crisis};farEnough=Math.max(.25,power((max-start)/score,1/.45)*(1+1e-9));}
     }
@@ -428,7 +444,7 @@ function waterForDay(world,people,requirements){
     if(world.regionalResilience&&eligible.length)observeSource(world,eligible[0]);
     const fraction=demand?Math.min(1,waterAvailableAtCamp(world.ecology)/demand):0;
     for(const h of eligible){h.subsistence.waterL=drinkFromWatershed(world,requirements.get(h.id).waterL*fraction);h.subsistence.travelHours+=travelToCamp(world,h)+.10;}
-    if(world.regionalResilience&&fraction<1)downstreamWater(world,eligible,requirements);
+    if(world.regionalResilience&&fraction<1){downstreamWater(world,eligible,requirements);if(world.regionalNeighbours)digSoak(world,eligible,requirements);}
     refillCampBuffer(world);return;
   }
   const river=source.river,inflow=river.inflowLPerMinute*1440;
@@ -453,7 +469,10 @@ function downstreamWater(w,people,requirements){
     const need=deficit();
     if(need<=1e-8)break;
     if(ageYears(h,w.tick)<18||h.needs.intent!=='auto'||h.target)continue;
-    const vessel=w.regionalInstitutions?waterVessel(w):null,ownNeed=Math.max(0,requirements.get(h.id).waterL-h.subsistence.waterL);
+    const vessel=w.regionalInstitutions?waterVessel(w):null,thirst=o=>Math.max(0,requirements.get(o.id).waterL-o.subsistence.waterL);
+    // v0.20.0: with nothing to carry water in, take thirsty children along to drink.
+    const along=w.regionalNeighbours&&!vessel?people.filter(o=>ageYears(o,w.tick)<18&&thirst(o)>1e-8).slice(0,WATER_RULES.childrenAlong):[];
+    const ownNeed=thirst(h)+along.reduce((n,o)=>n+thirst(o),0);
     if(w.regionalInstitutions&&!vessel&&ownNeed<=1e-8)continue;
     // Prefer fresh positive sightings. Otherwise walk to the first unobserved
     // or stale reach. Cost is charged before seeing whether water remains.
@@ -466,9 +485,28 @@ function downstreamWater(w,people,requirements){
     h.subsistence.travelHours+=travel(i);r.collectionTrips++;
     const litres=collectReachWater(w,i,Math.min(need,w.regionalInstitutions?vessel?vesselCapacity(vessel):ownNeed:WATER_RULES.carryL));r.carriedL+=litres;
     r.reaches[i]=waterSight(w,h,e,i);
-    if(w.regionalInstitutions&&litres>0){h.technology.waterTrips++;if(vessel)useWaterVessel(w,h,vessel,travel(i));else{h.subsistence.waterL+=litres;continue;}}
+    if(w.regionalInstitutions&&litres>0){h.technology.waterTrips++;if(vessel)useWaterVessel(w,h,vessel,travel(i));else if(along.length){for(const o of [h,...along])o.subsistence.waterL+=litres*thirst(o)/ownNeed;continue;}else{h.subsistence.waterL+=litres;continue;}}
     // Redistribute actual carried water to all recipients in proportion to deficits.
     for(const o of people)o.subsistence.waterL+=litres*Math.max(0,requirements.get(o.id).waterL-o.subsistence.waterL)/need;
+  }
+}
+/** v0.20.0. The stream can be dry while the sand under it is still wet. Somebody who is
+ * thirsty may spend an hour digging there. Nobody can tell beforehand what will gather:
+ * a first hole is poor, practice makes better ones, and all holes together only catch
+ * a small part of what the falling groundwater still gives up that day. */
+function digSoak(w,people,requirements){
+  const e=w.ecology,r=e.resilience,R=WATER_RULES;
+  const thirst=o=>Math.max(0,requirements.get(o.id).waterL-o.subsistence.waterL);
+  let left=e.hydrology.groundwaterL*R.soakShare;
+  for(const h of people){
+    const need=people.reduce((n,o)=>n+thirst(o),0);
+    if(need<=1e-8)break;
+    const s=h.subsistence,hours=R.soakHours;
+    if(ageYears(h,w.tick)<18||h.needs.intent!=='auto'||s.travelHours+s.workHours+travelToCamp(w,h)+hours>workCapacity(w,h)+1e-9)continue;
+    s.workHours+=hours;r.soakDigs++;h.technology.soakDigs++;
+    const litres=collectSoakWater(w,Math.min(need,left,R.soakL*Math.min(1,h.technology.soakDigs/R.soakPractice)));
+    left-=litres;r.soakL+=litres;
+    for(const o of people)o.subsistence.waterL+=litres*thirst(o)/need;
   }
 }
 export function dailySubsistence(world,emit,beforeGather=()=>{},journeys,afterMeals=null){

@@ -2,7 +2,7 @@
  * Records are observations, not new stocks or omniscient weather forecasts. */
 import {unit} from './environment.mjs';
 import {estimate} from './observation.mjs';
-export const WATER_RULES=Object.freeze({lookDays:7,newsDays:14,warningDays:7,carryL:8,margin:.25,maxReach:9});
+export const WATER_RULES=Object.freeze({lookDays:7,newsDays:14,warningDays:7,carryL:8,margin:.25,maxReach:9,childrenAlong:2,soakHours:1,soakL:12,soakShare:.002,soakPractice:5});
 const R=WATER_RULES,nn=x=>Number.isFinite(x)&&x>=0,integer=Number.isSafeInteger;
 export function droughtFactor(seed,n,day){
   // Climate bands, not a scripted historical event. Seeded region/year variation
@@ -11,7 +11,7 @@ export function droughtFactor(seed,n,day){
   const start=65+Math.floor(unit(seed,band,year,8102)*130);
   return unit(seed,band,year,8101)<.18&&within>=start&&within<start+75?.25:1;
 }
-export const initialResilience=()=>({source:[],reaches:{},carriedL:0,collectionTrips:0,waterDepartures:0});
+export const initialResilience=(soaks=false)=>({source:[],reaches:{},carriedL:0,collectionTrips:0,waterDepartures:0,...(soaks?{soakL:0,soakDigs:0}:{})});
 export const waterSight=(w,h,e,i=0)=>({day:e.day,litres:estimate(w.seed,h.id,e.day,810000+i,e.hydrology.reaches[i].waterL+(i===0?e.hydrology.bufferL:0),.12)});
 export function observeSource(w,h){
   const e=w.ecology,r=e.resilience,seen=waterSight(w,h,e);
@@ -31,5 +31,5 @@ export function validResilience(w){
   const e=w.ecology,r=e.resilience;
   if(!w.regionalResilience)return r===undefined;
   if(!r||!e.hydrology||!Array.isArray(r.source)||r.source.length>R.lookDays||!r.source.every((s,i)=>validWaterSight(s,e.day)&&(!i||s.day>r.source[i-1].day))||!r.reaches||typeof r.reaches!=='object'||Array.isArray(r.reaches))return false;
-  return Object.entries(r.reaches).every(([i,s])=>String(+i)===i&&integer(+i)&&+i>=1&&+i<e.hydrology.reaches.length&&validWaterSight(s,e.day))&&nn(r.carriedL)&&integer(r.collectionTrips)&&r.collectionTrips>=0&&r.carriedL<=r.collectionTrips*R.carryL+1e-7&&integer(r.waterDepartures)&&r.waterDepartures>=0;
+  return Object.entries(r.reaches).every(([i,s])=>String(+i)===i&&integer(+i)&&+i>=1&&+i<e.hydrology.reaches.length&&validWaterSight(s,e.day))&&nn(r.carriedL)&&integer(r.collectionTrips)&&r.collectionTrips>=0&&r.carriedL<=r.collectionTrips*R.carryL+1e-7&&integer(r.waterDepartures)&&r.waterDepartures>=0&&(w.regionalNeighbours?nn(r.soakL)&&integer(r.soakDigs)&&r.soakDigs>=0&&r.soakL<=r.soakDigs*R.soakL+1e-7:r.soakL===undefined&&r.soakDigs===undefined);
 }

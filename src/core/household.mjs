@@ -321,8 +321,11 @@ function sharedChildOutlook(world,h,projection){
     // this ground for a whole year saw much of it rot and come again; a share of that
     // could feed somebody. Only the camp's own share counts, and a year of decline
     // (seen, below zero) takes away from it just as before.
+    // v0.20.0: food they can see around their own camp counts as much as food somebody
+    // saw next door. Until then it counted only after a full year in one place.
+    const seenLast=o.land.last??(world.regionalNeighbours&&projection.wild.areaM2>0?projection.wild.kcal/projection.wild.areaM2:null);
     const eaten=world.humans.reduce((n,x)=>n+(isAlive(x)?needsFor(x,world.tick).energyKcal:0),0),share=eaten>0?Math.min(1,projection.eatenNow/eaten):1;
-    const again=o.land.last===null?0:R.renewedShare*o.land.last*projection.wild.areaM2/365,stock=projection.wild.kcal;
+    const again=seenLast===null?0:R.renewedShare*seenLast*projection.wild.areaM2/365,stock=projection.wild.kcal;
     // People who move about do not live off one valley. What somebody from this camp saw
     // next door within the year counts in the same way, shared with whoever lives there.
     // Without this, groups that moved every year never stayed long enough to trust any

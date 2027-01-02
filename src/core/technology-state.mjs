@@ -37,7 +37,7 @@ const nonneg=n=>Number.isFinite(n)&&n>=0;
 const date=(v,day)=>int(v)&&v<=day;
 const nullableDate=(v,day)=>v===null||date(v,day);
 const massValid=m=>m&&Object.keys(m).length===3&&MATERIAL_KEYS.every(k=>int(m[k]));
-export const initialTechnologyPerson=(invention=false,cooperation=false,institutions=false)=>({methods:{},lastActionDay:null,lastLessonDay:null,craftHours:0,lessonHours:0,...(cooperation?{carriedAidG:0}:{}),...(institutions?{waterTrips:0}:{}),...(invention?{invention:newInventionPerson()}: {})});
+export const initialTechnologyPerson=(invention=false,cooperation=false,institutions=false,neighbours=false)=>({methods:{},lastActionDay:null,lastLessonDay:null,craftHours:0,lessonHours:0,...(cooperation?{carriedAidG:0}:{}),...(institutions?{waterTrips:0}:{}),...(neighbours?{soakDigs:0}:{}),...(invention?{invention:newInventionPerson()}: {})});
 export const initialTechMethod=()=>({learnedDay:null,source:null,teacherId:null,attempts:0,lastAttemptDay:null,lessonHours:0,workedHours:0,usedHours:0,practiceHours:0,practiceDay:0,leadDay:null});
 const counts=()=>({experiments:0,failures:0,productionFailures:0,discoveries:0,lessons:0,made:0,consumed:0,broken:0,repaired:0,imported:0,exported:0,lost:0,firstDay:null,firstActor:null,firstMadeDay:null,lastLossDay:null,holders:0,peakQuality:0});
 /** Explicit small surface priors, NOT ore deposits or added forest. Stone is
@@ -104,7 +104,7 @@ export function technologyReport(world){
 export function validTechnologyPerson(world,h){
   const t=h.technology;if(!world.regionalTechnology)return t===undefined;
   const day=world.ecology.day;
-  if(!t||!t.methods||(world.regionalInstitutions?!int(t.waterTrips):t.waterTrips!==undefined)||(world.regionalCooperation?!int(t.carriedAidG)||t.carriedAidG%250!==0:t.carriedAidG!==undefined)||(world.regionalInvention?!validInventionPerson(t.invention):t.invention!==undefined)||!nullableDate(t.lastActionDay,day)||!nullableDate(t.lastLessonDay,day)||!nonneg(t.craftHours)||!nonneg(t.lessonHours))return false;
+  if(!t||!t.methods||(world.regionalInstitutions?!int(t.waterTrips):t.waterTrips!==undefined)||(world.regionalNeighbours?!int(t.soakDigs):t.soakDigs!==undefined)||(world.regionalCooperation?!int(t.carriedAidG)||t.carriedAidG%250!==0:t.carriedAidG!==undefined)||(world.regionalInvention?!validInventionPerson(t.invention):t.invention!==undefined)||!nullableDate(t.lastActionDay,day)||!nullableDate(t.lastLessonDay,day)||!nonneg(t.craftHours)||!nonneg(t.lessonHours))return false;
   let total=0,lessons=0;
   for(const [id,m] of Object.entries(t.methods)){
     if(!technologyIds(world).includes(id)||!m||!nullableDate(m.learnedDay,day)||!nullableDate(m.lastAttemptDay,day)||!nullableDate(m.leadDay,day)||!date(m.practiceDay,day)||!int(m.attempts)||!['lessonHours','workedHours','usedHours','practiceHours'].every(k=>nonneg(m[k]))||m.practiceHours>Math.min(TECH_RULES.skillCapHours,m.workedHours)+1e-8||m.lessonHours>TECH_RULES.learnHours+1e-8)return false;

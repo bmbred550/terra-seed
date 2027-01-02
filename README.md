@@ -1,6 +1,6 @@
 # Terra Seed
 
-**Version 0.15.0 — review, balance and speed.** See [what changed and why](docs/REBALANCE.md). New worlds start with three peoples of 15 by default; every earlier world type is still available.
+**Version 0.20.0 — neighbours, dry streams and speed.** See [what changed and why](docs/NEIGHBOURS.md). New worlds start with three peoples of 15 by default; every earlier world type is still available.
 
 An original, offline-first alternative-civilization sandbox. The long-term goal is a world in which clans develop different histories through bounded actions, local knowledge, resources and interacting systems. No fixed technological ages, no runtime LLM and no paid API. This milestone tests an illustrative regional subsistence and demographic loop; it is not a calibrated Stone Age settlement.
 

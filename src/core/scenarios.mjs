@@ -7,8 +7,9 @@ const tribes=(count,size,extra={})=>upTo('regionalInvention',{community:true,reg
 const regions={regionalGeography:true,regionalExchange:true},settled={...regions,regionalSettlement:true};
 const society={...settled,regionalForestFood:true,governanceMode:'player',regionalStrategy:true};
 const still={lifeEvents:false,reproduction:false};
-export const DEFAULT_SCENARIO='peoples';
+export const DEFAULT_SCENARIO='neighbours';
 export const SCENARIOS=Object.freeze({
+  neighbours:tribes(3,15,{...society,regionalRebalance:true,regionalResilience:true,regionalAid:true,regionalCooperation:true,regionalInstitutions:true,regionalNeighbours:true}),
   institutions:tribes(3,15,{...society,regionalRebalance:true,regionalResilience:true,regionalAid:true,regionalCooperation:true,regionalInstitutions:true}),
   cooperation:tribes(3,15,{...society,regionalRebalance:true,regionalResilience:true,regionalAid:true,regionalCooperation:true}),
   aid:tribes(3,15,{...society,regionalRebalance:true,regionalResilience:true,regionalAid:true}),
