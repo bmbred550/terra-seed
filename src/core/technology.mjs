@@ -2,7 +2,7 @@ import {policyFor} from './governance.mjs';
 import {naturalArableArea} from './agriculture.mjs';
 import {regionalWeather} from './environment.mjs';
 import {STRUCTURES,builtArea,dryingWeather,recordSettlementWork} from './settlement.mjs';
-import {exchangeQuote,matchExchange,noteExchange,rememberQuote,freshQuote,EXCHANGE_RULES} from './exchange.mjs';
+import {exchangeQuote,matchExchange,noteExchange,rememberQuote,freshQuote,EXCHANGE_RULES,aidLot,AID_RULES} from './exchange.mjs';
 import {noteTribeLesson,noteTribeTrade} from './tribes.mjs';
 /** G3–G7. Autonomous, bounded craft decisions use observed local needs and
  * inventories; writers recheck real time, material, actor and site first. */
@@ -416,6 +416,23 @@ function transferLot(from,to,lot){
     from.store[k]-=kg;to.store[k]+=kg;from.ledger.departedKg+=kg;to.ledger.arrivedKg+=kg;
   }
 }
+function attemptAid(w,v,h,from,to,source,dest){
+  if(!w.regionalAid||v.tribeId!==h.tribeId||ageYears(v,w.tick)<18||ageYears(h,w.tick)<18)return false;
+  const a=w.humans.filter(x=>x.valley===from&&isAlive(x)),b=w.humans.filter(x=>x.valley===to&&isAlive(x));
+  // At an actual willing encounter only. The visitor pays round-trip carry
+  // work, whichever direction the one physical lot travels.
+  const gift=aidLot(w,source,dest,a,b),back=gift?null:aidLot(w,dest,source,b,a);
+  if(!gift&&!back)return false;
+  const donors=gift?a:b,receiver=gift?h:v;
+  if(donors.some(x=>ageYears(x,w.tick)>=18&&refuses(w,x,receiver)))return false;
+  const hours=AID_RULES.meetingHours,carry=Math.abs(to-from)*AID_RULES.grams/1000*.15;
+  if(!withValley(w,from,()=>canPay(w,v,hours+carry))||!withValley(w,to,()=>canPay(w,h,hours))||refuses(w,v,h)||refuses(w,h,v))return false;
+  campPay(w,from,v,hours+carry);campPay(w,to,h,hours);
+  const donor=gift?source:dest,recipient=gift?dest:source,lot=gift??back;
+  transferLot(donor,recipient,lot);donor.aid.sentG+=lot.grams;recipient.aid.receivedG+=lot.grams;
+  v.technology.lastLessonDay=h.technology.lastLessonDay=day(w);
+  return true;
+}
 function attemptResourceExchange(w,v,h,from,to,source,dest){
   if(!w.regionalExchange||ageYears(v,w.tick)<18||ageYears(h,w.tick)<18)return false;
   // Only at a real encounter after both camps' daily work. Each side
@@ -456,6 +473,7 @@ export function resolveTechnologyVisits(w){
       campPay(w,from,v,hours);campPay(w,to,h,hours);
       withValley(w,from,()=>finishLesson(w,h,v,id,hours,to));continue;
     }
+    if(attemptAid(w,v,h,from,to,source,dest))continue;
     if(attemptResourceExchange(w,v,h,from,to,source,dest))continue;
     // View the item in a real encounter. Offer a spare finished thing for
     // a real batch of raw material; both sides need what the other offers.

@@ -165,3 +165,11 @@ Q1 is reserved for Claude. Q2 first slice implemented; complete vessel/storage,
 broader hazards/recovery and paired long-run validation. Q3 economy, Q4 political
 and cultural institutions, Q5 intertribal relations, Q6 emergent technology,
 and Q7 gameplay are subsequent gates, not implemented by this release.
+
+## v0.17.0 — Q3 first economy slice
+
+[Regional aid contract](REGIONAL_AID.md): same-affiliation inter-camp surplus
+sharing without a matching barter lot, real food stock and cargo time,
+recipient need, donor reserve and refusal. Still need evidence of endogenous
+aid under scarcity, better targeted requests and consent, wider economic
+institutions and price/transport/storage mechanisms. Q4–Q7 remain open.

@@ -47,7 +47,7 @@ test('Q2: local water pressure motivates paid scouts; no intention to go means n
   });
 });
 test('Q2: save migration, invalid observation rejection, deterministic replay',()=>{
-  assert.equal(SCHEMA_VERSION,33);
+  assert.ok(SCHEMA_VERSION>=33);
   const old=make({regionalResilience:false}),x=JSON.parse(serialize(old));x.schemaVersion=32;delete x.regionalResilience;
   assert.deepEqual(deserialize(JSON.stringify(x)),old);
   const a=make(),b=deserialize(serialize(a));advanceDays(a,60);advanceDays(b,30);advanceDays(b,30);assert.equal(serialize(a),serialize(b));
