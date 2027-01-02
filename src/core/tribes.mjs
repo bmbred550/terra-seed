@@ -14,7 +14,7 @@ const R=TRIBE_RULES,day=w=>w.ecology.day,adult=(w,h)=>isAlive(h)&&ageYears(h,w.t
 const number=id=>Number(id.split(':')[1]),byId=(a,b)=>number(a.id)-number(b.id);
 const idOf=n=>'tribe:'+n,all=w=>w.valleys?.entered?.humans??w.humans;
 const count=n=>Number.isSafeInteger(n)&&n>=0;
-const events=new Set(['founded','split','joined','merged','extinct','contact','lesson','trade']);
+const events=new Set(['founded','split','joined','merged','extinct','contact','lesson','trade','aid']);
 const group=(w,id)=>w.tribes.groups.find(g=>g.id===id);
 const record=(w,type,fields)=>{const t=w.tribes;t.events.push({id:t.nextEventId++,day:day(w),type,...fields});if(t.events.length>R.historyLimit)t.events.shift();};
 export function initialTribes(){return {nextId:1,nextEventId:1,groups:[],relations:{},events:[]};}
@@ -98,7 +98,7 @@ function edge(w,a,b){
   if(!w.regionalTribes||a.tribeId===b.tribeId)return null;
   const key=a.tribeId+'>'+b.tribeId;
   let e=w.tribes.relations[key];
-  if(!e){e=w.tribes.relations[key]={from:a.tribeId,to:b.tribeId,firstDay:day(w),lastDay:day(w),encounters:0,quarrels:0,lessons:0,lessonHours:0,trades:0,samples:0,trust:0,fear:0,respect:0,hostility:0,familiarity:0};record(w,'contact',{tribe:a.tribeId,other:b.tribeId,valley:a.valley});}
+  if(!e){e=w.tribes.relations[key]={from:a.tribeId,to:b.tribeId,firstDay:day(w),lastDay:day(w),encounters:0,quarrels:0,lessons:0,lessonHours:0,trades:0,samples:0,trust:0,fear:0,respect:0,hostility:0,familiarity:0,...(w.regionalCooperation?{aidSentG:0,aidReceivedG:0}:{})};record(w,'contact',{tribe:a.tribeId,other:b.tribeId,valley:a.valley});}
   e.lastDay=day(w);return e;
 }
 export function noteTribeEncounter(w,a,b,quarrel){
@@ -118,6 +118,13 @@ export function noteTribeLesson(w,teacher,learner,hours,completed){
 export function noteTribeTrade(w,a,b){
   if(!w.regionalTribes||a.tribeId===b.tribeId)return;
   edge(w,a,b).trades++;edge(w,b,a).trades++;record(w,'trade',{tribe:a.tribeId,other:b.tribeId,valley:a.valley});
+}
+/** Directed historical aid evidence. Never a broadcast of trust and never
+ * barter, treaty or obligation. Called only after a real physical transfer. */
+export function noteTribeAid(w,donor,recipient,grams){
+  if(!w.regionalCooperation||donor.tribeId===recipient.tribeId)return;
+  edge(w,donor,recipient).aidSentG+=grams;edge(w,recipient,donor).aidReceivedG+=grams;
+  record(w,'aid',{tribe:donor.tribeId,other:recipient.tribeId,valley:donor.valley});
 }
 /** Personal willingness to follow someone who has already volunteered to move.
  * Only actual directed ties; nobody can authorize moving another adult. */
@@ -219,7 +226,11 @@ export function validTribes(w){
   for(const [key,e] of Object.entries(t.relations)){
     if(!e||key!==e.from+'>'+e.to||!ids.has(e.from)||!ids.has(e.to)||e.from===e.to||!when(e.firstDay)||!when(e.lastDay)||e.lastDay<e.firstDay||!['encounters','quarrels','lessons','trades','samples','trust','fear','respect','hostility','familiarity'].every(k=>count(e[k]))||!Number.isFinite(e.lessonHours)||e.lessonHours<0||e.quarrels>e.encounters||e.samples>e.encounters||['trust','fear','respect','hostility','familiarity'].some(k=>e[k]>e.samples*1000))return false;
   }
+  if(w.regionalCooperation){
+    const relations=Object.values(t.relations),camps=[w.ecology,...w.valleys.list.map(v=>v.ecology)];
+    if(!relations.every(e=>count(e.aidSentG)&&count(e.aidReceivedG)&&e.aidSentG%250===0&&e.aidReceivedG%250===0&&e.aidSentG===(t.relations[e.to+'>'+e.from]?.aidReceivedG??0))||relations.reduce((n,e)=>n+e.aidSentG,0)!==camps.reduce((n,e)=>n+e.aid.crossSentG,0))return false;
+  }else if(Object.values(t.relations).some(e=>e.aidSentG!==undefined||e.aidReceivedG!==undefined))return false;
   if(t.events.length!==Math.min(R.historyLimit,t.nextEventId-1))return false;
   let prev=t.nextEventId-t.events.length-1,lastDay=-1;
-  return t.events.every(e=>e&&e.id===++prev&&when(e.day)&&e.day>=lastDay&&(lastDay=e.day)>=0&&events.has(e.type)&&ids.has(e.tribe)&&(e.other===null||ids.has(e.other))&&(e.valley===null||valleys.has(e.valley)));
+  return t.events.every(e=>e&&e.id===++prev&&when(e.day)&&e.day>=lastDay&&(lastDay=e.day)>=0&&events.has(e.type)&&(e.type!=='aid'||w.regionalCooperation)&&ids.has(e.tribe)&&(e.other===null||ids.has(e.other))&&(e.valley===null||valleys.has(e.valley)));
 }

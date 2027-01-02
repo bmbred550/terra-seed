@@ -21,7 +21,7 @@ export const governanceObjective=s=>s.enacted.food>=STRATEGY_RULES.minFoodAction
  * agent must actually belong to the selected community, not a rival. */
 export function enactedPolicy(w,h,kind){
   if(!w.strategy||h.tribeId!==w.strategy.tribe||!Object.hasOwn(w.strategy.enacted,kind))return;
-  const policy=policyFor(w,h),allowed={food:['seasonal','reserve','preserve'],allocation:['share'],outreach:['outreach','relocate'],migration:['relocate']};
+  const policy=policyFor(w,h),allowed={food:['seasonal','reserve','preserve'],allocation:['share'],outreach:['outreach','relocate','seek-aid'],migration:['relocate']};
   if(allowed[kind].includes(policy))w.strategy.enacted[kind]++;
 }
 export const playerAffiliation=w=>w.strategy?.tribe??'tribe:1';
@@ -62,6 +62,7 @@ export function recommendStrategy(w,leader){
   if(f.reserveDays<1&&people.some(h=>ageYears(h,w.tick)<6||h.demography.pregnancy||h.biology.health<60))return 'share';
   const pressure=f.reserveDays<2&&!!leader&&(leader.outlook.shortage>.02||leader.outlook.load>.55)||f.nextRisk!==null&&f.nextRisk>=.4&&f.reserveDays<f.targetDays;
   if(pressure){
+    if(w.regionalCooperation&&leader&&f.reserveDays<1&&Object.values(leader.mind.ties).some(t=>t.died===null&&t.at!==leader.valley&&t.trust>=.2))return 'seek-aid';
     if(Object.values(e.exchange.quotes).some(q=>e.day-q.day<=90&&q.offers.some(o=>o.key.startsWith('food:'))))return 'outreach';
     return 'relocate'; // scout before crisis, never send anyone blindly
   }

@@ -84,7 +84,7 @@ export function initialEcology(world,{refined=false}={}){
   if(world.governanceMode!=null)e.governance=initialGovernance();
   if(world.regionalExchange)e.exchange=initialExchange(world.regionalSettlement);
   if(world.regionalResilience)e.resilience=initialResilience();
-  if(world.regionalAid)e.aid=initialAid();
+  if(world.regionalAid)e.aid=initialAid(world.regionalCooperation);
   e.ledger.initial=ecologyTotals(e);
   return e;
 }

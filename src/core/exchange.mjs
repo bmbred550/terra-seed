@@ -5,6 +5,8 @@ import {FOOD_KEYS,foodKeys,SETTLEMENT_FOOD_KEYS,FOOD_TYPES} from './food-types.m
 import {storeRoom} from './ecology.mjs';
 import {MATERIAL_KEYS,TECH_RULES} from './technology-state.mjs';
 import {balancedMeal,needsFor} from './subsistence.mjs';
+import {tieTo,refuses} from './mind.mjs';
+import {ageYears} from './life-events.mjs';
 import {isAlive} from './biology.mjs';
 
 export const EXCHANGE_RULES=Object.freeze({rawG:200,foodG:250,rawReserveG:400,rawNeedG:200,foodReserveDays:1,historyLimit:40,meetingHours:.25,visitEveryDays:30,quoteDays:90,prepareEveryDays:15});
@@ -113,10 +115,20 @@ export function exchangeReport(w){
 // Q3: a voluntary, non-barter transfer. Both camps must be composed of the
 // same people, and the donor retains its modeled three-day balanced reserve.
 export const AID_RULES=Object.freeze({grams:250,reserveDays:3,meetingHours:.25});
-export const initialAid=()=>({sentG:0,receivedG:0});
-export function aidLot(w,donor,receiver,from,to){
+export const initialAid=(cooperation=false)=>({sentG:0,receivedG:0,...(cooperation?{requests:0,lastRequestDay:null,crossSentG:0,crossReceivedG:0}:{})});
+export function needsAid(w,e,people){return !covered(mealCoverage(e,req(w,people,1)));}
+export function trustedAidPartner(w,a,b){
+  const t=tieTo(w,a,b.id);return !!t&&t.died===null&&t.familiarity>=.2&&t.trust>=.3&&!refuses(w,a,b);
+}
+export function aidDelegation(w,donors,delegate,partner){
+  if(!trustedAidPartner(w,delegate,partner)||!trustedAidPartner(w,partner,delegate))return false;
+  const adults=donors.filter(h=>isAlive(h)&&ageYears(h,w.tick)>=18);
+  return adults.includes(delegate)&&adults.filter(h=>h===delegate||trustedAidPartner(w,h,delegate)).length>adults.length/2&&!adults.some(h=>refuses(w,h,partner));
+}
+export function aidLot(w,donor,receiver,from,to,cross=false){
+  if(cross&&!w.regionalCooperation)return null;
   const a=from.filter(isAlive),b=to.filter(isAlive),tribe=a[0]?.tribeId;
-  if(!tribe||!b.length||!a.every(h=>h.tribeId===tribe)||!b.every(h=>h.tribeId===tribe))return null;
+  if(!tribe||!b.length||!a.every(h=>h.tribeId===tribe)||!b.every(h=>h.tribeId===(cross?b[0].tribeId:tribe))||cross&&tribe===b[0].tribeId)return null;
   const kg=AID_RULES.grams/1000,needs=req(w,b,1),coverage=mealCoverage(receiver,needs),reserve=req(w,a,AID_RULES.reserveDays);
   if(covered(coverage)||storeRoom(receiver)<kg)return null;
   for(const k of foodKeys(donor)){
@@ -129,10 +141,10 @@ export function aidLot(w,donor,receiver,from,to){
 export function validAid(w){
   const e=w.ecology,a=e.aid;
   if(!w.regionalAid)return a===undefined;
-  return !!a&&Object.keys(a).length===2&&['sentG','receivedG'].every(k=>int(a[k])&&a[k]%AID_RULES.grams===0)&&a.sentG/1000<=e.ledger.departedKg+1e-7&&a.receivedG/1000<=e.ledger.arrivedKg+1e-7;
+  return !!a&&Object.keys(a).length===(w.regionalCooperation?6:2)&&(!w.regionalCooperation||int(a.requests)&&(a.requests===0?a.lastRequestDay===null:int(a.lastRequestDay)&&a.lastRequestDay<=e.day)&&int(a.crossSentG)&&int(a.crossReceivedG)&&a.crossSentG%250===0&&a.crossReceivedG%250===0&&a.crossSentG<=a.sentG&&a.crossReceivedG<=a.receivedG)&&['sentG','receivedG'].every(k=>int(a[k])&&a[k]%AID_RULES.grams===0)&&a.sentG/1000<=e.ledger.departedKg+1e-7&&a.receivedG/1000<=e.ledger.arrivedKg+1e-7;
 }
 export function aidBalanced(w){
   if(!w.regionalAid)return true;
   const stocks=[w.ecology,...w.valleys.list.map(v=>v.ecology)];
-  return stocks.every(e=>e.aid&&int(e.aid.sentG)&&int(e.aid.receivedG))&&stocks.reduce((n,e)=>n+e.aid.sentG-e.aid.receivedG,0)===0;
+  return stocks.every(e=>e.aid&&int(e.aid.sentG)&&int(e.aid.receivedG))&&stocks.reduce((n,e)=>n+e.aid.sentG-e.aid.receivedG,0)===0&&(!w.regionalCooperation||stocks.reduce((n,e)=>n+e.aid.crossSentG-e.aid.crossReceivedG,0)===0&&stocks.reduce((n,e)=>n+e.aid.requests,0)<=w.valleys.visits);
 }

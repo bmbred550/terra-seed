@@ -22,9 +22,11 @@ const FIXED_TECHNOLOGIES=Object.freeze({
 export const TECH_IDS=Object.freeze(Object.keys(FIXED_TECHNOLOGIES));
 export const GENERATED_DESIGNS=generateDesigns(MATERIALS);
 export const GENERATED_IDS=Object.freeze(Object.keys(GENERATED_DESIGNS));
-export const TECHNOLOGIES=Object.freeze({...FIXED_TECHNOLOGIES,...GENERATED_DESIGNS});
+export const CARGO_TECH_ID='carrying-basket';
+export const TECHNOLOGIES=Object.freeze({...FIXED_TECHNOLOGIES,...GENERATED_DESIGNS,[CARGO_TECH_ID]:recipe('Bound fibre carrying basket',{fibre:400,wood:180},['cordage'],['cordage'],1.8,12,{'aid-carry':.5},'plant')});
 export const ALL_TECH_IDS=Object.freeze(Object.keys(TECHNOLOGIES));
-export const technologyIds=world=>world.regionalInvention?ALL_TECH_IDS:TECH_IDS;
+const INVENTION_IDS=Object.freeze([...TECH_IDS,...GENERATED_IDS]);
+export const technologyIds=world=>world.regionalCooperation?ALL_TECH_IDS:world.regionalInvention?INVENTION_IDS:TECH_IDS;
 export const TECH_RULES=Object.freeze({historyLimit:160,annualLimit:200,lessonHours:.5,learnHours:4,teacherHours:6,refineHours:18,boundUseHours:80,refineUseHours:240,attemptGap:14,skillHalfDays:1825,skillCapHours:120,foodFraction:.95,spareReserveKcal:0.5,storageG:12000});
 export const emptyMass=()=>({stone:0,wood:0,fibre:0});
 export const addMass=(a,b)=>Object.fromEntries(MATERIAL_KEYS.map(k=>[k,(a[k]??0)+(b[k]??0)]));
@@ -34,7 +36,7 @@ const nonneg=n=>Number.isFinite(n)&&n>=0;
 const date=(v,day)=>int(v)&&v<=day;
 const nullableDate=(v,day)=>v===null||date(v,day);
 const massValid=m=>m&&Object.keys(m).length===3&&MATERIAL_KEYS.every(k=>int(m[k]));
-export const initialTechnologyPerson=(invention=false)=>({methods:{},lastActionDay:null,lastLessonDay:null,craftHours:0,lessonHours:0,...(invention?{invention:newInventionPerson()}: {})});
+export const initialTechnologyPerson=(invention=false,cooperation=false)=>({methods:{},lastActionDay:null,lastLessonDay:null,craftHours:0,lessonHours:0,...(cooperation?{carriedAidG:0}:{}),...(invention?{invention:newInventionPerson()}: {})});
 export const initialTechMethod=()=>({learnedDay:null,source:null,teacherId:null,attempts:0,lastAttemptDay:null,lessonHours:0,workedHours:0,usedHours:0,practiceHours:0,practiceDay:0,leadDay:null});
 const counts=()=>({experiments:0,failures:0,productionFailures:0,discoveries:0,lessons:0,made:0,consumed:0,broken:0,repaired:0,imported:0,exported:0,lost:0,firstDay:null,firstActor:null,firstMadeDay:null,lastLossDay:null,holders:0,peakQuality:0});
 /** Explicit small surface priors, NOT ore deposits or added forest. Stone is
@@ -101,7 +103,7 @@ export function technologyReport(world){
 export function validTechnologyPerson(world,h){
   const t=h.technology;if(!world.regionalTechnology)return t===undefined;
   const day=world.ecology.day;
-  if(!t||!t.methods||(world.regionalInvention?!validInventionPerson(t.invention):t.invention!==undefined)||!nullableDate(t.lastActionDay,day)||!nullableDate(t.lastLessonDay,day)||!nonneg(t.craftHours)||!nonneg(t.lessonHours))return false;
+  if(!t||!t.methods||(world.regionalCooperation?!int(t.carriedAidG)||t.carriedAidG%250!==0:t.carriedAidG!==undefined)||(world.regionalInvention?!validInventionPerson(t.invention):t.invention!==undefined)||!nullableDate(t.lastActionDay,day)||!nullableDate(t.lastLessonDay,day)||!nonneg(t.craftHours)||!nonneg(t.lessonHours))return false;
   let total=0,lessons=0;
   for(const [id,m] of Object.entries(t.methods)){
     if(!technologyIds(world).includes(id)||!m||!nullableDate(m.learnedDay,day)||!nullableDate(m.lastAttemptDay,day)||!nullableDate(m.leadDay,day)||!date(m.practiceDay,day)||!int(m.attempts)||!['lessonHours','workedHours','usedHours','practiceHours'].every(k=>nonneg(m[k]))||m.practiceHours>Math.min(TECH_RULES.skillCapHours,m.workedHours)+1e-8||m.lessonHours>TECH_RULES.learnHours+1e-8)return false;
@@ -150,6 +152,7 @@ export function validTechnology(world){
 export function validTechnologyWorld(world){
   if(!world.regionalTechnology)return true;
   const camps=[world.ecology,...world.valleys.list.map(v=>v.ecology)],ids=new Set();
+  if(world.regionalCooperation&&world.humans.reduce((n,h)=>n+h.technology.carriedAidG,0)>camps.reduce((n,e)=>n+e.aid.sentG,0))return false;
   const serials=new Map([[0,world.ecology.technology.nextId],...world.valleys.list.map(v=>[v.n,v.ecology.technology.nextId])]);
   for(const e of camps)for(const g of e.technology.goods){
     if(ids.has(g.id))return false;ids.add(g.id);

@@ -2,11 +2,11 @@ import {policyFor} from './governance.mjs';
 import {naturalArableArea} from './agriculture.mjs';
 import {regionalWeather} from './environment.mjs';
 import {STRUCTURES,builtArea,dryingWeather,recordSettlementWork} from './settlement.mjs';
-import {exchangeQuote,matchExchange,noteExchange,rememberQuote,freshQuote,EXCHANGE_RULES,aidLot,AID_RULES} from './exchange.mjs';
-import {noteTribeLesson,noteTribeTrade} from './tribes.mjs';
+import {exchangeQuote,matchExchange,noteExchange,rememberQuote,freshQuote,EXCHANGE_RULES,aidLot,AID_RULES,aidDelegation} from './exchange.mjs';
+import {noteTribeLesson,noteTribeTrade,noteTribeAid} from './tribes.mjs';
 /** G3–G7. Autonomous, bounded craft decisions use observed local needs and
  * inventories; writers recheck real time, material, actor and site first. */
-import {MATERIALS,MATERIAL_KEYS,TECHNOLOGIES,TECH_IDS,ALL_TECH_IDS,GENERATED_IDS,GENERATED_DESIGNS,technologyIds,TECH_RULES as R,emptyMass,addMass,organicG,initialTechMethod,craftKnows,craftExperience,traceTechnology,availableTool} from './technology-state.mjs';
+import {MATERIALS,MATERIAL_KEYS,TECHNOLOGIES,TECH_IDS,ALL_TECH_IDS,GENERATED_IDS,GENERATED_DESIGNS,technologyIds,TECH_RULES as R,emptyMass,addMass,organicG,initialTechMethod,CARGO_TECH_ID,craftKnows,craftExperience,traceTechnology,availableTool} from './technology-state.mjs';
 import {isAlive} from './biology.mjs';
 import {isSymptomatic} from './disease-state.mjs';
 import {ageYears} from './life-events.mjs';
@@ -14,7 +14,7 @@ import {isMember} from './members.mjs';
 import {unit} from './environment.mjs';
 import {needsFor,workCapacity,travelToCamp,travelToPatch,noticePatch} from './subsistence.mjs';
 import {FOOD_TYPES} from './ecology.mjs';
-import {refuses,withdrawn} from './mind.mjs';
+import {refuses,withdrawn,change} from './mind.mjs';
 import {withValley} from './valleys.mjs';
 import {recordLateWork} from './household.mjs';
 import {methodsIn} from './knowledge-state.mjs';
@@ -38,7 +38,7 @@ const pay=(w,h,hours,travel=travelToCamp(w,h))=>{h.subsistence.workHours+=hours;
 const willing=(w,h,id)=>unit(w.seed,actorNumber(h),ALL_TECH_IDS.indexOf(id),733)>.10||h.technology.methods[id]?.leadDay!=null;
 const needEvidence=(h,r)=>r.study==='root'?h.learning.study.rootHours>=20:h.learning.study.plantHours>=30;
 const prerequisites=(w,h,id)=>TECHNOLOGIES[id].requires.every(k=>knows(w,h,k));
-const designEvidence=(w,h,id)=>GENERATED_DESIGNS[id]?w.regionalInvention&&generatedEvidence(h,GENERATED_DESIGNS[id].design,day(w)):id==='bound-hoe'?(h.technology.methods['digging-stick']?.usedHours??0)>=R.boundUseHours:id==='reinforced-hoe'?(h.technology.methods['bound-hoe']?.usedHours??0)>=R.refineUseHours&&craftExperience(w,h,'bound-hoe')>=R.refineHours:true;
+const designEvidence=(w,h,id)=>GENERATED_DESIGNS[id]?w.regionalInvention&&generatedEvidence(h,GENERATED_DESIGNS[id].design,day(w)):id===CARGO_TECH_ID?w.regionalCooperation&&h.technology.carriedAidG>=750&&(h.technology.methods.cordage?.workedHours??0)>=.9:id==='bound-hoe'?(h.technology.methods['digging-stick']?.usedHours??0)>=R.boundUseHours:id==='reinforced-hoe'?(h.technology.methods['bound-hoe']?.usedHours??0)>=R.refineUseHours&&craftExperience(w,h,'bound-hoe')>=R.refineHours:true;
 function discard(w,m){
   state(w).stoneScrapG+=m.stone;w.ecology.patches[0].detritusKg+=organicG(m)/1000;
 }
@@ -112,7 +112,7 @@ export function makeTechnology(w,h,id){
   }
   if(experiment){
     m.learnedDay=day(w);m.source='experiment';m.teacherId=null;c.discoveries++;
-    traceTechnology(w,'discovered',id,{actor:h.id,reason:existing?.leadDay!=null?'Imitated a witnessed design':r.design?'Composed '+r.design.principles.join(' + ')+' for '+r.design.purpose:r.parts.length?'Combined existing components':'Tested a practical work problem',hours,mass:inputs,quality});
+    traceTechnology(w,'discovered',id,{actor:h.id,reason:existing?.leadDay!=null?'Imitated a witnessed design':r.design?'Composed '+r.design.principles.join(' + ')+' for '+r.design.purpose:id===CARGO_TECH_ID?'Repeated paid food carrying; tested bound fibre basket':r.parts.length?'Combined existing components':'Tested a practical work problem',hours,mass:inputs,quality});
   }
   const g={id:'tool:'+w.valleys.here+':'+t.nextId++,kind:id,mass:inputs,quality,remaining:r.life*quality,createdDay:day(w),makerId:h.id};
   t.goods.push(g);c.made++;
@@ -336,7 +336,7 @@ export function updateTechnology(w){
   if(w.regionalInvention&&tryInvention(w,available,target))return;
   // Prioritise experiments whose prerequisites and parts exist, then replenish
   // missing stock. Known tools pass down through actual craft/teaching.
-  const plans=TECH_IDS.map((id,i)=>({id,i,known:holders(id),count:amount(id),parts:components(w,id)}))
+  const plans=(w.regionalCooperation&&people.some(h=>h.technology.carriedAidG>=750||h.technology.methods[CARGO_TECH_ID]?.learnedDay!=null&&(w.ecology.aid.sentG+w.ecology.aid.receivedG)>=750)?[...TECH_IDS,CARGO_TECH_ID]:TECH_IDS).map((id,i)=>({id,i,known:holders(id),count:amount(id),parts:components(w,id)}))
     .filter(x=>x.parts&&(!x.known||x.count<(x.id==='cordage'?1:target)))
     .sort((a,b)=>Number(a.known)-Number(b.known)||a.count-b.count||b.i-a.i);
   for(const {id} of plans){
@@ -417,19 +417,29 @@ function transferLot(from,to,lot){
   }
 }
 function attemptAid(w,v,h,from,to,source,dest){
-  if(!w.regionalAid||v.tribeId!==h.tribeId||ageYears(v,w.tick)<18||ageYears(h,w.tick)<18)return false;
+  if(!w.regionalAid||ageYears(v,w.tick)<18||ageYears(h,w.tick)<18)return false;
+  const cross=v.tribeId!==h.tribeId;if(cross&&!w.regionalCooperation)return false;
   const a=w.humans.filter(x=>x.valley===from&&isAlive(x)),b=w.humans.filter(x=>x.valley===to&&isAlive(x));
   // At an actual willing encounter only. The visitor pays round-trip carry
   // work, whichever direction the one physical lot travels.
-  const gift=aidLot(w,source,dest,a,b),back=gift?null:aidLot(w,dest,source,b,a);
+  const gift=(!cross||aidDelegation(w,a,v,h))?aidLot(w,source,dest,a,b,cross):null,back=gift||cross&&!aidDelegation(w,b,h,v)?null:aidLot(w,dest,source,b,a,cross);
   if(!gift&&!back)return false;
   const donors=gift?a:b,receiver=gift?h:v;
   if(donors.some(x=>ageYears(x,w.tick)>=18&&refuses(w,x,receiver)))return false;
-  const hours=AID_RULES.meetingHours,carry=Math.abs(to-from)*AID_RULES.grams/1000*.15;
+  const hours=AID_RULES.meetingHours,basket=w.regionalCooperation?withValley(w,from,()=>availableTool(w,'aid-carry')):null,carry=Math.abs(to-from)*AID_RULES.grams/1000*.15/(1+(basket?.bonus??0));
   if(!withValley(w,from,()=>canPay(w,v,hours+carry))||!withValley(w,to,()=>canPay(w,h,hours))||refuses(w,v,h)||refuses(w,h,v))return false;
   campPay(w,from,v,hours+carry);campPay(w,to,h,hours);
   const donor=gift?source:dest,recipient=gift?dest:source,lot=gift??back;
   transferLot(donor,recipient,lot);donor.aid.sentG+=lot.grams;recipient.aid.receivedG+=lot.grams;
+  if(w.regionalCooperation){
+    v.technology.carriedAidG+=lot.grams;
+    if(cross){donor.aid.crossSentG+=lot.grams;recipient.aid.crossReceivedG+=lot.grams;noteTribeAid(w,gift?v:h,gift?h:v,lot.grams);}
+    // Only the two adults who actually negotiated learn from the gift.
+    const grateful=gift?h:v,helper=gift?v:h;
+    withValley(w,grateful.valley,()=>{const t=change(w,grateful,helper.id,{trust:.035,respect:.02});t.at=helper.valley;});
+    if(basket)withValley(w,from,()=>wearTool(w,v,'aid-carry',carry));
+    if(back)withValley(w,from,()=>{if(policyFor(w,v)==='seek-aid')enactedPolicy(w,v,'outreach');});
+  }
   v.technology.lastLessonDay=h.technology.lastLessonDay=day(w);
   return true;
 }

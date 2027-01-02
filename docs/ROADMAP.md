@@ -173,3 +173,12 @@ sharing without a matching barter lot, real food stock and cargo time,
 recipient need, donor reserve and refusal. Still need evidence of endogenous
 aid under scarcity, better targeted requests and consent, wider economic
 institutions and price/transport/storage mechanisms. Q4–Q7 remain open.
+
+## v0.18.0 — Q3–Q7 integrated first slice
+
+[Cooperation and agency](COOPERATION_AND_AGENCY.md). The first integrated
+implementation links actual locally motivated outreach, consent and directed
+intertribal relations, physical cargo technology and a specific player proposal.
+The next gate is causal investigation of the negative scarcity trial, then
+richer productive economies, institutions, treaties, technology domains and
+gameplay outcomes. Q3–Q7 remain ongoing.
